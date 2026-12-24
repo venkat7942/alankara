@@ -1,9 +1,8 @@
 import Link from "next/link";
-import { today } from "@/components/options";
+import { today } from "@/utilities/dates";
 import { day, Find, Head, money, one, pageOf, Pages, Status, Table, Tabs, type Search } from "@/components/ui";
-import { staffPage } from "@/middleware/session";
-import { read } from "@/repositories/db";
-import * as views from "@/repositories/views";
+import { api } from "@/client/api";
+import { staffPage } from "@/client/session";
 export const metadata = { title: "Supplier bills" };
 const SETS: Record<string, string[] | undefined> = {
   "": undefined,
@@ -12,13 +11,13 @@ const SETS: Record<string, string[] | undefined> = {
   paid: ["paid"],
 };
 export default async function Bills({ searchParams }: { searchParams: Promise<Search> }) {
-  const actor = await staffPage(),
-    s = await searchParams,
+  await staffPage();
+  const s = await searchParams,
     status = one(s, "status"),
     q = one(s, "q");
-  const { rows, more } = await read(actor, (tx) =>
-      views.bills(tx, { status: SETS[status], search: q, page: pageOf(s) }),
-    ),
+  const { rows, more } = await api.get("/supplier-bills", {
+      query: { status: SETS[status], search: q, page: pageOf(s) },
+    }),
     now = today();
   return (
     <div className="stack">

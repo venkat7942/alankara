@@ -1,8 +1,7 @@
 import Link from "next/link";
 import { day, Find, Head, money, one, pageOf, Pages, Status, Table, Tabs, type Search } from "@/components/ui";
-import { staffPage } from "@/middleware/session";
-import { read } from "@/repositories/db";
-import * as views from "@/repositories/views";
+import { api } from "@/client/api";
+import { staffPage } from "@/client/session";
 export const metadata = { title: "Purchase orders" };
 const SETS: Record<string, string[] | undefined> = {
   "": undefined,
@@ -13,13 +12,13 @@ const SETS: Record<string, string[] | undefined> = {
   closed: ["closed", "cancelled", "rejected"],
 };
 export default async function Orders({ searchParams }: { searchParams: Promise<Search> }) {
-  const actor = await staffPage(),
-    s = await searchParams,
+  await staffPage();
+  const s = await searchParams,
     status = one(s, "status"),
     q = one(s, "q");
-  const { rows, more } = await read(actor, (tx) =>
-    views.purchaseOrders(tx, { status: SETS[status], search: q, page: pageOf(s) }),
-  );
+  const { rows, more } = await api.get("/purchase-orders", {
+    query: { status: SETS[status], search: q, page: pageOf(s) },
+  });
   return (
     <div className="stack">
       <Head title="Purchase orders">

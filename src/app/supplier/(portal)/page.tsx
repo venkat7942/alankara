@@ -1,35 +1,26 @@
 import Link from "next/link";
 import { Head, money, Section, Status, Table } from "@/components/ui";
-import { supplierPage } from "@/middleware/session";
-import * as base from "@/repositories/base";
-import { read } from "@/repositories/db";
-import * as views from "@/repositories/views";
+import { api } from "@/client/api";
+import { supplierPage } from "@/client/session";
 export default async function Home() {
-  const actor = await supplierPage(),
-    d = await read(actor, async (tx) => ({
-      s: (await base.find(tx, "suppliers", { id: actor.supplierId }))!,
-      orders: (await views.purchaseOrders(tx, { status: ["sent", "accepted", "in_procurement", "ready_to_ship"] }))
-        .rows,
-      requests: (await views.requests(tx, {})).rows.filter((r) => r.status === "open" && !r.quotes),
-      talks: (await views.proposals(tx, { status: ["negotiating"] })).rows,
-      balance: await views.supplierBalance(tx, actor.supplierId),
-    }));
+  await supplierPage();
+  const d = await api.get("/supplier/home");
   return (
     <div className="stack wide">
-      <Head title={d.s.name} status={d.s.status} />
-      {["registered", "under_review"].includes(d.s.status) && (
+      <Head title={d.name} status={d.status} />
+      {["registered", "under_review"].includes(d.status) && (
         <p>We are checking your account. You can add products now. Purchase orders start after approval.</p>
       )}
-      {d.s.status === "suspended" && <p className="error">Your account is suspended. Contact us.</p>}
+      {d.status === "suspended" && <p className="error">Your account is suspended. Contact us.</p>}
       <div className="stats">
         <Link href="/supplier/purchase-orders">
           <b>{d.orders.length}</b>orders to work on
         </Link>
         <Link href="/supplier/requests">
-          <b>{d.requests.length}</b>requests waiting for your quote
+          <b>{d.open_requests}</b>requests waiting for your quote
         </Link>
         <Link href="/supplier/products">
-          <b>{d.talks.length}</b>products being discussed
+          <b>{d.discussions}</b>products being discussed
         </Link>
         {d.balance.map((b) => (
           <Link key={b.currency} href="/supplier/bills">

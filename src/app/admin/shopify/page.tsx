@@ -2,12 +2,8 @@ import Link from "next/link";
 import ActionForm from "@/components/ActionForm";
 import { options } from "@/components/options";
 import { Head, one, pageOf, Pages, Section, Status, Table, Tabs, time, words, type Search } from "@/components/ui";
-import { connected, env } from "@/config/env";
-import { staffPage } from "@/middleware/session";
-import * as base from "@/repositories/base";
-import { read } from "@/repositories/db";
-import * as views from "@/repositories/views";
-import { check } from "@/services/shopify";
+import { api } from "@/client/api";
+import { staffPage } from "@/client/session";
 export const metadata = { title: "Shopify" };
 const JOBS: [string, string][] = [
   ["webhooks", "Handle received messages"],
@@ -19,21 +15,13 @@ const JOBS: [string, string][] = [
 export default async function Shopify({ searchParams }: { searchParams: Promise<Search> }) {
   const actor = await staffPage(),
     s = await searchParams,
-    on = connected.shopify(),
     tab = one(s, "queue"),
     can = actor.roles.some((r) => ["admin", "sales"].includes(r));
-  const shop = on && can ? await check(actor).catch((e: Error) => ({ error: e.message })) : null;
-  const d = await read(actor, async (tx) => ({
-    products: await views.productSync(tx),
-    warehouses: await base.list(tx, "warehouses", { active: true }, "name"),
-    links: await base.list(tx, "integration_mappings", { provider: "shopify", entity: "location" }),
-    queue: await views.outbox(tx, {
-      page: pageOf(s),
-      status: tab === "all" ? undefined : ["failed", "dead", "pending", "sending"],
+  const d = await api.get("/integrations/shopify", {
+      query: { page: pageOf(s), status: tab === "all" ? "" : "failed,dead,pending,sending" },
     }),
-    inbox: await views.inbox(tx),
-    runs: await base.list(tx, "sync_runs", { provider: "shopify" }, "started_at", true, 15),
-  }));
+    { shop, connected: on } = d,
+    { connected } = await api.get("/settings");
   const locations = shop && "locations" in shop ? shop.locations : [];
   return (
     <div className="stack wide">
@@ -51,7 +39,7 @@ export default async function Shopify({ searchParams }: { searchParams: Promise<
       ) : (
         shop && (
           <p className="good">
-            Connected to {shop.name} ({env().SHOPIFY_SHOP}).
+            Connected to {shop.name} ({d.domain}).
           </p>
         )
       )}
@@ -214,7 +202,7 @@ export default async function Shopify({ searchParams }: { searchParams: Promise<
                 q.status === "delivered"
                   ? q.external_reference
                   : (q.error_history.at(-1)?.message ??
-                    (q.destination === "email" && !connected.email() ? "Email is not connected" : "")),
+                    (q.destination === "email" && !connected.email ? "Email is not connected" : "")),
             },
             {
               label: "",

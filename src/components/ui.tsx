@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { env } from "@/config/env";
-import type { Row } from "@/repositories/base";
+import type { Row } from "@/dto/answers";
+import { timezone } from "@/utilities/dates";
 import { formatMoney } from "@/utilities/money";
 import ActionForm from "./ActionForm";
 
@@ -10,13 +10,13 @@ export const words = (s: string) => {
   const t = s.replace(/[_.]/g, " ");
   return t.charAt(0).toUpperCase() + t.slice(1);
 };
-const zoned = (d: Date, o: Intl.DateTimeFormatOptions) =>
-  d.toLocaleString("en-US", { timeZone: env().BUSINESS_TIMEZONE, ...o });
+const zoned = (d: string, o: Intl.DateTimeFormatOptions) =>
+  new Date(d).toLocaleString("en-US", { timeZone: timezone(), ...o });
 /** Plain dates have no time zone; moments are shown in the business time zone. */
-export const day = (d: Date | string | null | undefined) =>
+export const day = (d: string | null | undefined) =>
   !d
     ? ""
-    : typeof d === "string"
+    : d.length === 10
       ? new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", {
           timeZone: "UTC",
           month: "short",
@@ -24,7 +24,7 @@ export const day = (d: Date | string | null | undefined) =>
           year: "numeric",
         })
       : zoned(d, { month: "short", day: "numeric", year: "numeric" });
-export const time = (d: Date | null | undefined) =>
+export const time = (d: string | null | undefined) =>
   d ? zoned(d, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "";
 export const usd = (n: number | string | null | undefined) =>
   n == null ? "" : formatMoney(Math.round(Number(n)), "USD");
@@ -268,7 +268,8 @@ const KINDS: Record<string, string> = {
   other: "Other",
 };
 export const kinds = (...k: string[]) => k.map((value) => ({ value, label: KINDS[value]! }));
-export function Documents({ rows, mine }: { rows: Row<"documents">[]; mine: string | null }) {
+type Doc = Pick<Row<"documents">, "id" | "kind" | "filename" | "uploaded_by" | "created_at"> & { url: string | null };
+export function Documents({ rows, mine }: { rows: Doc[]; mine: string | null }) {
   return (
     <Table
       rows={rows}
@@ -303,19 +304,19 @@ export function Documents({ rows, mine }: { rows: Row<"documents">[]; mine: stri
     />
   );
 }
-export function Photos({ rows, urls }: { rows: Row<"documents">[]; urls: Record<string, string> }) {
-  const shown = rows.filter((r) => urls[r.path]);
+export function Photos({ rows }: { rows: Doc[] }) {
+  const shown = rows.filter((r) => r.url);
   return shown.length ? (
     <div className="photos">
       {shown.map((r) => (
-        <img key={r.id} src={urls[r.path]} alt={r.filename} loading="lazy" />
+        <img key={r.id} src={r.url!} alt={r.filename} loading="lazy" />
       ))}
     </div>
   ) : (
     <p className="soft">No photos yet.</p>
   );
 }
-export function Thumb({ src }: { src?: string }) {
+export function Thumb({ src }: { src: string | null }) {
   return src ? (
     <img className="thumb" src={src} alt="" loading="lazy" />
   ) : (

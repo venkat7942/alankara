@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
 import ActionForm from "@/components/ActionForm";
 import { productFields, variantFields } from "@/components/productFields";
 import {
@@ -18,33 +17,14 @@ import {
   words,
 } from "@/components/ui";
 import Upload from "@/components/Upload";
-import { staffPage } from "@/middleware/session";
-import * as base from "@/repositories/base";
-import { read } from "@/repositories/db";
-import * as views from "@/repositories/views";
-import { photoLinks } from "@/services/admin";
+import { api } from "@/client/api";
+import { staffPage } from "@/client/session";
 export default async function Product({ params }: { params: Promise<{ id: string }> }) {
   const actor = await staffPage(),
     { id } = await params;
-  const d = await read(actor, async (tx) => {
-    const p = await base.find(tx, "products", { id });
-    if (!p) return null;
-    const variants = await base.list(tx, "variants", { product_id: id }, "sku");
-    return {
-      p,
-      variants,
-      stock: await base.list(tx, "variant_stock", { variant_id: variants.map((v) => v.id) }),
-      docs: await base.list(tx, "documents", { owner_type: "product", owner_id: id, uploaded: true }, "sort"),
-      suppliers: await views.supplierPrices(tx, { product: id }),
-      lots: await views.lots(tx, id),
-      moves: (await views.movements(tx, { product: id })).rows.slice(0, 15),
-      prices: await base.list(tx, "price_history", { variant_id: variants.map((v) => v.id) }, "id", true, 20),
-      link: await base.find(tx, "integration_mappings", { entity: "product", internal_id: id }),
-    };
-  });
-  if (!d) notFound();
-  const { p } = d,
-    photos = d.docs.filter((x) => x.kind === "photo"),
+  const d = await api.get("/products/:id", { id });
+  const p = d,
+    photos = d.documents.filter((x) => x.kind === "photo"),
     free = (v: string) => d.stock.filter((s) => s.variant_id === v).reduce((n, s) => n + (s.available ?? 0), 0),
     held = (v: string) => d.stock.filter((s) => s.variant_id === v).reduce((n, s) => n + s.on_hand, 0);
   return (
@@ -52,7 +32,7 @@ export default async function Product({ params }: { params: Promise<{ id: string
       <Head title={p.name} back={["/admin/products", "Products"]} status={p.status}>
         <ActionForm
           path={`/products/${id}/publish`}
-          label={d.link ? "Update in Shopify" : "Publish to Shopify"}
+          label={d.shopify ? "Update in Shopify" : "Publish to Shopify"}
           done="Queued for Shopify. The result shows on the Shopify page."
         />
       </Head>
@@ -70,7 +50,7 @@ export default async function Product({ params }: { params: Promise<{ id: string
               <span className="soft">{p.compliance_notes}</span>
             </>,
           ],
-          ["Shopify", d.link ? `Published, last sync ${time(d.link.synced_at)}` : "Not published"],
+          ["Shopify", d.shopify ? `Published, last sync ${time(d.shopify.synced_at)}` : "Not published"],
         ]}
       />
       <ActionForm
@@ -140,7 +120,7 @@ export default async function Product({ params }: { params: Promise<{ id: string
         </div>
       </Section>
       <Section title="Photos">
-        <Photos rows={photos} urls={await photoLinks(photos.map((x) => x.path))} />
+        <Photos rows={photos} />
         <Upload ownerType="product" ownerId={id} kinds={kinds("photo")} />
       </Section>
       <div className="cols">
@@ -181,7 +161,7 @@ export default async function Product({ params }: { params: Promise<{ id: string
           </Section>
           <Section title="Stock movements">
             <Table
-              rows={d.moves}
+              rows={d.movements}
               id={(m) => m.id}
               empty="No movements yet."
               columns={[
@@ -252,7 +232,7 @@ export default async function Product({ params }: { params: Promise<{ id: string
             />
           </Section>
           <Section title="Documents">
-            <Documents rows={d.docs.filter((x) => x.kind !== "photo")} mine={actor.userId} />
+            <Documents rows={d.documents.filter((x) => x.kind !== "photo")} mine={actor.userId} />
           </Section>
         </div>
       </div>

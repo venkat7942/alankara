@@ -1,15 +1,12 @@
 import Link from "next/link";
 import { day, Head, one, Section, Table, usd, type Search } from "@/components/ui";
-import { daysAgo, today } from "@/components/options";
-import { env } from "@/config/env";
-import { staffPage } from "@/middleware/session";
-import { read } from "@/repositories/db";
-import * as reports from "@/repositories/reports";
-import { business } from "@/services/common";
+import { daysAgo, today } from "@/utilities/dates";
+import { api } from "@/client/api";
+import { staffPage } from "@/client/session";
 export const metadata = { title: "Reports" };
 export default async function Reports({ searchParams }: { searchParams: Promise<Search> }) {
-  const actor = await staffPage(),
-    s = await searchParams,
+  await staffPage();
+  const s = await searchParams,
     date = (k: string, fallback: string) =>
       /^\d{4}-\d{2}-\d{2}$/.test(one(s, k)) && !Number.isNaN(Date.parse(one(s, k))) ? one(s, k) : fallback,
     id = (k: string) => (/^[0-9a-f-]{36}$/i.test(one(s, k)) ? one(s, k) : null),
@@ -21,14 +18,8 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
     product: id("product"),
     supplier: id("supplier"),
     warehouse: id("warehouse"),
-    timezone: env().BUSINESS_TIMEZONE,
   };
-  const d = await read(actor, async (tx) => ({
-      profit: await reports.byProduct(tx, f),
-      aging: await reports.aging(tx, f),
-      suppliers: await reports.supplierPerformance(tx),
-      limit: (await business(tx)).settings.agingDays,
-    })),
+  const d = await api.get("/reports", { query: f }),
     total = (k: "sales" | "cogs" | "fees" | "label" | "contribution") => d.profit.reduce((n, r) => n + r[k], 0);
   return (
     <div className="stack wide">
@@ -115,7 +106,7 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
             {
               label: "Days in stock",
               right: true,
-              cell: (r) => <span className={r.days >= d.limit ? "error" : ""}>{r.days}</span>,
+              cell: (r) => <span className={r.days >= d.aging_days ? "error" : ""}>{r.days}</span>,
             },
             { label: "Last sale", cell: (r) => day(r.last_sale) || "None" },
           ]}

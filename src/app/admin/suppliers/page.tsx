@@ -1,18 +1,15 @@
 import Link from "next/link";
 import ActionForm from "@/components/ActionForm";
 import { day, Find, Head, one, pageOf, Pages, Status, Table, Tabs, type Search } from "@/components/ui";
-import { staffPage } from "@/middleware/session";
-import { read } from "@/repositories/db";
-import * as views from "@/repositories/views";
+import { api } from "@/client/api";
+import { staffPage } from "@/client/session";
 export const metadata = { title: "Suppliers" };
 export default async function Suppliers({ searchParams }: { searchParams: Promise<Search> }) {
-  const actor = await staffPage(),
-    s = await searchParams,
+  await staffPage();
+  const s = await searchParams,
     status = one(s, "status"),
     q = one(s, "q");
-  const { rows, more } = await read(actor, (tx) =>
-    views.suppliers(tx, { search: q, status: status ? [status] : undefined, page: pageOf(s) }),
-  );
+  const { rows, more } = await api.get("/suppliers", { query: { status, search: q, page: pageOf(s) } });
   return (
     <div className="stack">
       <Head title="Suppliers" />

@@ -1,29 +1,16 @@
-import { notFound } from "next/navigation";
 import ActionForm from "@/components/ActionForm";
 import { Negotiation, ProposalFacts } from "@/components/ProposalView";
 import { proposalFields } from "@/components/supplierFields";
 import { Documents, Head, kinds, Photos, Section } from "@/components/ui";
 import Upload from "@/components/Upload";
-import { supplierPage } from "@/middleware/session";
-import * as base from "@/repositories/base";
-import { read } from "@/repositories/db";
-import { photoLinks } from "@/services/admin";
+import { api } from "@/client/api";
+import { supplierPage } from "@/client/session";
 export default async function Product({ params }: { params: Promise<{ id: string }> }) {
   const actor = await supplierPage(),
     { id } = await params,
-    d = await read(actor, async (tx) => {
-      const p = await base.find(tx, "proposals", { id });
-      return (
-        p && {
-          p,
-          docs: await base.list(tx, "documents", { owner_id: [id, p.product_id ?? id], uploaded: true }, "created_at"),
-          messages: await base.list(tx, "proposal_messages", { proposal_id: id }, "created_at"),
-        }
-      );
-    });
-  if (!d) notFound();
-  const { p } = d,
-    photos = d.docs.filter((x) => x.kind === "photo"),
+    d = await api.get("/supplier/products/:id", { id });
+  const p = d,
+    photos = d.documents.filter((x) => x.kind === "photo"),
     move = (status: string, label: string, tone?: "plain") => (
       <ActionForm path={`/proposals/${id}/status`} label={label} body={{ status }} tone={tone} />
     ),
@@ -50,7 +37,7 @@ export default async function Product({ params }: { params: Promise<{ id: string
         {["rejected", "withdrawn"].includes(p.status) && move("draft", "Change and send again")}
       </div>
       <Section title="Photos">
-        <Photos rows={photos} urls={await photoLinks(photos.map((x) => x.path))} />
+        <Photos rows={photos} />
         {open && <Upload ownerType="proposal" ownerId={id} kinds={kinds("photo")} />}
       </Section>
       <ProposalFacts p={p} />
@@ -87,7 +74,7 @@ export default async function Product({ params }: { params: Promise<{ id: string
       <div className="cols">
         <Negotiation p={p} rows={d.messages} side="supplier" />
         <Section title="Certificates and other documents">
-          <Documents rows={d.docs.filter((x) => x.kind !== "photo")} mine={actor.userId} />
+          <Documents rows={d.documents.filter((x) => x.kind !== "photo")} mine={actor.userId} />
           {open && <Upload ownerType="proposal" ownerId={id} kinds={kinds("certificate", "video", "other")} />}
         </Section>
       </div>

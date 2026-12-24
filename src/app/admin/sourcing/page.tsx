@@ -1,19 +1,16 @@
 import Link from "next/link";
 import ActionForm from "@/components/ActionForm";
-import { buyableSuppliers, variants } from "@/components/options";
+import { choices } from "@/components/options";
 import { day, Head, pageOf, Pages, Section, Status, Table, type Search } from "@/components/ui";
-import { staffPage } from "@/middleware/session";
-import { read } from "@/repositories/db";
-import * as views from "@/repositories/views";
+import { api } from "@/client/api";
+import { staffPage } from "@/client/session";
 export const metadata = { title: "Sourcing" };
 export default async function Sourcing({ searchParams }: { searchParams: Promise<Search> }) {
-  const actor = await staffPage(),
-    s = await searchParams,
-    [products, suppliers] = await Promise.all([variants(actor), buyableSuppliers(actor)]);
-  const { list, requisitions } = await read(actor, async (tx) => ({
-    list: await views.requests(tx, { page: pageOf(s) }),
-    requisitions: await views.requisitions(tx),
-  }));
+  await staffPage();
+  const s = await searchParams,
+    { variants: products, buyable: suppliers } = await choices(),
+    list = await api.get("/sourcing-requests", { query: { page: pageOf(s) } }),
+    requisitions = await api.get("/requisitions");
   return (
     <div className="stack wide">
       <Head title="Sourcing" />

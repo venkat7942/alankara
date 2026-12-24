@@ -1,20 +1,14 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
 import ActionForm from "@/components/ActionForm";
 import { day, Facts, Head, money, Section, Status, Table, usd } from "@/components/ui";
-import { staffPage } from "@/middleware/session";
-import * as base from "@/repositories/base";
-import { read } from "@/repositories/db";
-import * as views from "@/repositories/views";
+import { api } from "@/client/api";
+import { staffPage } from "@/client/session";
 export default async function Request({ params }: { params: Promise<{ id: string }> }) {
-  const actor = await staffPage(),
-    { id } = await params;
-  const d = await read(actor, async (tx) => {
-    const r = await base.find(tx, "sourcing_requests", { id });
-    return r && { r, quotes: await views.quotes(tx, id) };
-  });
-  if (!d) notFound();
-  const { r, quotes } = d,
+  await staffPage();
+  const { id } = await params;
+  const d = await api.get("/sourcing-requests/:id", { id });
+  const r = d,
+    { quotes } = d,
     chosen = quotes.find((q) => q.status === "selected");
   return (
     <div className="stack wide">

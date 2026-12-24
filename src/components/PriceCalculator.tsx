@@ -1,15 +1,9 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
-import type { PricingResult } from "@/services/pricing-math";
-type Answer = {
-  variant: string;
-  price: number;
-  landed_cost_minor: string;
-  cost_status: string;
-  suggested_price_minor: number;
-  result: PricingResult;
-} | null;
+import type { z } from "zod";
+import type { quote } from "@/dto/responses";
+type Answer = (NonNullable<z.output<typeof quote>> & { variant: string; price: number }) | null;
 const usd = (n: number) => `$${(n / 100).toFixed(2)}`;
 export default function PriceCalculator({
   variants,

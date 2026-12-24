@@ -1,13 +1,12 @@
 import Link from "next/link";
 import { day, Head, pageOf, Pages, Status, Table, type Search } from "@/components/ui";
-import { supplierPage } from "@/middleware/session";
-import { read } from "@/repositories/db";
-import * as views from "@/repositories/views";
+import { api } from "@/client/api";
+import { supplierPage } from "@/client/session";
 export const metadata = { title: "Shipments" };
 export default async function Shipments({ searchParams }: { searchParams: Promise<Search> }) {
-  const actor = await supplierPage(),
-    s = await searchParams,
-    { rows, more } = await read(actor, (tx) => views.shipments(tx, { page: pageOf(s) }));
+  await supplierPage();
+  const s = await searchParams,
+    { rows, more } = await api.get("/supplier/shipments", { query: { page: pageOf(s) } });
   return (
     <div className="stack">
       <Head title="Shipments" />

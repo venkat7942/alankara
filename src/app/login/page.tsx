@@ -2,11 +2,11 @@ import { redirect } from "next/navigation";
 import ActionForm from "@/components/ActionForm";
 import Gate from "@/components/Gate";
 import { one, type Search } from "@/components/ui";
-import { currentActor } from "@/middleware/session";
+import { me } from "@/client/session";
 export const metadata = { title: "Sign in" };
 export default async function Login({ searchParams }: { searchParams: Promise<Search> }) {
   const s = await searchParams,
-    actor = await currentActor();
+    actor = await me();
   if (actor?.roles.length) redirect("/admin");
   if (actor?.supplierId) redirect("/supplier");
   return (

@@ -20,7 +20,8 @@ Browser (admin, supplier portal)          Shopify            Scheduler
 | `src/repositories`          | All SQL.                                                                                                               |
 | `src/integrations`          | One adapter per outside system behind the interfaces in `types.ts`.                                                    |
 | `src/validators`, `src/dto` | Input and settings schemas.                                                                                            |
-| `src/app`                   | Screens. They read through repositories and change things only through the API.                                        |
+| `src/client`                | How a screen calls the API, and the page guards.                                                                       |
+| `src/app`                   | Screens. They read and change things only through the API (a lint rule checks this).                                   |
 
 One route file serves every path, so each request passes the same access, origin, size and validation checks.
 

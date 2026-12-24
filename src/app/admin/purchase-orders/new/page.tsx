@@ -1,27 +1,18 @@
 import ActionForm from "@/components/ActionForm";
-import { buyableSuppliers, currencies, variants, warehouses } from "@/components/options";
+import { choices } from "@/components/options";
 import { purchaseOrderFields } from "@/components/purchaseOrderFields";
 import { Head, money, one, Section, Table, usd, type Search } from "@/components/ui";
-import { staffPage } from "@/middleware/session";
-import * as base from "@/repositories/base";
-import { read } from "@/repositories/db";
-import * as views from "@/repositories/views";
+import { api } from "@/client/api";
+import { staffPage } from "@/client/session";
 export const metadata = { title: "New purchase order" };
 export default async function NewOrder({ searchParams }: { searchParams: Promise<Search> }) {
-  const actor = await staffPage(),
-    s = await searchParams;
-  const o = {
-    suppliers: await buyableSuppliers(actor),
-    warehouses: await warehouses(actor),
-    currencies: await currencies(actor),
-    products: await variants(actor),
-  };
-  const { requisition, costs } = await read(actor, async (tx) => ({
-    requisition: /^[0-9a-f-]{36}$/i.test(one(s, "requisition"))
-      ? await base.find(tx, "requisitions", { id: one(s, "requisition"), status: "approved" })
-      : null,
-    costs: await views.supplierPrices(tx, {}),
-  }));
+  await staffPage();
+  const s = await searchParams;
+  const o = await choices(),
+    requisition = (await api.get("/requisitions", { query: { status: "approved" } })).find(
+      (r) => r.id === one(s, "requisition"),
+    ),
+    costs = await api.get("/supplier-prices");
   const variant = requisition?.variant_id ?? one(s, "variant"),
     known = costs.find((c) => c.variant_id === variant),
     cost = Number(one(s, "cost")) || known?.unit_cost_minor;

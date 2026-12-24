@@ -1,18 +1,13 @@
-import { notFound } from "next/navigation";
 import ActionForm from "@/components/ActionForm";
 import { day, Facts, Head, money, Section, Status } from "@/components/ui";
-import { supplierPage } from "@/middleware/session";
-import * as base from "@/repositories/base";
-import { read } from "@/repositories/db";
+import { api } from "@/client/api";
+import { supplierPage } from "@/client/session";
 export default async function Request({ params }: { params: Promise<{ id: string }> }) {
-  const actor = await supplierPage(),
-    { id } = await params,
-    d = await read(actor, async (tx) => {
-      const r = await base.find(tx, "sourcing_requests", { id });
-      return r && { r, q: await base.find(tx, "quotations", { request_id: id }) };
-    });
-  if (!d) notFound();
-  const { r, q } = d;
+  await supplierPage();
+  const { id } = await params,
+    d = await api.get("/supplier/requests/:id", { id });
+  const r = d,
+    q = d.quote;
   return (
     <div className="stack wide">
       <Head title={r.title} back={["/supplier/requests", "Requests for quotes"]} status={r.status} />

@@ -16,11 +16,8 @@ import {
   words,
   type Search,
 } from "@/components/ui";
-import { connected } from "@/config/env";
-import { staffPage } from "@/middleware/session";
-import * as base from "@/repositories/base";
-import { read } from "@/repositories/db";
-import * as views from "@/repositories/views";
+import { api } from "@/client/api";
+import { staffPage } from "@/client/session";
 export const metadata = { title: "Books sync" };
 const SETS: Record<string, string[] | undefined> = {
   "": undefined,
@@ -29,16 +26,12 @@ const SETS: Record<string, string[] | undefined> = {
   delivered: ["delivered"],
 };
 export default async function Books({ searchParams }: { searchParams: Promise<Search> }) {
-  const actor = await staffPage(),
-    s = await searchParams,
+  await staffPage();
+  const s = await searchParams,
     status = one(s, "status"),
     q = one(s, "q"),
-    on = connected.books(),
-    d = await read(actor, async (tx) => ({
-      list: await views.events(tx, { status: SETS[status], search: q, page: pageOf(s) }),
-      counts: await views.eventCounts(tx),
-      payouts: await base.list(tx, "payouts", {}, "issued_on", true, 20),
-    }));
+    d = await api.get("/integrations/books", { query: { status: SETS[status], search: q, page: pageOf(s) } }),
+    on = d.connected;
   return (
     <div className="stack wide">
       <Head title="Books sync" />
@@ -93,7 +86,7 @@ export default async function Books({ searchParams }: { searchParams: Promise<Se
         />
         <Find value={q} label="Type or document number" keep={{ status }} />
         <Table
-          rows={d.list.rows}
+          rows={d.events.rows}
           id={(e) => e.id}
           empty="No events here."
           columns={[
@@ -146,7 +139,7 @@ export default async function Books({ searchParams }: { searchParams: Promise<Se
             },
           ]}
         />
-        <Pages path="/admin/books" search={s} more={d.list.more} />
+        <Pages path="/admin/books" search={s} more={d.events.more} />
       </Section>
       <Section title="Shopify payouts">
         <Table

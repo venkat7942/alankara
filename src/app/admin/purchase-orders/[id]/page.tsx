@@ -1,13 +1,11 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
 import ActionForm, { type Field } from "@/components/ActionForm";
-import { buyableSuppliers, currencies, today, variants, warehouses } from "@/components/options";
+import { choices } from "@/components/options";
+import { today } from "@/utilities/dates";
 import { purchaseOrderFields } from "@/components/purchaseOrderFields";
 import { day, Facts, Head, money, Section, Status, Steps, Table, time, Trail, usd } from "@/components/ui";
-import { staffPage } from "@/middleware/session";
-import * as base from "@/repositories/base";
-import { read } from "@/repositories/db";
-import * as views from "@/repositories/views";
+import { api } from "@/client/api";
+import { staffPage } from "@/client/session";
 const PATH = [
   "draft",
   "approved",
@@ -21,25 +19,10 @@ const PATH = [
   "closed",
 ];
 export default async function Order({ params }: { params: Promise<{ id: string }> }) {
-  const actor = await staffPage(),
-    { id } = await params;
-  const d = await read(actor, async (tx) => {
-    const p = await base.find(tx, "purchase_orders", { id });
-    return (
-      p && {
-        p,
-        supplier: await base.find(tx, "suppliers", { id: p.supplier_id }),
-        lines: await base.list(tx, "po_lines", { purchase_order_id: id }, "description"),
-        milestones: await base.list(tx, "po_milestones", { purchase_order_id: id }, "created_at"),
-        bills: (await views.bills(tx, { order: id })).rows,
-        payments: (await views.payments(tx, { order: id })).rows,
-        shipped: await views.shipmentsOfOrder(tx, id),
-        history: await base.list(tx, "status_history", { entity_type: "purchase_order", entity_id: id }, "id", true),
-      }
-    );
-  });
-  if (!d) notFound();
-  const { p } = d,
+  await staffPage();
+  const { id } = await params;
+  const d = await api.get("/purchase-orders/:id", { id });
+  const p = d,
     m = (n: number) => money(n, p.currency),
     note: Field[] = [{ name: "note", label: "Note (optional)", type: "textarea" }],
     paid = d.payments.filter((x) => x.kind === "advance").reduce((n, x) => n + x.amount_minor, 0),
@@ -65,19 +48,7 @@ export default async function Order({ params }: { params: Promise<{ id: string }
     />
   );
   const live = !["draft", "approved", "sent", "rejected", "cancelled", "closed"].includes(p.status);
-  const edit =
-    p.status === "draft"
-      ? purchaseOrderFields(
-          {
-            suppliers: await buyableSuppliers(actor),
-            warehouses: await warehouses(actor),
-            currencies: await currencies(actor),
-            products: await variants(actor),
-          },
-          p,
-          d.lines,
-        )
-      : null;
+  const edit = p.status === "draft" ? purchaseOrderFields(await choices(), p, d.lines) : null;
   return (
     <div className="stack wide">
       <Head title={p.number} back={["/admin/purchase-orders", "Purchase orders"]} status={p.status}>
@@ -222,7 +193,7 @@ export default async function Order({ params }: { params: Promise<{ id: string }
           </Section>
           <Section title="Shipments">
             <Table
-              rows={d.shipped}
+              rows={d.shipments}
               id={(h) => h.id}
               empty="Nothing shipped yet."
               columns={[

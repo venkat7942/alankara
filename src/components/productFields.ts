@@ -1,5 +1,5 @@
 import type { Field } from "./ActionForm";
-import type { Row } from "@/repositories/base";
+import type { Row } from "@/dto/answers";
 export const productFields = (v: Partial<Row<"products">> = {}): Field[] => [
   { name: "name", label: "Name", value: v.name, required: true },
   { name: "category", label: "Category", value: v.category },

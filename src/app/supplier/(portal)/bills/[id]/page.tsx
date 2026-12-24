@@ -1,10 +1,7 @@
-import { notFound } from "next/navigation";
 import { day, Documents, Facts, Head, kinds, money, Section, Status, Table, words } from "@/components/ui";
 import Upload from "@/components/Upload";
-import { supplierPage } from "@/middleware/session";
-import * as base from "@/repositories/base";
-import { read } from "@/repositories/db";
-import * as views from "@/repositories/views";
+import { api } from "@/client/api";
+import { supplierPage } from "@/client/session";
 const SAY: Record<string, string> = {
   submitted: "We check this invoice after the goods arrive and are counted.",
   on_hold: "Something on this invoice does not match the order or the goods we accepted. See the differences below.",
@@ -14,22 +11,8 @@ const SAY: Record<string, string> = {
 export default async function Bill({ params }: { params: Promise<{ id: string }> }) {
   const actor = await supplierPage(),
     { id } = await params,
-    d = await read(actor, async (tx) => {
-      const b = await base.find(tx, "supplier_bills", { id });
-      return (
-        b && {
-          b,
-          lines: await views.billLines(tx, id),
-          issues: (await base.list(tx, "match_exceptions", { bill_id: id }, "created_at")).filter(
-            (e) => e.status !== "superseded",
-          ),
-          credits: await base.list(tx, "supplier_credits", { bill_id: id, status: "approved" }),
-          docs: await base.list(tx, "documents", { owner_type: "supplier_bill", owner_id: id, uploaded: true }),
-        }
-      );
-    });
-  if (!d) notFound();
-  const { b } = d,
+    d = await api.get("/supplier/bills/:id", { id });
+  const b = d,
     m = (n: number) => money(n, b.currency);
   return (
     <div className="stack wide">
@@ -107,7 +90,7 @@ export default async function Bill({ params }: { params: Promise<{ id: string }>
         </Section>
       )}
       <Section title="Invoice file">
-        <Documents rows={d.docs} mine={actor.userId} />
+        <Documents rows={d.documents} mine={actor.userId} />
         <Upload ownerType="supplier_bill" ownerId={id} kinds={kinds("invoice")} />
       </Section>
     </div>

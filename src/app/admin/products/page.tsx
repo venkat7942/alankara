@@ -2,20 +2,17 @@ import Link from "next/link";
 import ActionForm from "@/components/ActionForm";
 import { productFields } from "@/components/productFields";
 import { Find, Head, one, pageOf, Pages, Status, Table, Tabs, Thumb, usd, type Search } from "@/components/ui";
-import { staffPage } from "@/middleware/session";
-import { read } from "@/repositories/db";
-import * as views from "@/repositories/views";
-import { photoLinks } from "@/services/admin";
+import { api } from "@/client/api";
+import { staffPage } from "@/client/session";
 export const metadata = { title: "Products" };
 export default async function Products({ searchParams }: { searchParams: Promise<Search> }) {
-  const actor = await staffPage(),
-    s = await searchParams,
+  await staffPage();
+  const s = await searchParams,
     status = one(s, "status"),
     q = one(s, "q"),
-    { rows, more } = await read(actor, (tx) =>
-      views.products(tx, { status: status ? [status] : ["draft", "active"], search: q, page: pageOf(s) }),
-    ),
-    urls = await photoLinks(rows.flatMap((r) => r.photo ?? []));
+    { rows, more } = await api.get("/products", {
+      query: { status: status || "draft,active", search: q, page: pageOf(s) },
+    });
   return (
     <div className="stack">
       <Head title="Products" />
@@ -43,7 +40,7 @@ export default async function Products({ searchParams }: { searchParams: Promise
         id={(r) => r.id}
         empty="No products here. Approve a supplier proposal to add one."
         columns={[
-          { label: "", cell: (r) => <Thumb src={r.photo ? urls[r.photo] : undefined} /> },
+          { label: "", cell: (r) => <Thumb src={r.photo} /> },
           {
             label: "Product",
             cell: (r) => (

@@ -1,36 +1,15 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
 import ActionForm from "@/components/ActionForm";
-import { today } from "@/components/options";
+import { today } from "@/utilities/dates";
 import { day, Documents, Facts, Head, kinds, money, Section, Status, Table, Trail, usd, words } from "@/components/ui";
 import Upload from "@/components/Upload";
-import { staffPage } from "@/middleware/session";
-import * as base from "@/repositories/base";
-import { read } from "@/repositories/db";
-import * as views from "@/repositories/views";
+import { api } from "@/client/api";
+import { staffPage } from "@/client/session";
 export default async function Bill({ params }: { params: Promise<{ id: string }> }) {
   const actor = await staffPage(),
     { id } = await params;
-  const d = await read(actor, async (tx) => {
-    const b = await base.find(tx, "supplier_bills", { id });
-    return (
-      b && {
-        b,
-        supplier: await base.find(tx, "suppliers", { id: b.supplier_id }),
-        po: await base.find(tx, "purchase_orders", { id: b.purchase_order_id }),
-        lines: await views.billLines(tx, id),
-        issues: (await base.list(tx, "match_exceptions", { bill_id: id }, "created_at")).filter(
-          (e) => e.status !== "superseded",
-        ),
-        credits: await base.list(tx, "supplier_credits", { bill_id: id }, "created_at"),
-        payments: (await views.payments(tx, { bill: id })).rows,
-        docs: await base.list(tx, "documents", { owner_type: "supplier_bill", owner_id: id, uploaded: true }),
-        history: await base.list(tx, "status_history", { entity_type: "supplier_bill", entity_id: id }, "id", true),
-      }
-    );
-  });
-  if (!d) notFound();
-  const { b } = d,
+  const d = await api.get("/supplier-bills/:id", { id });
+  const b = d,
     m = (n: number) => money(n, b.currency),
     owed = b.total_minor - b.credited_minor - b.paid_minor,
     name = (lineId: string | null) => d.lines.find((l) => l.po_line_id === lineId)?.description ?? "Other charges",
@@ -83,7 +62,7 @@ export default async function Bill({ params }: { params: Promise<{ id: string }>
           [
             "Purchase order",
             <Link key="p" href={`/admin/purchase-orders/${b.purchase_order_id}`}>
-              {d.po?.number}
+              {d.order?.number}
             </Link>,
           ],
           ["Invoice date", day(b.invoice_date)],
@@ -288,7 +267,7 @@ export default async function Bill({ params }: { params: Promise<{ id: string }>
         </div>
         <div className="stack wide">
           <Section title="Documents">
-            <Documents rows={d.docs} mine={actor.userId} />
+            <Documents rows={d.documents} mine={actor.userId} />
             <Upload ownerType="supplier_bill" ownerId={id} kinds={kinds("invoice", "other")} />
           </Section>
           <Section title="History">

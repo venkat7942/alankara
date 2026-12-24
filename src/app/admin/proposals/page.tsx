@@ -1,9 +1,7 @@
 import Link from "next/link";
 import { Find, Head, money, one, pageOf, Pages, Status, Table, Tabs, Thumb, type Search } from "@/components/ui";
-import { staffPage } from "@/middleware/session";
-import { read } from "@/repositories/db";
-import * as views from "@/repositories/views";
-import { photoLinks } from "@/services/admin";
+import { api } from "@/client/api";
+import { staffPage } from "@/client/session";
 export const metadata = { title: "Product proposals" };
 const SETS: Record<string, string[]> = {
   "": ["submitted", "negotiating"],
@@ -11,14 +9,13 @@ const SETS: Record<string, string[]> = {
   rejected: ["rejected", "withdrawn"],
 };
 export default async function Proposals({ searchParams }: { searchParams: Promise<Search> }) {
-  const actor = await staffPage(),
-    s = await searchParams,
+  await staffPage();
+  const s = await searchParams,
     status = one(s, "status"),
     q = one(s, "q");
-  const { rows, more } = await read(actor, (tx) =>
-      views.proposals(tx, { status: SETS[status] ?? SETS[""], search: q, page: pageOf(s) }),
-    ),
-    urls = await photoLinks(rows.flatMap((r) => r.photo ?? []));
+  const { rows, more } = await api.get("/proposals", {
+    query: { status: SETS[status] ?? SETS[""], search: q, page: pageOf(s) },
+  });
   return (
     <div className="stack">
       <Head title="Product proposals" />
@@ -38,7 +35,7 @@ export default async function Proposals({ searchParams }: { searchParams: Promis
         id={(r) => r.id}
         empty="Nothing here. Suppliers send products from their portal."
         columns={[
-          { label: "", cell: (r) => <Thumb src={r.photo ? urls[r.photo] : undefined} /> },
+          { label: "", cell: (r) => <Thumb src={r.photo} /> },
           {
             label: "Product",
             cell: (r) => (

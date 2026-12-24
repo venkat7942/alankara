@@ -1,13 +1,12 @@
 import { Find, Head, one, pageOf, Pages, Table, time, words, type Search } from "@/components/ui";
-import { staffPage } from "@/middleware/session";
-import { read } from "@/repositories/db";
-import * as views from "@/repositories/views";
+import { api } from "@/client/api";
+import { staffPage } from "@/client/session";
 export const metadata = { title: "Audit history" };
 export default async function Audit({ searchParams }: { searchParams: Promise<Search> }) {
-  const actor = await staffPage(),
-    s = await searchParams,
+  await staffPage();
+  const s = await searchParams,
     q = one(s, "q"),
-    { rows, more } = await read(actor, (tx) => views.auditTrail(tx, { search: q, page: pageOf(s) }));
+    { rows, more } = await api.get("/audit-events", { query: { search: q, page: pageOf(s) } });
   return (
     <div className="stack">
       <Head title="Audit history" />

@@ -1,12 +1,9 @@
 import Link from "next/link";
-import { daysAgo, today } from "@/components/options";
+import { daysAgo, today } from "@/utilities/dates";
+import { choices } from "@/components/options";
 import { Head, one, Section, Table, usd, type Search } from "@/components/ui";
-import { env } from "@/config/env";
-import { staffPage } from "@/middleware/session";
-import * as base from "@/repositories/base";
-import { read } from "@/repositories/db";
-import * as reports from "@/repositories/reports";
-import * as views from "@/repositories/views";
+import { api } from "@/client/api";
+import { staffPage } from "@/client/session";
 
 export default async function Home({ searchParams }: { searchParams: Promise<Search> }) {
   const actor = await staffPage(),
@@ -21,21 +18,12 @@ export default async function Home({ searchParams }: { searchParams: Promise<Sea
     product: id(one(s, "product")),
     supplier: id(one(s, "supplier")),
     warehouse: id(one(s, "warehouse")),
-    timezone: env().BUSINESS_TIMEZONE,
   };
-  const { d, best, slow, categories, products, suppliers, warehouses } = await read(actor, async (tx) => ({
-    d: await reports.dashboard(tx, f),
-    best: await reports.byProduct(tx, f, 5),
-    slow: (await reports.slowMovers(tx, f)).slice(0, 5),
-    categories: await views.categories(tx),
-    products: await base.list(tx, "products", {}, "name"),
-    suppliers: await base.list(tx, "suppliers", {}, "name"),
-    warehouses: await base.list(tx, "warehouses", {}, "name"),
-  }));
+  const { figures: d, best, slow } = await api.get("/dashboard", { query: f }),
+    { categories, products, suppliers, ...o } = await choices(),
+    warehouses = o.warehouses.map((w) => ({ id: w.value, name: w.label }));
   const can = (...r: string[]) => actor.roles.some((x) => ["admin", "auditor", ...r].includes(x));
-  const q = new URLSearchParams(
-      Object.entries(f).filter((e): e is [string, string] => Boolean(e[1]) && e[0] !== "timezone"),
-    ),
+  const q = new URLSearchParams(Object.entries(f).filter((e): e is [string, string] => Boolean(e[1]))),
     report = `/admin/reports?${q}`;
   const tile = (n: string | number, label: string, href: string, alert = false) => (
     <Link key={label} href={href} className={alert && n ? "alert" : ""}>

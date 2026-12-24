@@ -1,8 +1,8 @@
 import type { Field, Option } from "./ActionForm";
-import type { Row } from "@/repositories/base";
+import type { Row } from "@/dto/answers";
 type Line = { variant_id: string; quantity: number; unit_cost_minor: number };
 export function purchaseOrderFields(
-  o: { suppliers: Option[]; warehouses: Option[]; currencies: Option[]; products: Option[] },
+  o: { buyable: Option[]; warehouses: Option[]; currencies: Option[]; variants: Option[] },
   v: Partial<Row<"purchase_orders">> = {},
   lines: Line[] = [],
 ): Field[] {
@@ -11,7 +11,7 @@ export function purchaseOrderFields(
       name: "supplier_id",
       label: "Supplier",
       type: "select",
-      options: o.suppliers,
+      options: o.buyable,
       value: v.supplier_id,
       required: true,
     },
@@ -41,7 +41,7 @@ export function purchaseOrderFields(
       type: "rows",
       addable: "Add another product",
       columns: [
-        { name: "variant_id", label: "Product", type: "select", options: o.products, required: true },
+        { name: "variant_id", label: "Product", type: "select", options: o.variants, required: true },
         { name: "quantity", label: "Quantity", type: "number", min: 1, required: true },
         { name: "unit_cost_minor", label: "Unit cost", type: "money", required: true },
       ],

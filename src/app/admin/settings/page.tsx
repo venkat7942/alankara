@@ -1,12 +1,9 @@
 import ActionForm, { type Field } from "@/components/ActionForm";
-import { currencies, options, today, warehouses } from "@/components/options";
+import { choices } from "@/components/options";
+import { today } from "@/utilities/dates";
 import { addressFields, addressText, day, Head, Section, Table, words } from "@/components/ui";
-import { connected } from "@/config/env";
-import { staffPage } from "@/middleware/session";
-import * as base from "@/repositories/base";
-import { read } from "@/repositories/db";
-import * as views from "@/repositories/views";
-import { business } from "@/services/common";
+import { api } from "@/client/api";
+import { staffPage } from "@/client/session";
 import { ROLES } from "@/types/actor";
 export const metadata = { title: "Settings" };
 const ROLE_HELP: Record<string, string> = {
@@ -21,22 +18,17 @@ const ROLE_HELP: Record<string, string> = {
 export default async function SettingsPage() {
   const actor = await staffPage(),
     admin = actor.roles.includes("admin"),
-    d = await read(actor, async (tx) => ({
-      b: await business(tx),
-      rates: await base.list(tx, "exchange_rates", {}, "rate_date", true, 10),
-      warehouses: await base.list(tx, "warehouses", {}, "name"),
-      bins: await views.binOptions(tx),
-      people: await views.people(tx),
-    })),
-    s = d.b.settings,
+    d = await api.get("/settings"),
+    { bins, currencies, warehouses } = await choices(),
+    s = d.business.settings,
     roles = ROLES.map((r) => ({ value: r, label: ROLE_HELP[r]! }));
   const fields: Field[] = [
-    { name: "name", label: "Business name", value: d.b.name, required: true },
-    { name: "legal_name", label: "Legal name, shown on invoices", value: d.b.legal_name },
-    { name: "email", label: "Email", type: "email", value: d.b.email },
-    { name: "phone", label: "Phone", value: d.b.phone },
-    { name: "tax_id", label: "Tax ID", value: d.b.tax_id },
-    ...addressFields(d.b.address),
+    { name: "name", label: "Business name", value: d.business.name, required: true },
+    { name: "legal_name", label: "Legal name, shown on invoices", value: d.business.legal_name },
+    { name: "email", label: "Email", type: "email", value: d.business.email },
+    { name: "phone", label: "Phone", value: d.business.phone },
+    { name: "tax_id", label: "Tax ID", value: d.business.tax_id },
+    ...addressFields(d.business.address),
     {
       name: "settings.targetMarginBp",
       label: "Target contribution margin, %",
@@ -121,10 +113,10 @@ export default async function SettingsPage() {
         <Table
           rows={
             [
-              ["Shopify", connected.shopify(), "SHOPIFY_SHOP, SHOPIFY_CLIENT_ID, SHOPIFY_CLIENT_SECRET"],
-              ["Druthion Books", connected.books(), "BOOKS_EVENTS_URL, BOOKS_SIGNING_SECRET"],
-              ["Shipping labels (Shippo)", connected.shipping(), "SHIPPO_API_TOKEN"],
-              ["Email (Resend)", connected.email(), "RESEND_API_KEY, EMAIL_FROM"],
+              ["Shopify", d.connected.shopify, "SHOPIFY_SHOP, SHOPIFY_CLIENT_ID, SHOPIFY_CLIENT_SECRET"],
+              ["Druthion Books", d.connected.books, "BOOKS_EVENTS_URL, BOOKS_SIGNING_SECRET"],
+              ["Shipping labels (Shippo)", d.connected.shipping, "SHIPPO_API_TOKEN"],
+              ["Email (Resend)", d.connected.email, "RESEND_API_KEY, EMAIL_FROM"],
             ] as [string, boolean, string][]
           }
           id={(r) => r[0]}
@@ -149,9 +141,9 @@ export default async function SettingsPage() {
             fields={fields}
           />
         ) : (
-          <p>{d.b.name}</p>
+          <p>{d.business.name}</p>
         )}
-        <p className="pre">{addressText(d.b.address)}</p>
+        <p className="pre">{addressText(d.business.address)}</p>
       </Section>
       <Section title="Exchange rates">
         <p>
@@ -178,7 +170,7 @@ export default async function SettingsPage() {
                 name: "currency",
                 label: "Currency",
                 type: "select",
-                options: (await currencies(actor)).filter((c) => c.value !== "USD"),
+                options: currencies.filter((c) => c.value !== "USD"),
                 value: "INR",
                 required: true,
               },
@@ -216,7 +208,7 @@ export default async function SettingsPage() {
             {
               label: "Bins",
               cell: (w) =>
-                d.bins
+                bins
                   .filter((b) => b.warehouse_id === w.id)
                   .map((b) => b.label.replace(`${w.code} `, ""))
                   .join(", "),
@@ -243,7 +235,7 @@ export default async function SettingsPage() {
                   name: "warehouse_id",
                   label: "Warehouse",
                   type: "select",
-                  options: await warehouses(actor),
+                  options: warehouses,
                   value: d.warehouses[0]?.id,
                   required: true,
                 },
@@ -285,11 +277,7 @@ export default async function SettingsPage() {
                         name: "roles",
                         label: "Roles",
                         type: "checks",
-                        options: options(
-                          roles,
-                          (r) => r.value,
-                          (r) => r.label,
-                        ),
+                        options: roles,
                         value: p.roles,
                       },
                       { name: "active", label: "Can sign in", type: "checkbox", value: p.active },

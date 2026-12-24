@@ -15,5 +15,22 @@ const config = [
       ],
     },
   },
+  {
+    files: ["src/app/**/*.{ts,tsx}", "src/components/**/*.{ts,tsx}"],
+    ignores: ["src/app/api/**", "src/app/auth/**"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["@/repositories/*", "@/services/*", "@/integrations/*", "@/middleware/*", "@/config/*"],
+              message: "Screens get everything through @/client/api.",
+            },
+          ],
+        },
+      ],
+    },
+  },
 ];
 export default config;

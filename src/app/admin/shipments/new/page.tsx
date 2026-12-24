@@ -1,17 +1,14 @@
 import ActionForm from "@/components/ActionForm";
+import { choices } from "@/components/options";
 import { shipmentHeader, shipmentLines } from "@/components/shipmentFields";
 import { Head } from "@/components/ui";
-import { staffPage } from "@/middleware/session";
-import * as base from "@/repositories/base";
-import { read } from "@/repositories/db";
-import * as views from "@/repositories/views";
+import { api } from "@/client/api";
+import { staffPage } from "@/client/session";
 export const metadata = { title: "New shipment" };
 export default async function NewShipment() {
-  const actor = await staffPage(),
-    { rows, suppliers } = await read(actor, async (tx) => ({
-      rows: await views.shippable(tx),
-      suppliers: await base.list(tx, "suppliers"),
-    }));
+  await staffPage();
+  const rows = await api.get("/shippable-lines"),
+    { suppliers } = await choices();
   const groups = [...new Set(rows.map((r) => r.supplier_id))];
   return (
     <div className="stack wide">

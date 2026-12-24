@@ -1,8 +1,7 @@
 import Link from "next/link";
 import { day, Find, Head, one, pageOf, Pages, Status, Table, Tabs, type Search } from "@/components/ui";
-import { staffPage } from "@/middleware/session";
-import { read } from "@/repositories/db";
-import * as views from "@/repositories/views";
+import { api } from "@/client/api";
+import { staffPage } from "@/client/session";
 export const metadata = { title: "Inbound shipments" };
 const SETS: Record<string, string[] | undefined> = {
   "": undefined,
@@ -12,13 +11,11 @@ const SETS: Record<string, string[] | undefined> = {
   inspected: ["inspected"],
 };
 export default async function Shipments({ searchParams }: { searchParams: Promise<Search> }) {
-  const actor = await staffPage(),
-    s = await searchParams,
+  await staffPage();
+  const s = await searchParams,
     status = one(s, "status"),
     q = one(s, "q"),
-    { rows, more } = await read(actor, (tx) =>
-      views.shipments(tx, { status: SETS[status], search: q, page: pageOf(s) }),
-    );
+    { rows, more } = await api.get("/shipments", { query: { status: SETS[status], search: q, page: pageOf(s) } });
   return (
     <div className="stack">
       <Head title="Inbound shipments">

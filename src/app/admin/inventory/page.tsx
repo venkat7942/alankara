@@ -1,28 +1,20 @@
 import Link from "next/link";
 import ActionForm from "@/components/ActionForm";
-import { options, variants } from "@/components/options";
+import { choices } from "@/components/options";
 import { Find, Head, one, pageOf, Pages, Section, Table, Tabs, time, words, type Search } from "@/components/ui";
-import { staffPage } from "@/middleware/session";
-import { read } from "@/repositories/db";
-import * as views from "@/repositories/views";
+import { api } from "@/client/api";
+import { staffPage } from "@/client/session";
 export const metadata = { title: "Inventory" };
 export default async function Inventory({ searchParams }: { searchParams: Promise<Search> }) {
-  const actor = await staffPage(),
-    s = await searchParams,
+  await staffPage();
+  const s = await searchParams,
     q = one(s, "q"),
     low = one(s, "low") === "1",
     moves = one(s, "low") === "moves";
-  const { list, log, binRows } = await read(actor, async (tx) => ({
-    list: await views.stock(tx, { search: q, low, page: pageOf(s) }),
-    log: moves ? await views.movements(tx, { search: q, page: pageOf(s) }) : null,
-    binRows: await views.binOptions(tx),
-  }));
-  const products = await variants(actor),
-    bins = options(
-      binRows,
-      (b) => b.id,
-      (b) => b.label,
-    );
+  const query = { search: q, page: pageOf(s) },
+    list = await api.get("/inventory/stock", { query: { ...query, low: low ? 1 : "" } }),
+    log = moves ? await api.get("/inventory/movements", { query }) : null,
+    { variants: products, bins } = await choices();
   return (
     <div className="stack">
       <Head title="Inventory" />

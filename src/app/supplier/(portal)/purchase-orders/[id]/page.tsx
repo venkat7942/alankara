@@ -1,13 +1,10 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
 import ActionForm, { type Field } from "@/components/ActionForm";
-import { today } from "@/components/options";
+import { today } from "@/utilities/dates";
 import { shipmentHeader, shipmentLines } from "@/components/shipmentFields";
 import { day, Facts, Head, money, Section, Status, Steps, Table, time } from "@/components/ui";
-import { supplierPage } from "@/middleware/session";
-import * as base from "@/repositories/base";
-import { read } from "@/repositories/db";
-import * as views from "@/repositories/views";
+import { api } from "@/client/api";
+import { supplierPage } from "@/client/session";
 const PATH = [
   "sent",
   "accepted",
@@ -19,23 +16,10 @@ const PATH = [
   "closed",
 ];
 export default async function Order({ params }: { params: Promise<{ id: string }> }) {
-  const actor = await supplierPage(),
-    { id } = await params,
-    d = await read(actor, async (tx) => {
-      const p = await base.find(tx, "purchase_orders", { id });
-      return (
-        p && {
-          p,
-          lines: await base.list(tx, "po_lines", { purchase_order_id: id }, "description"),
-          steps: await base.list(tx, "po_milestones", { purchase_order_id: id }, "created_at"),
-          bills: (await views.bills(tx, { order: id })).rows,
-          payments: (await views.payments(tx, { order: id })).rows,
-          ready: await views.shippable(tx),
-        }
-      );
-    });
-  if (!d) notFound();
-  const { p } = d,
+  await supplierPage();
+  const { id } = await params,
+    d = await api.get("/supplier/purchase-orders/:id", { id });
+  const p = d,
     m = (n: number) => money(n, p.currency),
     note: Field[] = [{ name: "note", label: "Note (optional)", type: "textarea" }],
     path = `/purchase-orders/${id}/response`;
@@ -103,7 +87,7 @@ export default async function Order({ params }: { params: Promise<{ id: string }
       </Section>
       <div className="cols">
         <div className="stack wide">
-          {d.ready.length > 0 && ["ready_to_ship", "shipped", "partially_received"].includes(p.status) && (
+          {d.shippable.length > 0 && ["ready_to_ship", "shipped", "partially_received"].includes(p.status) && (
             <Section title="Ship">
               <p>You can put several ready orders in one shipment, or send this one in parts.</p>
               <ActionForm
@@ -111,7 +95,7 @@ export default async function Order({ params }: { params: Promise<{ id: string }
                 label="Create a shipment"
                 submit="Create shipment"
                 go="/supplier/shipments/{id}"
-                fields={[...shipmentHeader(), shipmentLines(d.ready)]}
+                fields={[...shipmentHeader(), shipmentLines(d.shippable)]}
               />
             </Section>
           )}
@@ -180,7 +164,7 @@ export default async function Order({ params }: { params: Promise<{ id: string }
         </div>
         <Section title="Progress">
           <ul className="log">
-            {d.steps.map((x) => (
+            {d.milestones.map((x) => (
               <li key={x.id}>
                 <span className="strong">
                   {x.percent}% {x.title}

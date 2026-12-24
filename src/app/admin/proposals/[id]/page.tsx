@@ -1,32 +1,15 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
 import ActionForm from "@/components/ActionForm";
 import { Negotiation, ProposalFacts } from "@/components/ProposalView";
 import { Documents, Head, money, Photos, Section, Status, Table, Trail, usd } from "@/components/ui";
-import { staffPage } from "@/middleware/session";
-import * as base from "@/repositories/base";
-import { read } from "@/repositories/db";
-import * as views from "@/repositories/views";
-import { photoLinks } from "@/services/admin";
+import { api } from "@/client/api";
+import { staffPage } from "@/client/session";
 export default async function Proposal({ params }: { params: Promise<{ id: string }> }) {
   const actor = await staffPage(),
     { id } = await params;
-  const d = await read(actor, async (tx) => {
-    const p = await base.find(tx, "proposals", { id });
-    return (
-      p && {
-        p,
-        supplier: await base.find(tx, "suppliers", { id: p.supplier_id }),
-        docs: await base.list(tx, "documents", { owner_id: [id, p.product_id ?? id], uploaded: true }, "created_at"),
-        messages: await base.list(tx, "proposal_messages", { proposal_id: id }, "created_at"),
-        similar: await views.comparable(tx, id),
-        history: await base.list(tx, "status_history", { entity_type: "proposal", entity_id: id }, "id", true),
-      }
-    );
-  });
-  if (!d || d.p.status === "draft") notFound();
-  const { p } = d,
-    photos = d.docs.filter((x) => x.kind === "photo"),
+  const d = await api.get("/proposals/:id", { id });
+  const p = d,
+    photos = d.documents.filter((x) => x.kind === "photo"),
     open = ["submitted", "negotiating"].includes(p.status);
   return (
     <div className="stack wide">
@@ -59,7 +42,7 @@ export default async function Proposal({ params }: { params: Promise<{ id: strin
           />
         </div>
       )}
-      <Photos rows={photos} urls={await photoLinks(photos.map((x) => x.path))} />
+      <Photos rows={photos} />
       <div className="cols">
         <div className="stack wide">
           <ProposalFacts p={p} />
@@ -80,7 +63,7 @@ export default async function Proposal({ params }: { params: Promise<{ id: strin
             />
           </Section>
           <Section title="Documents">
-            <Documents rows={d.docs.filter((x) => x.kind !== "photo")} mine={actor.userId} />
+            <Documents rows={d.documents.filter((x) => x.kind !== "photo")} mine={actor.userId} />
           </Section>
         </div>
         <div className="stack wide">

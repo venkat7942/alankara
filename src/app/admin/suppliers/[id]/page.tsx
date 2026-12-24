@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
 import ActionForm from "@/components/ActionForm";
 import {
   addressText,
@@ -16,29 +15,13 @@ import {
   usd,
 } from "@/components/ui";
 import Upload from "@/components/Upload";
-import { staffPage } from "@/middleware/session";
-import * as base from "@/repositories/base";
-import { read } from "@/repositories/db";
-import * as views from "@/repositories/views";
+import { api } from "@/client/api";
+import { staffPage } from "@/client/session";
 export default async function Supplier({ params }: { params: Promise<{ id: string }> }) {
   const actor = await staffPage(),
     { id } = await params;
-  const d = await read(actor, async (tx) => {
-    const s = await base.find(tx, "suppliers", { id });
-    return (
-      s && {
-        s,
-        orders: (await views.purchaseOrders(tx, { supplier: id })).rows,
-        products: await views.supplierPrices(tx, { supplier: id }),
-        balance: await views.supplierBalance(tx, id),
-        notes: await base.list(tx, "supplier_notes", { supplier_id: id }, "created_at", true),
-        docs: await base.list(tx, "documents", { owner_type: "supplier", owner_id: id, uploaded: true }),
-        history: await base.list(tx, "status_history", { entity_type: "supplier", entity_id: id }, "id", true),
-      }
-    );
-  });
-  if (!d) notFound();
-  const { s } = d,
+  const d = await api.get("/suppliers/:id", { id });
+  const s = d,
     next =
       (
         {
@@ -157,7 +140,7 @@ export default async function Supplier({ params }: { params: Promise<{ id: strin
             />
           </Section>
           <Section title="Documents">
-            <Documents rows={d.docs} mine={actor.userId} />
+            <Documents rows={d.documents} mine={actor.userId} />
             <Upload ownerType="supplier" ownerId={id} kinds={kinds("certificate", "other")} />
           </Section>
         </div>

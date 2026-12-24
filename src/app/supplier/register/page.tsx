@@ -1,15 +1,11 @@
 import ActionForm from "@/components/ActionForm";
 import { profileFields } from "@/components/supplierFields";
 import { one, type Search } from "@/components/ui";
-import { viewInvitation } from "@/services/suppliers";
-import { AppError } from "@/utilities/errors";
+import { call } from "@/client/api";
 export const metadata = { title: "Register as a supplier", referrer: "no-referrer" as const };
 export default async function Register({ searchParams }: { searchParams: Promise<Search> }) {
   const token = one(await searchParams, "token"),
-    invitation = await viewInvitation(token).catch((e) => {
-      if (e instanceof AppError) return null;
-      throw e;
-    });
+    invitation = (await call("POST", "/suppliers/invitations/check", { token })).body.data;
   if (!invitation)
     return (
       <main className="gate stack">

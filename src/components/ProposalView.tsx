@@ -1,7 +1,8 @@
 import ActionForm from "@/components/ActionForm";
 import { Facts, money, time } from "@/components/ui";
-import type { Row } from "@/repositories/base";
-export function ProposalFacts({ p }: { p: Row<"proposals"> }) {
+import type { Row } from "@/dto/answers";
+type Proposal = Omit<Row<"proposals">, "supplier_id">;
+export function ProposalFacts({ p }: { p: Proposal }) {
   return (
     <>
       <p className="pre">{p.description}</p>
@@ -32,8 +33,8 @@ export function Negotiation({
   rows,
   side,
 }: {
-  p: Row<"proposals">;
-  rows: Row<"proposal_messages">[];
+  p: Proposal;
+  rows: Omit<Row<"proposal_messages">, "created_by">[];
   side: "supplier" | "business";
 }) {
   const open = ["submitted", "negotiating"].includes(p.status);

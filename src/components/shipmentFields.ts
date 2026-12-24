@@ -1,5 +1,5 @@
 import type { Field } from "./ActionForm";
-import type { Row } from "@/repositories/base";
+import type { Row } from "@/dto/answers";
 export const shipmentHeader = (v: Partial<Row<"shipments">> = {}): Field[] => [
   { name: "origin", label: "Ships from", value: v.origin, placeholder: "Hyderabad" },
   { name: "origin_country", label: "Country of origin", value: v.origin_country ?? "IN", required: true },

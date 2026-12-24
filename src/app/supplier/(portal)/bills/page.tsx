@@ -1,13 +1,12 @@
 import Link from "next/link";
 import { day, Head, money, pageOf, Pages, Status, Table, type Search } from "@/components/ui";
-import { supplierPage } from "@/middleware/session";
-import { read } from "@/repositories/db";
-import * as views from "@/repositories/views";
+import { api } from "@/client/api";
+import { supplierPage } from "@/client/session";
 export const metadata = { title: "Your invoices" };
 export default async function Bills({ searchParams }: { searchParams: Promise<Search> }) {
-  const actor = await supplierPage(),
-    s = await searchParams,
-    { rows, more } = await read(actor, (tx) => views.bills(tx, { page: pageOf(s) }));
+  await supplierPage();
+  const s = await searchParams,
+    { rows, more } = await api.get("/supplier/bills", { query: { page: pageOf(s) } });
   return (
     <div className="stack">
       <Head title="Your invoices" />

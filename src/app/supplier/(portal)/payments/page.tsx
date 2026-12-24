@@ -1,12 +1,11 @@
 import { day, Head, money, pageOf, Pages, Table, type Search } from "@/components/ui";
-import { supplierPage } from "@/middleware/session";
-import { read } from "@/repositories/db";
-import * as views from "@/repositories/views";
+import { api } from "@/client/api";
+import { supplierPage } from "@/client/session";
 export const metadata = { title: "Payments" };
 export default async function Payments({ searchParams }: { searchParams: Promise<Search> }) {
-  const actor = await supplierPage(),
-    s = await searchParams,
-    { rows, more } = await read(actor, (tx) => views.payments(tx, { page: pageOf(s) }));
+  await supplierPage();
+  const s = await searchParams,
+    { rows, more } = await api.get("/supplier/payments", { query: { page: pageOf(s) } });
   return (
     <div className="stack">
       <Head title="Payments" />

@@ -1,15 +1,14 @@
 import Shell from "@/components/Shell";
-import { supplierPage } from "@/middleware/session";
-import * as base from "@/repositories/base";
-import { read } from "@/repositories/db";
+import { api } from "@/client/api";
+import { supplierPage } from "@/client/session";
 export default async function PortalLayout({ children }: { children: React.ReactNode }) {
   const actor = await supplierPage(),
-    s = await read(actor, (tx) => base.find(tx, "suppliers", { id: actor.supplierId }));
+    s = await api.get("/supplier/home");
   return (
     <Shell
       home="/supplier"
       brand="Alankara suppliers"
-      who={s?.name ?? actor.email}
+      who={s.name || actor.email}
       links={[
         ["/supplier", "Home"],
         ["/supplier/products", "Your products"],

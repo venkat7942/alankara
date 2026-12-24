@@ -1,15 +1,10 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
 import ActionForm, { type Field } from "@/components/ActionForm";
 import Label from "@/components/Label";
 import { options } from "@/components/options";
 import { addressText, Facts, Head, money, Section, Status, Steps, Table, time, Trail, usd } from "@/components/ui";
-import { connected } from "@/config/env";
-import { staffPage } from "@/middleware/session";
-import * as base from "@/repositories/base";
-import { read } from "@/repositories/db";
-import * as reports from "@/repositories/reports";
-import * as views from "@/repositories/views";
+import { api } from "@/client/api";
+import { staffPage } from "@/client/session";
 const PATH = [
   "received",
   "payment_pending",
@@ -27,34 +22,11 @@ const tracking = (p?: { carrier: string; tracking_number: string; tracking_url: 
   { name: "tracking_url", label: "Tracking link (optional)", value: p?.tracking_url, placeholder: "https://" },
 ];
 export default async function Order({ params }: { params: Promise<{ id: string }> }) {
-  const actor = await staffPage(),
-    { id } = await params;
-  const d = await read(actor, async (tx) => {
-    const o = await base.find(tx, "orders", { id });
-    return (
-      o && {
-        o,
-        customer: await base.find(tx, "customers", { id: o.customer_id }),
-        lines: await views.orderLines(tx, id),
-        parcels: await views.parcels(tx, id),
-        returns: await views.returns(tx, id),
-        refunds: await views.refunds(tx, id),
-        bins: await views.binOptions(tx, o.warehouse_id),
-        profit: await reports.orderProfit(tx, id, {
-          from: "2000-01-01",
-          to: "2100-01-01",
-          category: null,
-          product: null,
-          supplier: null,
-          warehouse: null,
-          timezone: "UTC",
-        }),
-        history: await base.list(tx, "status_history", { entity_type: "order", entity_id: id }, "id", true),
-      }
-    );
-  });
-  if (!d) notFound();
-  const { o } = d,
+  await staffPage();
+  const { id } = await params;
+  const d = await api.get("/orders/:id", { id });
+  const o = d,
+    { connected } = await api.get("/settings"),
     m = (n: number) => money(n, o.currency);
   const step = (status: string, label: string, tone?: "plain") => (
     <ActionForm key={status} path={`/orders/${id}/status`} label={label} body={{ status }} tone={tone} />
@@ -64,8 +36,7 @@ export default async function Order({ params }: { params: Promise<{ id: string }
       ["packing", "ready_to_ship", "shipped"].includes(o.status) &&
       toPack.length > 0 &&
       !d.parcels.some((p) => p.status === "packed"),
-    left = o.paid_minor - o.refunded_minor,
-    money2 = actor.roles.some((r) => ["admin", "auditor", "sales", "finance"].includes(r));
+    left = o.paid_minor - o.refunded_minor;
   return (
     <div className="stack wide">
       <Head title={o.external_name || o.number} back={["/admin/orders", "Orders"]} status={o.status}>
@@ -195,7 +166,7 @@ export default async function Order({ params }: { params: Promise<{ id: string }
                     Packing slip PDF
                   </a>
                 </div>
-                <p>{p.lines.map((l) => `${l.quantity} x ${l.title}`).join(", ")}</p>
+                <p>{p.lines?.map((l) => `${l.quantity} x ${l.title}`).join(", ")}</p>
                 {p.tracking_number && (
                   <p>
                     {p.carrier} <span className="num strong">{p.tracking_number}</span>{" "}
@@ -216,7 +187,7 @@ export default async function Order({ params }: { params: Promise<{ id: string }
                 )}
                 {p.status === "packed" && (
                   <>
-                    {connected.shipping() && !p.label_url && <Label parcelId={p.id} />}
+                    {connected.shipping && !p.label_url && <Label parcelId={p.id} />}
                     <ActionForm
                       path={`/parcels/${p.id}/ship`}
                       label="Ship this parcel"
@@ -476,7 +447,7 @@ export default async function Order({ params }: { params: Promise<{ id: string }
               ]}
             />
           </Section>
-          {money2 && d.profit && (
+          {d.profit && (
             <Section title="Profit on this order">
               <Facts
                 items={[

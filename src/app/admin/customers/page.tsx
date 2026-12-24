@@ -1,14 +1,13 @@
 import Link from "next/link";
 import { day, Find, Head, one, pageOf, Pages, Table, usd, type Search } from "@/components/ui";
-import { staffPage } from "@/middleware/session";
-import { read } from "@/repositories/db";
-import * as views from "@/repositories/views";
+import { api } from "@/client/api";
+import { staffPage } from "@/client/session";
 export const metadata = { title: "Customers" };
 export default async function Customers({ searchParams }: { searchParams: Promise<Search> }) {
-  const actor = await staffPage(),
-    s = await searchParams,
+  await staffPage();
+  const s = await searchParams,
     q = one(s, "q"),
-    { rows, more } = await read(actor, (tx) => views.customers(tx, { search: q, page: pageOf(s) }));
+    { rows, more } = await api.get("/customers", { query: { search: q, page: pageOf(s) } });
   return (
     <div className="stack">
       <Head title="Customers" />

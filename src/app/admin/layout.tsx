@@ -1,5 +1,5 @@
 import Shell from "@/components/Shell";
-import { staffPage } from "@/middleware/session";
+import { staffPage } from "@/client/session";
 import type { Role } from "@/types/actor";
 const NAV: [string, string, Role[] | null][] = [
   ["/admin", "Home", null],

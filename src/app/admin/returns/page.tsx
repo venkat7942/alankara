@@ -1,9 +1,8 @@
 import Link from "next/link";
 import ActionForm from "@/components/ActionForm";
 import { day, Head, money, Section, Status, Table } from "@/components/ui";
-import { staffPage } from "@/middleware/session";
-import { read } from "@/repositories/db";
-import * as views from "@/repositories/views";
+import { api } from "@/client/api";
+import { staffPage } from "@/client/session";
 export const metadata = { title: "Returns and refunds" };
 const NEXT: Record<string, [string, string][]> = {
   requested: [
@@ -18,18 +17,16 @@ const NEXT: Record<string, [string, string][]> = {
   disposed: [["closed", "Close"]],
 };
 export default async function Returns() {
-  const actor = await staffPage(),
-    d = await read(actor, async (tx) => ({
-      returns: await views.returns(tx),
-      refunds: await views.refunds(tx),
-      supplier: await views.supplierReturns(tx),
-    }));
+  await staffPage();
+  const returns = await api.get("/returns"),
+    refunds = await api.get("/refunds"),
+    toSuppliers = await api.get("/supplier-returns");
   return (
     <div className="stack wide">
       <Head title="Returns and refunds" />
       <Section title="Customer returns">
         <Table
-          rows={d.returns}
+          rows={returns}
           id={(r) => r.id}
           empty="No customer returns. Open one from its order."
           columns={[
@@ -52,7 +49,7 @@ export default async function Returns() {
       </Section>
       <Section title="Refunds">
         <Table
-          rows={d.refunds}
+          rows={refunds}
           id={(r) => r.id}
           empty="No refunds."
           columns={[
@@ -75,7 +72,7 @@ export default async function Returns() {
       </Section>
       <Section title="Returns to suppliers">
         <Table
-          rows={d.supplier}
+          rows={toSuppliers}
           id={(r) => r.id}
           empty="None. Start one from a purchase order with damaged or rejected units."
           columns={[

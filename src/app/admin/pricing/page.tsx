@@ -2,30 +2,15 @@ import Link from "next/link";
 import ActionForm from "@/components/ActionForm";
 import PriceCalculator from "@/components/PriceCalculator";
 import { Head, Section, Table, usd } from "@/components/ui";
-import { staffPage } from "@/middleware/session";
-import { read } from "@/repositories/db";
-import * as views from "@/repositories/views";
-import { business } from "@/services/common";
-import { analyse } from "@/services/pricing-math";
+import { api } from "@/client/api";
+import { staffPage } from "@/client/session";
 export const metadata = { title: "Pricing" };
 export default async function Pricing() {
   const actor = await staffPage(),
-    { rows, s } = await read(actor, async (tx) => ({
-      rows: await views.pricing(tx),
-      s: (await business(tx)).settings,
-    })),
+    { rows, settings: s } = await api.get("/pricing"),
     costed = rows.filter((r) => r.cost !== null),
     canSet = actor.roles.some((r) => ["admin", "sales"].includes(r));
-  const margin = (r: (typeof rows)[number]) =>
-    r.cost && r.price_minor
-      ? analyse({
-          landedMinor: Number(r.cost),
-          priceMinor: r.price_minor,
-          feeBp: s.channelFeeBp,
-          feeFixedMinor: s.channelFeeFixedMinor,
-          shippingMinor: s.domesticShippingMinor,
-        })
-      : null;
+
   return (
     <div className="stack wide">
       <Head title="Pricing" />
@@ -73,20 +58,16 @@ export default async function Pricing() {
               ),
             },
             { label: "Price", right: true, cell: (r) => usd(r.price_minor) || <span className="error">Not set</span> },
-            { label: "Left per unit", right: true, cell: (r) => usd(margin(r)?.contributionMinor) },
+            { label: "Left per unit", right: true, cell: (r) => usd(r.contribution_minor) },
             {
               label: "Margin",
               right: true,
-              cell: (r) => {
-                const m = margin(r);
-                return (
-                  m && (
-                    <span className={m.contributionMarginBp < 0 ? "error" : ""}>
-                      {(m.contributionMarginBp / 100).toFixed(1)}%
-                    </span>
-                  )
-                );
-              },
+              cell: (r) =>
+                r.contribution_margin_bp !== null && (
+                  <span className={r.contribution_margin_bp < 0 ? "error" : ""}>
+                    {(r.contribution_margin_bp / 100).toFixed(1)}%
+                  </span>
+                ),
             },
             {
               label: "",

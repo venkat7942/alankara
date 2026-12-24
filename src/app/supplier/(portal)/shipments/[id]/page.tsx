@@ -1,36 +1,17 @@
-import { notFound } from "next/navigation";
 import ActionForm, { type Field } from "@/components/ActionForm";
-import { today } from "@/components/options";
+import { today } from "@/utilities/dates";
 import { shipmentHeader } from "@/components/shipmentFields";
 import { day, Documents, Facts, Head, kinds, money, Section, Steps, Table, words } from "@/components/ui";
 import Upload from "@/components/Upload";
-import { supplierPage } from "@/middleware/session";
-import * as base from "@/repositories/base";
-import { read } from "@/repositories/db";
-import * as views from "@/repositories/views";
+import { api } from "@/client/api";
+import { supplierPage } from "@/client/session";
 export default async function Shipment({ params }: { params: Promise<{ id: string }> }) {
   const actor = await supplierPage(),
     { id } = await params,
-    d = await read(actor, async (tx) => {
-      const h = await base.find(tx, "shipments", { id });
-      return (
-        h && {
-          h,
-          lines: await views.shipmentLines(tx, id),
-          docs: await base.list(
-            tx,
-            "documents",
-            { owner_type: "shipment", owner_id: id, uploaded: true },
-            "created_at",
-          ),
-          costs: await base.list(tx, "shipment_costs", { shipment_id: id, voided: false }, "created_at"),
-        }
-      );
-    });
-  if (!d) notFound();
-  const { h } = d,
+    d = await api.get("/supplier/shipments/:id", { id });
+  const h = d,
     note: Field[] = [{ name: "note", label: "Note (optional)", type: "textarea" }],
-    has = (k: string) => d.docs.some((x) => x.kind === k),
+    has = (k: string) => d.documents.some((x) => x.kind === k),
     missing = [
       !h.carrier && "carrier",
       !(h.tracking_number || h.airway_bill) && "tracking number or airway bill",
@@ -102,7 +83,7 @@ export default async function Shipment({ params }: { params: Promise<{ id: strin
       </Section>
       <div className="cols">
         <Section title="Documents">
-          <Documents rows={d.docs} mine={h.status === "preparing" ? actor.userId : null} />
+          <Documents rows={d.documents} mine={h.status === "preparing" ? actor.userId : null} />
           <Upload
             ownerType="shipment"
             ownerId={id}

@@ -1,7 +1,7 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
 import ActionForm, { type Field } from "@/components/ActionForm";
-import { currencies, options, today } from "@/components/options";
+import { choices, options } from "@/components/options";
+import { today } from "@/utilities/dates";
 import { shipmentHeader } from "@/components/shipmentFields";
 import {
   day,
@@ -20,10 +20,8 @@ import {
   words,
 } from "@/components/ui";
 import Upload from "@/components/Upload";
-import { staffPage } from "@/middleware/session";
-import * as base from "@/repositories/base";
-import { read } from "@/repositories/db";
-import * as views from "@/repositories/views";
+import { api } from "@/client/api";
+import { staffPage } from "@/client/session";
 const PATH = ["preparing", "dispatched", "in_transit", "customs_clearance", "released", "delivered", "inspected"];
 const NEXT: Record<string, [string, string][]> = {
   preparing: [["dispatched", "Mark dispatched"]],
@@ -39,28 +37,9 @@ export default async function Shipment({ params }: { params: Promise<{ id: strin
   const actor = await staffPage(),
     { id } = await params,
     note: Field[] = [{ name: "note", label: "Note (optional)", type: "textarea" }];
-  const d = await read(actor, async (tx) => {
-    const h = await base.find(tx, "shipments", { id });
-    if (!h) return null;
-    const run = (await base.list(tx, "landed_cost_runs", { shipment_id: id }, "created_at", true)).find(
-      (r) => r.status !== "superseded",
-    );
-    return {
-      h,
-      run,
-      runLines: run ? await views.landedLines(tx, run.id) : [],
-      supplier: await base.find(tx, "suppliers", { id: h.supplier_id }),
-      compliance: await base.find(tx, "shipment_compliance", { shipment_id: id }),
-      lines: await views.shipmentLines(tx, id),
-      receipts: await views.receiptLines(tx, { shipment: id }),
-      costs: await base.list(tx, "shipment_costs", { shipment_id: id, voided: false }, "created_at"),
-      bins: await views.binOptions(tx, h.warehouse_id),
-      docs: await base.list(tx, "documents", { owner_type: "shipment", owner_id: id, uploaded: true }, "created_at"),
-      history: await base.list(tx, "status_history", { entity_type: "shipment", entity_id: id }, "id", true),
-    };
-  });
-  if (!d) notFound();
-  const { h, run } = d,
+  const d = await api.get("/shipments/:id", { id });
+  const h = d,
+    { run } = d,
     waiting = d.lines.filter((l) => l.received + l.missing < l.quantity),
     bins = options(
       d.bins,
@@ -68,7 +47,7 @@ export default async function Shipment({ params }: { params: Promise<{ id: strin
       (b) => b.label,
     ),
     done = ["inspected", "cancelled"].includes(h.status);
-  type Lot = views.LandedLine;
+  type Lot = (typeof d.run_lines)[number];
   return (
     <div className="stack wide">
       <Head title={h.number} back={["/admin/shipments", "Inbound shipments"]} status={h.status} />
@@ -259,7 +238,7 @@ export default async function Shipment({ params }: { params: Promise<{ id: strin
                     name: "currency",
                     label: "Currency",
                     type: "select",
-                    options: await currencies(actor),
+                    options: (await choices()).currencies,
                     value: "USD",
                     required: true,
                   },
@@ -297,7 +276,7 @@ export default async function Shipment({ params }: { params: Promise<{ id: strin
                   <span className="strong">{usd(run.total_minor)}</span>
                 </p>
                 <Table
-                  rows={d.runLines}
+                  rows={d.run_lines}
                   id={(l) => l.id}
                   empty=""
                   columns={[
@@ -313,7 +292,7 @@ export default async function Shipment({ params }: { params: Promise<{ id: strin
                     },
                     { label: "Units", right: true, cell: (l) => l.quantity },
                     { label: "Goods", right: true, cell: (l) => usd(l.purchase_minor) },
-                    ...[...new Set(d.runLines.flatMap((l) => Object.keys(l.allocated)))].map((k) => ({
+                    ...[...new Set(d.run_lines.flatMap((l) => Object.keys(l.allocated)))].map((k) => ({
                       label: words(k),
                       right: true,
                       cell: (l: Lot) => usd(l.allocated[k]),
@@ -396,7 +375,7 @@ export default async function Shipment({ params }: { params: Promise<{ id: strin
             )}
           </Section>
           <Section title="Documents">
-            <Documents rows={d.docs} mine={actor.userId} />
+            <Documents rows={d.documents} mine={actor.userId} />
             <Upload
               ownerType="shipment"
               ownerId={id}

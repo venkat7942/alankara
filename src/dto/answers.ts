@@ -1,4 +1,5 @@
 import type { z } from "zod";
+import { rows } from "./rows";
 import { me, staffAnswers } from "./staff";
 import { supplierAnswers } from "./supplier";
 
@@ -6,3 +7,5 @@ import { supplierAnswers } from "./supplier";
 export const answers = { "/me": me, ...staffAnswers, ...supplierAnswers };
 export type ReadPath = keyof typeof answers;
 export type Answer<P extends ReadPath> = z.output<(typeof answers)[P]>;
+/** One table row as the API shows it. */
+export type Row<T extends keyof typeof rows> = z.output<(typeof rows)[T]>;
