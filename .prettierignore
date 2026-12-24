@@ -1,8 +1,7 @@
 node_modules
 .next
 package-lock.json
-src/types/database.ts
-docs/API_CONTRACTS.md
+apps/api/src/types/database.ts
 tests/fixtures
 *.sql
 .claude/skills

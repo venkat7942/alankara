@@ -9,3 +9,5 @@ test-results
 supabase/.temp
 supabase/.branches
 __pycache__
+# Written by next dev
+apps/*/AGENTS.md

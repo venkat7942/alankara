@@ -4,10 +4,10 @@ const config = [
   ...next,
   ...typescript,
   // Photos are private, short-lived links, which the image optimizer cannot cache.
-  { rules: { "@next/next/no-img-element": "off" } },
-  { ignores: [".next/**", "node_modules/**", "next-env.d.ts", "src/types/database.ts"] },
+  { rules: { "@next/next/no-img-element": "off" }, settings: { next: { rootDir: "apps/*/" } } },
+  { ignores: ["**/.next/**", "**/node_modules/**", "**/next-env.d.ts", "apps/api/src/types/database.ts"] },
   {
-    files: ["src/services/**/*.ts", "src/app/**/*.tsx", "src/controllers/**/*.ts", "src/components/**/*.tsx"],
+    files: ["apps/api/src/{services,controllers}/**/*.ts"],
     rules: {
       "no-restricted-syntax": [
         "error",
@@ -16,17 +16,13 @@ const config = [
     },
   },
   {
-    files: ["src/app/**/*.{ts,tsx}", "src/components/**/*.{ts,tsx}"],
-    ignores: ["src/app/api/**", "src/app/auth/**"],
+    files: ["apps/web/**/*.{ts,tsx}", "packages/**/*.ts"],
     rules: {
       "no-restricted-imports": [
         "error",
         {
           patterns: [
-            {
-              group: ["@/repositories/*", "@/services/*", "@/integrations/*", "@/middleware/*", "@/config/*"],
-              message: "Screens get everything through @/client/api.",
-            },
+            { regex: "apps/api|@alankara/api|^postgres$", message: "Screens get everything through @/client/api." },
           ],
         },
       ],

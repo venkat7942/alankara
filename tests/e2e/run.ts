@@ -3,15 +3,17 @@
  * Shopify, Books, email, sign-in and storage are played by tests/support/providers.ts.
  * Needs: npm run build is done by this script. TEST_DATABASE_URL points at a Postgres server where databases can be created.
  */
-import { execFileSync, spawn } from "node:child_process";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
 import { mkdirSync, writeFileSync } from "node:fs";
 import postgres from "postgres";
 import { chromium, type Page } from "playwright";
-import { freshDatabase } from "../support/database";
-import { Providers, SECRET, SHOP } from "../support/providers";
+import { freshDatabase } from "../../apps/api/tests/support/database";
+import { Providers, SECRET, SHOP } from "../../apps/api/tests/support/providers";
 
 const PORT = 3210,
   APP = `http://localhost:${PORT}`,
+  API = `http://localhost:${PORT + 2}`,
   OUT = "test-results";
 mkdirSync(OUT, { recursive: true });
 const url = await freshDatabase("alankara_e2e"),
@@ -20,44 +22,64 @@ const url = await freshDatabase("alankara_e2e"),
 providers.createUserHook = async (id, email) => {
   await sql`insert into auth.users (id, email) values (${id}, ${email})`;
 };
-const env = {
+const shared = {
   ...process.env,
   NODE_ENV: "production",
-  DATABASE_URL: url,
   NEXT_PUBLIC_SUPABASE_URL: providers.url,
-  NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_test",
-  SUPABASE_SECRET_KEY: "sb_secret_test_key",
-  APP_URL: APP,
-  SHOPIFY_SHOP: SHOP,
-  SHOPIFY_CLIENT_ID: "id",
-  SHOPIFY_CLIENT_SECRET: SECRET,
-  BOOKS_EVENTS_URL: "https://books.invalid",
-  BOOKS_SIGNING_SECRET: "books-secret",
-  RESEND_API_KEY: "re_test",
-  SHIPPO_API_TOKEN: "shippo_test",
-  EMAIL_FROM: "a@b.co",
-  CRON_SECRET: "cron-secret-for-tests",
-  TEST_PROVIDER_URL: providers.url,
+  API_URL: API,
   NO_PROXY: "localhost,127.0.0.1",
   NODE_USE_ENV_PROXY: "",
-} as unknown as NodeJS.ProcessEnv;
-if (!process.argv.includes("--no-build")) execFileSync("npx", ["next", "build"], { env, stdio: "inherit" });
-const server = spawn("node", ["node_modules/next/dist/bin/next", "start", "-p", String(PORT)], {
-  env,
-  stdio: ["ignore", "pipe", "pipe"],
-});
+};
+/** The screens get no secret here either, so a check fails if they ever need one. */
+const ENV = {
+  web: { ...shared, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_test" },
+  api: {
+    ...shared,
+    DATABASE_URL: url,
+    SUPABASE_SECRET_KEY: "sb_secret_test_key",
+    APP_URL: APP,
+    SHOPIFY_SHOP: SHOP,
+    SHOPIFY_CLIENT_ID: "id",
+    SHOPIFY_CLIENT_SECRET: SECRET,
+    BOOKS_EVENTS_URL: "https://books.invalid",
+    BOOKS_SIGNING_SECRET: "books-secret",
+    RESEND_API_KEY: "re_test",
+    SHIPPO_API_TOKEN: "shippo_test",
+    EMAIL_FROM: "a@b.co",
+    CRON_SECRET: "cron-secret-for-tests",
+    TEST_PROVIDER_URL: providers.url,
+  },
+} as unknown as Record<"web" | "api", NodeJS.ProcessEnv>;
 let log = "";
-server.stdout!.on("data", (d) => (log += d));
-server.stderr!.on("data", (d) => (log += d));
-for (let i = 0; i < 60; i++) {
-  if (
-    await fetch(`${APP}/api/v1/health`)
-      .then((r) => r.ok)
-      .catch(() => false)
-  )
-    break;
-  await new Promise((r) => setTimeout(r, 500));
+const next = (app: "web" | "api", ...args: string[]) => {
+  const p = spawn(process.execPath, ["../../node_modules/next/dist/bin/next", ...args], {
+    cwd: `apps/${app}`,
+    env: ENV[app],
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  p.stdout.on("data", (d) => (log += d));
+  p.stderr.on("data", (d) => (log += d));
+  return p;
+};
+if (!process.argv.includes("--no-build")) {
+  const build = async (app: "web" | "api") => {
+    const [code] = await once(next(app, "build"), "exit");
+    if (code) throw new Error(`The ${app} app did not build:\n${log}`);
+  };
+  await Promise.all([build("web"), build("api")]);
+  console.log("Both apps are built.");
 }
+const servers = { api: next("api", "start", "-p", String(PORT + 2)), web: next("web", "start", "-p", String(PORT)) };
+for (const address of [`${API}/api/v1/health`, `${APP}/login`])
+  for (let i = 0; i < 60; i++) {
+    if (
+      await fetch(address)
+        .then((r) => r.ok)
+        .catch(() => false)
+    )
+      break;
+    await new Promise((r) => setTimeout(r, 500));
+  }
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined });
 const problems: string[] = [];
 let passed = 0;
@@ -70,11 +92,15 @@ const check = (name: string, ok: unknown, got?: unknown) => {
     console.log(`FAIL  ${name}`, got ?? "");
   }
 };
+let apiStopped = false;
+const seen: string[] = [];
 const open = async (width: number, height: number) => {
   const page = await (await browser.newContext({ viewport: { width, height }, acceptDownloads: true })).newPage();
   page.setDefaultTimeout(12_000);
-  page.on("pageerror", (e) => problems.push(`${page.url()}: ${e.message}`));
+  page.on("pageerror", (e) => apiStopped || problems.push(`${page.url()}: ${e.message}`));
+  page.on("request", (r) => seen.push(r.url()));
   page.on("console", (m) => {
+    if (apiStopped) return;
     if (m.type() === "error" && !/status of (401|403|404|409|422)/.test(m.text()))
       problems.push(`${page.url()}: ${m.text()}`);
   });
@@ -431,7 +457,7 @@ try {
   await form(a, "Turn on order messages");
   check(
     "Shopify messages point here",
-    providers.webhooks.every((w) => w.uri === `${APP}/api/v1/webhooks/shopify`) && providers.webhooks.length === 8,
+    providers.webhooks.every((w) => w.uri === `${API}/api/v1/webhooks/shopify`) && providers.webhooks.length === 8,
   );
   await form(a, "Publish");
   await a.waitForTimeout(1500);
@@ -453,7 +479,7 @@ try {
     }),
     hook = (topic: string, id?: string, secret?: string) => {
       const m = providers.webhook(topic, { id: Number(order.id.split("/").pop()) }, secret, id);
-      return fetch(`${APP}/api/v1/webhooks/shopify`, { method: "POST", ...m }).then((r) => r.status);
+      return fetch(`${API}/api/v1/webhooks/shopify`, { method: "POST", ...m }).then((r) => r.status);
     };
   check("a forged Shopify message is refused", (await hook("orders/create", "x", "wrong")) === 401);
   check(
@@ -524,8 +550,8 @@ try {
   await form(a, "Refund", { "Amount, up to $48.42": "19.99" }, "Refund through Shopify");
   await a.waitForTimeout(1500);
   check("refund confirmed by Shopify", (await sql`select status from refunds`)[0]!.status === "completed");
-  check("the scheduler needs its key", (await fetch(`${APP}/api/v1/jobs/frequent`)).status === 401);
-  const run = await fetch(`${APP}/api/v1/jobs/daily`, { headers: { authorization: "Bearer cron-secret-for-tests" } });
+  check("the scheduler needs its key", (await fetch(`${API}/api/v1/jobs/frequent`)).status === 401);
+  const run = await fetch(`${API}/api/v1/jobs/daily`, { headers: { authorization: "Bearer cron-secret-for-tests" } });
   check("the scheduler runs", run.ok);
   const waiting = await sql`select type, status, error_history from financial_events where status <> 'delivered'`;
   check("Books confirmed every event", waiting.length === 0, waiting);
@@ -573,7 +599,7 @@ try {
   check("a new API key is shown to the administrator", await a.getByText(made.key).isVisible());
   await go(a, "/admin/api-clients", "a-api-clients");
   check("the key is not shown again", !(await a.content()).includes(made.key));
-  const withKey = (path: string) => fetch(`${APP}/api/v1${path}`, { headers: { authorization: `Bearer ${made.key}` } });
+  const withKey = (path: string) => fetch(`${API}/api/v1${path}`, { headers: { authorization: `Bearer ${made.key}` } });
   const listed = await withKey("/orders");
   check("another system lists orders with its key", (await listed.json()).data.rows.length === 1);
   check("the key does nothing outside its scope", (await withKey("/products")).status === 403);
@@ -596,6 +622,43 @@ try {
     await go(s, path, shot);
   await a.goto(`${APP}/admin/sourcing/00000000-0000-0000-0000-000000000000`);
   check("a missing record shows a clear page", await a.getByText("This page is not here").isVisible());
+  for (const path of ["jobs/daily", "webhooks/shopify"])
+    check(`the screens do not pass on ${path}`, (await fetch(`${APP}/api/v1/${path}`)).status === 404);
+  const foreign = await a.request.post(`${APP}/api/v1/products`, { headers: { Origin: "https://x.test" }, data: {} });
+  check("a change from another site is refused", foreign.status() === 403);
+  const cookies = await a.context().cookies();
+  check("the API takes no cookie", (await a.request.get(`${API}/api/v1/orders`)).status() === 401);
+  check(
+    "page scripts cannot read the sign-in, and never call the API's address",
+    !(await a.evaluate(() => document.cookie)).includes("auth-token") && !seen.some((u) => u.startsWith(API)),
+  );
+  // The sign-in runs out while a form is open.
+  await a.goto(`${APP}/admin/settings`);
+  const auth = cookies.filter((c) => /auth-token(\.\d+)?$/.test(c.name)).sort((x, y) => (x.name < y.name ? -1 : 1));
+  const packed = auth.map((c) => c.value).join("");
+  const session = JSON.parse(Buffer.from(packed.replace("base64-", ""), "base64url").toString());
+  session.expires_at = 1;
+  const old = `base64-${Buffer.from(JSON.stringify(session)).toString("base64url")}`;
+  await a.context().addCookies(auth.map((c, i) => ({ ...c, value: i ? "" : old })));
+  await form(a, "Add a currency", { Code: "AED", Name: "Dirham" });
+  const now = (await a.context().cookies()).find((c) => c.name === auth[0]!.name)!;
+  check("a sign-in that ran out is renewed in the middle of a form", now.value !== old);
+  apiStopped = true;
+  await a.goto(`${APP}/admin/settings`);
+  servers.api.kill();
+  await once(servers.api, "exit");
+  await a.locator("summary", { hasText: "Add a currency" }).click();
+  const box = a.locator("form").filter({ has: a.locator("summary", { hasText: "Add a currency" }) });
+  await box.getByLabel("Code").fill("GBP");
+  await box.getByLabel("Name").fill("Pound");
+  await box.locator("button:not([type=button])").last().click();
+  await box.getByText("The server did not answer").waitFor();
+  check("without the API a form says so and keeps its text", (await box.getByLabel("Name").inputValue()) === "Pound");
+  await a.goto(`${APP}/admin/orders`);
+  check(
+    "without the API a page says so and can be tried again",
+    await a.getByRole("button", { name: "Try again" }).isVisible(),
+  );
 } catch (e) {
   problems.push(String((e as Error).stack));
   await a.screenshot({ path: `${OUT}/error-admin.png`, fullPage: true });
@@ -603,10 +666,11 @@ try {
 }
 console.log(`\n${passed} checks passed.`);
 if (problems.length) console.log("Problems:\n" + problems.join("\n"));
-const errors = log.split("\n").filter((l) => l.includes('"error"'));
+const errors = log.split("\n").filter((l) => l.includes('"error"') && !l.includes("fetch failed"));
 if (errors.length) console.log("Server errors:\n" + errors.join("\n"));
 await browser.close();
-server.kill();
+servers.api.kill();
+servers.web.kill();
 providers.stop();
 await sql.end();
 process.exit(problems.length || errors.length ? 1 : 0);
