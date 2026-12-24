@@ -2,7 +2,9 @@
 
 ## Implemented and tested locally
 
-All ten phases in `REQUIREMENTS.md`, except the items under "Not built". Tested on Postgres 17 with the real migrations: 34 unit tests, 59 integration tests and 37 browser checks passed on 24 December 2026. Shopify, Books, Resend, Shippo, Supabase Auth and Supabase Storage were played by a local test server.
+All ten phases in `REQUIREMENTS.md`, except the items under "Not built". Tested on Postgres 17 with the real migrations: 114 tests and 51 browser checks passed on 24 December 2026. Shopify, Books, Resend, Shippo, Supabase Auth and Supabase Storage were played by a local test server.
+
+The screens and the API are separate apps. The browser checks run them as two servers, with no secret and no database address given to the screens. Other systems can use the API with a key (`CONNECTING.md`); this was tested with our own requests, not with a real ServiceNow or any other outside system.
 
 ## Verified against provider test environments
 
@@ -10,12 +12,12 @@ None. The one outside check: every Shopify request, variables included, is valid
 
 ## Waiting for credentials
 
-- Supabase: all four migrations are applied (24 December 2026, free plan) and match the files. 63 tables, all with row level security; anonymous visitors read nothing, browsers write nothing, file storage is private. Still to do: turn off public sign-up, set the minimum password length to 10, real sign-in and real file storage. The history in Supabase uses the time each file was applied, not the number in its name, so align it with `supabase migration repair` before anyone runs `supabase db push`
+- Supabase: the first four migrations are applied (24 December 2026, free plan) and match the files. `20261224000500_queue_privacy.sql` and `20261224000600_api_clients.sql` are not applied yet, and this version of the API needs them. 63 tables, all with row level security; anonymous visitors read nothing, browsers write nothing, file storage is private. Still to do: turn off public sign-up, set the minimum password length to 10, real sign-in and real file storage. The history in Supabase uses the time each file was applied, not the number in its name, so align it with `supabase migration repair` before anyone runs `supabase db push`
 - Shopify: a development store and app
 - Resend, for invitations and password emails. Until then, invitation links are shown on screen to copy
 - Shippo, for buying labels. Tracking numbers can be typed in without it
 - GitHub: creating the repository
-- Vercel: the project `alankara` exists and its public settings are in place for Production. It needs `SUPABASE_SECRET_KEY`, `DATABASE_URL`, `CRON_SECRET`, a deploy token and the first deployment
+- Vercel: the project `alankara` exists for the screens. It needs `API_URL` and the root folder `apps/web`. The project `alankara-api` does not exist yet; its settings are in the README. Nothing is deployed
 
 ## Waiting for external API contracts
 
@@ -46,6 +48,7 @@ Nothing is declared production-ready yet.
 
 ## Not built
 
+- Sending our events to other systems. They have to ask the API
 - Direct storefront, Stripe checkout, loyalty points, customer chat, sales opportunities (see `REQUIREMENTS.md`)
 - Carrier tracking updates. Delivery is marked by hand
 - Camera barcode scanning. A USB or Bluetooth scanner works in the search box

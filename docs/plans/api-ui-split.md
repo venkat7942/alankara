@@ -1,6 +1,6 @@
 # API and UI split: implementation plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task by task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task by task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** Every read and every change goes through one backend API that our own screens and other companies' systems both use, and the screens become a separate project that is deployed on its own.
 
@@ -75,7 +75,7 @@ One app still. Nothing changes for the people who use it.
 
 - Produces: `Route.response: z.ZodType | "file"`; `list(row: z.ZodType)`, `stamp` and `written` from `src/dto/responses.ts`.
 
-- [ ] **Step 1: Write the failing tests** in `tests/unit/routes.test.ts`
+- [x] **Step 1: Write the failing tests** in `tests/unit/routes.test.ts`
 
 ```ts
 it("every route says what it returns", () => {
@@ -90,12 +90,12 @@ it("fields that are not listed never leave the server", () => {
 });
 ```
 
-- [ ] **Step 2:** Run `npx vitest run tests/unit/routes.test.ts`. Expected: FAIL, `shapeAnswer` is not exported.
-- [ ] **Step 3:** Export `shapeAnswer(shape: z.ZodType, value: unknown): unknown` from `src/dto/responses.ts`. It turns the value into plain JSON first, so dates are text, then parses it with the shape. `stamp` is `z.iso.datetime()`. `list(row)` is `z.object({ rows: z.array(row), more: z.boolean() })`. `written` is an object with optional `id`, `number`, `status` and `ok`.
-- [ ] **Step 4:** Make `response` a required argument of `route()`, and let `handler.ts` pass each result that is not a `Response` through `shapeAnswer`. PDF, CSV and redirect routes use `"file"`.
-- [ ] **Step 5:** Give all 90 routes a response. Use `written`, plus only the extra fields that `ActionForm`, `Label`, `Upload` and `PriceCalculator` read.
-- [ ] **Step 6:** Run every check, including `npm run test:e2e`. Expected: all pass.
-- [ ] **Step 7:** Commit: `Every API route states what it returns`.
+- [x] **Step 2:** Run `npx vitest run tests/unit/routes.test.ts`. Expected: FAIL, `shapeAnswer` is not exported.
+- [x] **Step 3:** Export `shapeAnswer(shape: z.ZodType, value: unknown): unknown` from `src/dto/responses.ts`. It turns the value into plain JSON first, so dates are text, then parses it with the shape. `stamp` is `z.iso.datetime()`. `list(row)` is `z.object({ rows: z.array(row), more: z.boolean() })`. `written` is an object with optional `id`, `number`, `status` and `ok`.
+- [x] **Step 4:** Make `response` a required argument of `route()`, and let `handler.ts` pass each result that is not a `Response` through `shapeAnswer`. PDF, CSV and redirect routes use `"file"`.
+- [x] **Step 5:** Give all 90 routes a response. Use `written`, plus only the extra fields that `ActionForm`, `Label`, `Upload` and `PriceCalculator` read.
+- [x] **Step 6:** Run every check, including `npm run test:e2e`. Expected: all pass.
+- [x] **Step 7:** Commit: `Every API route states what it returns`.
 
 ### Task 2: Read endpoints for staff
 
@@ -126,15 +126,15 @@ it("fields that are not listed never leave the server", () => {
 | `GET /integrations/shopify`, `/integrations/books`                                                   | connection, queue, messages, runs, events, payouts                                              |
 | `GET /audit-events`, `/staff`                                                                        | admin and auditor only                                                                          |
 
-- [ ] **Step 1: Write the failing tests** in `tests/integration/reads.test.ts`. They send real requests through `handle()` with a stubbed session.
+- [x] **Step 1: Write the failing tests** in `tests/integration/reads.test.ts`. They send real requests through `handle()` with a stubbed session.
   - `every staff read answers 200 and matches its own shape`: loops over all GET routes that have a shape, against the data of the scenario test.
   - `a role sees only what the database allows`: a `warehouse` user gets 404 for `/supplier-bills/:id`, and `/purchase-orders/:id` has `payments: []`.
   - `profit is only for sales, finance, admin and auditor`: `/orders/:id` has `profit: null` for `fulfillment`.
   - `pages do not skip rows with the same date`: 120 suppliers with one `created_at` give 120 different IDs over three pages.
-- [ ] **Step 2:** Run `npx vitest run tests/integration/reads.test.ts`. Expected: FAIL with 404 answers.
-- [ ] **Step 3:** Add one function per route in `src/services/reads.ts`, named after the resource: `reads.orders(actor, page: Page)` and `reads.order(actor, id: string)`. Each moves the `read(actor, ...)` block out of its page unchanged. A missing record throws `notFound`. Photos and documents get signed links here.
-- [ ] **Step 4:** Add the row ID as the last `order by` column of every paged query in `views.ts`.
-- [ ] **Step 5:** Run every check. Expected: all pass. Commit: `Add read endpoints for staff`.
+- [x] **Step 2:** Run `npx vitest run tests/integration/reads.test.ts`. Expected: FAIL with 404 answers.
+- [x] **Step 3:** Add one function per route in `src/services/reads.ts`, named after the resource: `reads.orders(actor, page: Page)` and `reads.order(actor, id: string)`. Each moves the `read(actor, ...)` block out of its page unchanged. A missing record throws `notFound`. Photos and documents get signed links here.
+- [x] **Step 4:** Add the row ID as the last `order by` column of every paged query in `views.ts`.
+- [x] **Step 5:** Run every check. Expected: all pass. Commit: `Add read endpoints for staff`.
 
 ### Task 3: Read endpoints for suppliers, and the invitation check
 
@@ -148,13 +148,13 @@ it("fields that are not listed never leave the server", () => {
 
 - Produces: `GET /supplier/home`, `/supplier/profile`, `/supplier/payments`, and a list and `/:id` for `/supplier/products`, `/supplier/requests`, `/supplier/purchase-orders`, `/supplier/shipments` and `/supplier/bills`. Also `POST /suppliers/invitations/check` with `{ token }`, open to anyone, so the token never appears in an API address or a log.
 
-- [ ] **Step 1: Write the failing tests** in `tests/integration/access.test.ts`
+- [x] **Step 1: Write the failing tests** in `tests/integration/access.test.ts`
   - `a supplier cannot open another supplier's record through any route`: every `/supplier/*/:id` answers 404 for the other supplier.
   - `supplier answers hold no internal fields`: walks every supplier answer and expects none of these keys at any depth: `fx_rate`, `fx_date`, `created_by`, `approved_by`, `price_minor`, `margin`, `landed`, `customer`, `compliance`.
   - `a supplier gets 403 on every staff read`.
-- [ ] **Step 2:** Run `npx vitest run tests/integration/access.test.ts`. Expected: FAIL.
-- [ ] **Step 3:** Add the functions and shapes. List each field by hand, from what the supplier pages show today. Do not build a supplier shape from a staff shape.
-- [ ] **Step 4:** Run every check. Expected: all pass. Commit: `Add read endpoints for suppliers`.
+- [x] **Step 2:** Run `npx vitest run tests/integration/access.test.ts`. Expected: FAIL.
+- [x] **Step 3:** Add the functions and shapes. List each field by hand, from what the supplier pages show today. Do not build a supplier shape from a staff shape.
+- [x] **Step 4:** Run every check. Expected: all pass. Commit: `Add read endpoints for suppliers`.
 
 ### Task 4: Move all pages onto the API
 
@@ -167,11 +167,11 @@ it("fields that are not listed never leave the server", () => {
 
 - Produces: `api.get<R extends ReadPath>(path: R, options?: { params?: Record<string, string>; query?: Record<string, string | undefined> }): Promise<Answer<R>>`. `ReadPath` and `Answer` are types taken from the route table. A 404 calls `notFound()` of Next.js and a 401 redirects to `/login`.
 
-- [ ] **Step 1:** Add the lint rule that fails: files in `src/app` and `src/components` may not import `@/repositories/*`, `@/services/*`, `@/integrations/*` or `@/config/env`. The exceptions are `src/app/api` and `src/app/auth`.
-- [ ] **Step 2:** Run `npm run lint`. Expected: FAIL in 43 or more files.
-- [ ] **Step 3:** Write `api.get`. In this part it calls `handle()` inside the same process, so there is no network hop and Deployment Protection is not in the way.
-- [ ] **Step 4:** Move the pages: suppliers and proposals, then purchasing, shipments and bills, then products and inventory, then orders, then settings, reports and integrations, then the supplier portal. Run `npm run test:e2e` and commit after each group. Dates now arrive as text, so the date helpers in `ui.tsx` take a string.
-- [ ] **Step 5:** Run every check. Expected: lint passes with the new rule, and the 37 browser checks pass without editing them. Commit: `Screens read through the API only`.
+- [x] **Step 1:** Add the lint rule that fails: files in `src/app` and `src/components` may not import `@/repositories/*`, `@/services/*`, `@/integrations/*` or `@/config/env`. The exceptions are `src/app/api` and `src/app/auth`.
+- [x] **Step 2:** Run `npm run lint`. Expected: FAIL in 43 or more files.
+- [x] **Step 3:** Write `api.get`. In this part it calls `handle()` inside the same process, so there is no network hop and Deployment Protection is not in the way.
+- [x] **Step 4:** Move the pages: suppliers and proposals, then purchasing, shipments and bills, then products and inventory, then orders, then settings, reports and integrations, then the supplier portal. Run `npm run test:e2e` and commit after each group. Dates now arrive as text, so the date helpers in `ui.tsx` take a string.
+- [x] **Step 5:** Run every check. Expected: lint passes with the new rule, and the 37 browser checks pass without editing them. Commit: `Screens read through the API only`.
 
 ---
 
@@ -193,15 +193,15 @@ Tables, both with row level security and no browser access:
 - `api_clients`: `id`, `user_id` (unique, to `profiles`), `name`, `scopes text[]`, `key_hash` (unique), `key_prefix`, `requests_per_minute int default 60 check (between 1 and 1000)`, `expires_at`, `last_used_at`, `revoked_at`, `created_by`, `created_at`. Admins may read all columns except `key_hash`.
 - `api_usage`: `client_id`, `minute`, `requests`; primary key `(client_id, minute)`. The daily job deletes rows older than 7 days.
 
-- [ ] **Step 1: Write the failing tests** in `tests/integration/clients.test.ts`
+- [x] **Step 1: Write the failing tests** in `tests/integration/clients.test.ts`
   - `a key is shown once and only its hash is stored`: the key matches `/^ak_[A-Za-z0-9_-]{43}$/`, and no column of `api_clients` or `audit_events` contains it.
   - `a client can never be an admin`: roles `["admin"]` is refused.
   - `the hidden user cannot sign in or reset a password`.
   - `replacing a key stops the old one`.
-- [ ] **Step 2:** Run the file. Expected: FAIL, the table does not exist.
-- [ ] **Step 3:** Write the migration and the service. The key is 32 random bytes, stored as a SHA-256 hash like the invitation tokens. The hidden user is made through Supabase Auth with the address `client-<id>@api.invalid`, no password, and banned from signing in. `/staff` leaves it out.
-- [ ] **Step 4:** Run every check on the local database. Expected: all pass. Commit: `Add API clients`.
-- [ ] **Step 5:** Ask the owner before applying the migration to Supabase.
+- [x] **Step 2:** Run the file. Expected: FAIL, the table does not exist.
+- [x] **Step 3:** Write the migration and the service. The key is 32 random bytes, stored as a SHA-256 hash like the invitation tokens. The hidden user is made through Supabase Auth with the address `client-<id>@api.invalid`, no password, and banned from signing in. `/staff` leaves it out.
+- [x] **Step 4:** Run every check on the local database. Expected: all pass. Commit: `Add API clients`.
+- [x] **Step 5:** Ask the owner before applying the migration to Supabase.
 
 ### Task 6: Accept keys, limit them, record who did what
 
@@ -217,7 +217,7 @@ Tables, both with row level security and no browser access:
 
 Keys can never use: `staff`, `settings`, `api-clients`, `password-resets`, `integrations`, `audit-events`, `jobs`, `webhooks`, `supplier/*`, and the routes that move or approve money: refunds, label purchase, supplier payments, bill approval, credit decisions and order cancellation. A person does those.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
   - `a key with orders:read lists orders`, and gets 403 with code `scope` on `POST /orders/:id/status`.
   - `roles still apply under the scopes`: a `warehouse` client with `supplier-bills:read` gets no bills.
   - `money routes refuse every key`: loops over the routes marked `keys: false` and expects 403.
@@ -225,9 +225,9 @@ Keys can never use: `staff`, `settings`, `api-clients`, `password-resets`, `inte
   - `request 61 in one minute gets 429 with Retry-After`, also when all 61 are sent at once.
   - `a change made with a key names the client in the audit history`.
   - `a wrong bearer token never falls back to the cookie`.
-- [ ] **Step 2:** Run the file. Expected: FAIL.
-- [ ] **Step 3:** In `handle()`, an `Authorization: Bearer ak_...` header decides who is asking, and the cookie is ignored. Count the request with one `insert ... on conflict do update ... returning`. Skip the same-site check for keys, because no browser sends them by itself.
-- [ ] **Step 4:** Run every check. Expected: all pass. Commit: `Accept API keys with scopes and limits`.
+- [x] **Step 2:** Run the file. Expected: FAIL.
+- [x] **Step 3:** In `handle()`, an `Authorization: Bearer ak_...` header decides who is asking, and the cookie is ignored. Count the request with one `insert ... on conflict do update ... returning`. Skip the same-site check for keys, because no browser sends them by itself.
+- [x] **Step 4:** Run every check. Expected: all pass. Commit: `Accept API keys with scopes and limits`.
 
 ### Task 7: Swagger file and the page for API clients
 
@@ -242,15 +242,15 @@ Keys can never use: `staff`, `settings`, `api-clients`, `password-resets`, `inte
 - Consumes: `Route.schema`, `Route.response`, `scopeOf`.
 - Produces: `openapi(routes: Route[]): object`, OpenAPI 3.1; `GET /openapi.json` for signed-in staff and any valid key, with only the routes that keys may use.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
   - `every route a key may use is in the file with its scope, body and answer`.
   - `routes that keys cannot use are not in the file`.
   - In the browser test: make a client, see its key once, reload and see only its prefix, call `GET /orders` with the key, disable the client, and get 401.
-- [ ] **Step 2:** Run both. Expected: FAIL.
-- [ ] **Step 3:** Build the file with `z.toJSONSchema`, as `scripts/generate-api-docs.ts` does. Show it with `swagger-ui-dist`, served from our own site.
-- [ ] **Step 4:** In CI, run `npm run docs:api && git diff --exit-code docs`, so a change to the API is always visible in review.
-- [ ] **Step 5:** Write `docs/CONNECTING.md`: getting a key, paging, limits, errors, `idempotency_key`, and a worked ServiceNow REST Message that lists orders.
-- [ ] **Step 6:** Run every check. Expected: all pass. Commit: `Add the Swagger file and the API client page`.
+- [x] **Step 2:** Run both. Expected: FAIL.
+- [x] **Step 3:** Build the file with `z.toJSONSchema`, as `scripts/generate-api-docs.ts` does. Show it with `swagger-ui-dist`, served from our own site.
+- [x] **Step 4:** In CI, run `npm run docs:api && git diff --exit-code docs`, so a change to the API is always visible in review.
+- [x] **Step 5:** Write `docs/CONNECTING.md`: getting a key, paging, limits, errors, `idempotency_key`, and a worked ServiceNow REST Message that lists orders.
+- [x] **Step 6:** Run every check. Expected: all pass. Commit: `Add the Swagger file and the API client page`.
 
 ---
 
@@ -265,9 +265,9 @@ Keys can never use: `staff`, `settings`, `api-clients`, `password-resets`, `inte
 - `packages/shared`: `dto`, `types/actor.ts`, `utilities/money.ts`, date helpers, and the types of the route table
 - `supabase`, `docs` and `tests/e2e` stay at the top
 
-- [ ] **Step 1:** Add a test that `apps/web/package.json` has no `postgres` and that no file in `apps/web` imports from `apps/api`. Expected: FAIL.
-- [ ] **Step 2:** Move the files with `git mv`, set up npm workspaces, and keep the root commands `dev`, `build`, `lint`, `typecheck`, `test` and `test:e2e`, so CI and the habits in `CLAUDE.md` stay the same.
-- [ ] **Step 3:** Run every check. Expected: all pass. Commit: `Move the API and the screens into separate apps`.
+- [x] **Step 1:** Add a test that `apps/web/package.json` has no `postgres` and that no file in `apps/web` imports from `apps/api`. Expected: FAIL.
+- [x] **Step 2:** Move the files with `git mv`, set up npm workspaces, and keep the root commands `dev`, `build`, `lint`, `typecheck`, `test` and `test:e2e`, so CI and the habits in `CLAUDE.md` stay the same.
+- [x] **Step 3:** Run every check. Expected: all pass. Commit: `Move the API and the screens into separate apps`.
 
 ### Task 9: The UI server talks to the API over the network
 
@@ -281,18 +281,18 @@ Keys can never use: `staff`, `settings`, `api-clients`, `password-resets`, `inte
 - Consumes: `api.get` from Task 4. Its callers do not change.
 - Produces: `API_URL` (web: where the API is; api: its own public address, used for Shopify messages). `APP_URL` stays the address of the screens, used for links in emails.
 
-- [ ] **Step 1: Write the failing browser checks**, with the API on its own port
+- [x] **Step 1: Write the failing browser checks**, with the API on its own port
   - `the page scripts never see a token`: no request from the browser goes to the API's address, and no answer contains the access token.
   - `the UI refuses to pass on webhooks and jobs`: 404 on both.
   - `when the API is down the page says so and a form keeps its text`.
   - `a session that ran out is renewed in the middle of a form`.
   - `a change from another site is refused`: 403 with a foreign `Origin`.
   - `PDF, CSV and document links still open`.
-- [ ] **Step 2:** Run `npm run test:e2e`. Expected: FAIL.
-- [ ] **Step 3:** The web route checks `Origin`, takes the access token from the cookie session, and passes on method, query, body, status, `Content-Type`, `Content-Disposition` and `Location`, without following redirects. It waits at most 60 seconds and answers 502 in our usual error shape when the API cannot be reached.
-- [ ] **Step 4:** The API accepts only bearer tokens: a Supabase token checked with `getClaims(token)`, or an `ak_` key. It no longer reads cookies. Roles still come from the database on every request.
-- [ ] **Step 5:** Sign-in in the web app uses `GET /me` in place of `loadActor`. The register page uses `POST /suppliers/invitations/check`.
-- [ ] **Step 6:** Run every check. Expected: all pass. Commit: `The screens call the API over the network`.
+- [x] **Step 2:** Run `npm run test:e2e`. Expected: FAIL.
+- [x] **Step 3:** The web route checks `Origin`, takes the access token from the cookie session, and passes on method, query, body, status, `Content-Type`, `Content-Disposition` and `Location`, without following redirects. It waits at most 60 seconds and answers 502 in our usual error shape when the API cannot be reached.
+- [x] **Step 4:** The API accepts only bearer tokens: a Supabase token checked with `getClaims(token)`, or an `ak_` key. It no longer reads cookies. Roles still come from the database on every request.
+- [x] **Step 5:** Sign-in in the web app uses `GET /me` in place of `loadActor`. The register page uses `POST /suppliers/invitations/check`.
+- [x] **Step 6:** Run every check. Expected: all pass. Commit: `The screens call the API over the network`.
 
 ### Task 10: Deploy each one by itself
 
@@ -307,7 +307,7 @@ Keys can never use: `staff`, `settings`, `api-clients`, `password-resets`, `inte
 | Deploys when | `apps/web` or `packages/shared` changes              | `apps/api`, `packages/shared` or `supabase` changes                                                                       |
 
 - [ ] **Step 1:** Ask the owner before creating `alankara-api` and before setting the root folder of each project.
-- [ ] **Step 2:** Split the deploy job in two. When both changed, the API goes first and the UI waits for its live check. Each keeps the `DEPLOY_ENABLED` switch.
+- [x] **Step 2:** Split the deploy job in two. When both changed, the API goes first and the UI waits for its live check. Each keeps the `DEPLOY_ENABLED` switch.
 - [ ] **Step 3:** Live checks. API: health 200, `/orders` without a key 401, scheduler 401, forged Shopify message 401. UI: sign-in page 200, `/api/v1/jobs/daily` 404.
-- [ ] **Step 4:** Update the documents, with one rule in `CLAUDE.md`: a removed or renamed field needs `/api/v2`.
-- [ ] **Step 5:** Run every check. Commit: `Deploy the API and the screens separately`. Deploy only after the owner says yes.
+- [x] **Step 4:** Update the documents, with one rule in `CLAUDE.md`: a removed or renamed field needs `/api/v2`.
+- [x] **Step 5:** Run every check. Commit: `Deploy the API and the screens separately`. Deploy only after the owner says yes.

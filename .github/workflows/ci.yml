@@ -1,5 +1,6 @@
 name: CI
-on: { push: { branches: [main] }, pull_request: {} }
+# Started by hand, it deploys both apps.
+on: { push: { branches: [main] }, pull_request: {}, workflow_dispatch: {} }
 permissions: { contents: read }
 jobs:
   check:
@@ -12,8 +13,20 @@ jobs:
         ports: ["5432:5432"]
         options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
     env: { TEST_DATABASE_URL: "postgres://postgres@localhost:5432/postgres" }
+    outputs: { api: "${{ steps.changed.outputs.api }}", web: "${{ steps.changed.outputs.web }}" }
     steps:
       - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: Which app changed
+        id: changed
+        env: { BEFORE: "${{ github.event.before }}" }
+        run: |
+          both='^(packages|package(-lock)?\.json|tsconfig\.base\.json|\.github)'
+          files=$(git diff --name-only "$BEFORE" HEAD 2>/dev/null) || files=package.json
+          [ -n "$BEFORE" ] || files=package.json
+          for app in api web; do
+            if grep -qE "$both|^apps/$app/" <<< "$files"; then echo "$app=true"; else echo "$app=false"; fi
+          done >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
@@ -29,14 +42,45 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: failure()
         with: { name: test-results, path: test-results }
-  # Goes online only after every check passes on main, and only when you have switched it on:
-  # repository variable DEPLOY_ENABLED = true, repository secret VERCEL_TOKEN.
-  deploy:
+  # Each app goes online only after every check passes on main, and only when you have switched it on:
+  # repository secret VERCEL_TOKEN, variables DEPLOY_ENABLED = true, API_URL and VERCEL_API_PROJECT_ID.
+  api:
     needs: check
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.DEPLOY_ENABLED == 'true'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.DEPLOY_ENABLED == 'true' && needs.check.outputs.api == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    concurrency: { group: production }
+    concurrency: { group: production-api }
+    environment: { name: production-api, url: "${{ vars.API_URL }}" }
+    env:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_ORG_ID: team_D8OEehvNk7tWkkwO2BuCNjn4
+      VERCEL_PROJECT_ID: ${{ vars.VERCEL_API_PROJECT_ID }}
+      API: ${{ vars.API_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Deploy the API
+        run: |
+          : "${VERCEL_PROJECT_ID:?Add the repository variable VERCEL_API_PROJECT_ID}" "${API:?Add the repository variable API_URL}"
+          npx --yes vercel@69 deploy --prod --yes --token="$VERCEL_TOKEN"
+      - name: Check the live API
+        run: |
+          code() { curl -s -o /dev/null -w '%{http_code}' --retry 5 --retry-all-errors "$@"; }
+          expect() { echo "$1: got $3, want $2"; [ "$2" = "$3" ]; }
+          expect "the API answers" 200 "$(code "$API/api/v1/health")"
+          expect "orders need a key" 401 "$(code "$API/api/v1/orders")"
+          expect "scheduler refuses strangers" 401 "$(code "$API/api/v1/jobs/daily")"
+          expect "forged Shopify message refused" 401 "$(code -X POST -H 'content-type: application/json' -d '{}' "$API/api/v1/webhooks/shopify")"
+  # Waits for the API, so the screens never ask for something the live API does not have yet.
+  web:
+    needs: [check, api]
+    if: >-
+      !cancelled() && needs.check.result == 'success' && contains(fromJSON('["success", "skipped"]'), needs.api.result) &&
+      github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.DEPLOY_ENABLED == 'true' && needs.check.outputs.web == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    concurrency: { group: production-web }
     environment: { name: production, url: "https://alankara-app.vercel.app" }
     env:
       VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
@@ -47,12 +91,12 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - name: Deploy to Vercel
+      - name: Deploy the screens
         run: npx --yes vercel@69 deploy --prod --yes --token="$VERCEL_TOKEN"
-      - name: Check the live site
+      - name: Check the live screens
         run: |
           code() { curl -s -o /dev/null -w '%{http_code}' --retry 5 --retry-all-errors "$@"; }
           expect() { echo "$1: got $3, want $2"; [ "$2" = "$3" ]; }
           expect "sign-in page opens" 200 "$(code "$APP/login")"
-          expect "scheduler refuses strangers" 401 "$(code "$APP/api/v1/jobs/daily")"
-          expect "forged Shopify message refused" 401 "$(code -X POST -H 'content-type: application/json' -d '{}' "$APP/api/v1/webhooks/shopify")"
+          expect "the screens reach the API" 200 "$(code "$APP/api/v1/health")"
+          expect "the scheduler is not here" 404 "$(code "$APP/api/v1/jobs/daily")"

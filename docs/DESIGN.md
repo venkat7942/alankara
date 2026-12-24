@@ -48,7 +48,7 @@ Its automatic look was rejected: purple `#7C3AED`, green call-to-action buttons,
 
 ## Foundations
 
-All values live in one file, `src/app/tokens.css`. No other file may contain a hex color, a font name or a corner radius.
+All values live in one file, `apps/web/src/app/tokens.css`. No other file may contain a hex color, a font name or a corner radius.
 
 ### Color
 
@@ -174,7 +174,7 @@ Anek Telugu leaves room below the line for Telugu vowel signs, so Latin text sit
 
 ## Shared components
 
-Pages are assembled only from these components, which live in `src/components`. A page never writes its own button, table, status label or form.
+Pages are assembled only from these components, which live in `apps/web/src/components`. A page never writes its own button, table, status label or form.
 
 | Component                | Use it for                                               | Rules                                                                                                  |
 | ------------------------ | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
@@ -318,7 +318,7 @@ Build in this order. Each step ends with working screens and its own commit, and
 
 1. **Setup.** Create a branch. Save this document as `docs/DESIGN.md` and point to it from `CLAUDE.md`. Install the UI tool.
    - Done when: existing tests pass before any change, and screenshots of every page are saved for comparison.
-2. **Tokens.** Add `src/app/tokens.css` and replace every literal color, font, radius and control height in `globals.css`.
+2. **Tokens.** Add `apps/web/src/app/tokens.css` and replace every literal color, font, radius and control height in `globals.css`.
    - Done when: a search for hex colors finds them only in `tokens.css`.
 3. **Core components.** Add `Button`, `Notice`, `Empty`, `Stats` and `ConfirmDialog`. Update `ActionForm`, `Field`, `Status` and `Table`.
    - Done when: each component has a test for its states, and `window.confirm` is gone.

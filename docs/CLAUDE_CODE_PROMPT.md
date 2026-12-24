@@ -47,17 +47,17 @@ Check: table count, policies and bucket match the files, and the advisors show n
 
 ## Stage 3. Vercel settings and first deployment
 
-1. Set with MCP, for Production only: `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (both public, read them from the Supabase MCP) and `APP_URL=https://alankara-app.vercel.app`. `BUSINESS_TIMEZONE` and `SHOPIFY_API_VERSION` are already there.
-2. Ask me to type these in Vercel as Sensitive, Production only: `SUPABASE_SECRET_KEY`, `DATABASE_URL` (Supabase, Connect, Transaction pooler, port 6543), `CRON_SECRET` (random, 32 characters).
+1. Two Vercel projects: `alankara` (root folder `apps/web`) and `alankara-api` (root folder `apps/api`). README, "Put it online", lists the settings of each. On `alankara` set with MCP, for Production only: `API_URL`, `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (both public, read them from the Supabase MCP). On `alankara-api`: `NEXT_PUBLIC_SUPABASE_URL`, `API_URL` and `APP_URL=https://alankara-app.vercel.app`. `BUSINESS_TIMEZONE` and `SHOPIFY_API_VERSION` are already there.
+2. Ask me to type these in Vercel, project `alankara-api`, as Sensitive, Production only: `SUPABASE_SECRET_KEY`, `DATABASE_URL` (Supabase, Connect, Transaction pooler, port 6543), `CRON_SECRET` (random, 32 characters).
 3. Leave Preview without database settings. A preview must never write to the live database.
-4. Ask me to create a Vercel token and save it in GitHub as the secret `VERCEL_TOKEN`, and to add the repository variable `DEPLOY_ENABLED` = `true`.
+4. Ask me to create a Vercel token and save it in GitHub as the secret `VERCEL_TOKEN`, and to add the repository variables `API_URL`, `VERCEL_API_PROJECT_ID` and `DEPLOY_ENABLED` = `true`.
 5. Re-run the workflow on `main`.
 
-Check: the `deploy` job passes, including its three checks on the live site. If the site asks for a Vercel login, look at Deployment Protection: the production address must be public for suppliers and Shopify. Ask me before changing it.
+Check: the `api` and `web` jobs pass, including their checks on the live addresses. If the site asks for a Vercel login, look at Deployment Protection: both production addresses must be public for suppliers, Shopify and other systems. Ask me before changing it.
 
 ## Stage 4. First administrator and settings
 
-1. Help me make `.env.local` with the same values; I type the secrets. Then `npm run admin:create -- MY-EMAIL "MY NAME"` and I open the link myself.
+1. Help me make `apps/api/.env.local` with the same values; I type the secrets. Then `npm run admin:create -- MY-EMAIL "MY NAME"` and I open the link myself.
 2. Walk me through Settings: business details, INR rate, tolerances, warehouse, staff.
 3. Set up the five-minute scheduler from README, step 6. I type the secret in the SQL editor myself.
 
@@ -96,7 +96,7 @@ Check: a double click buys one label. Going to a live token is my decision.
 The contract in `docs/BOOKS_API.md` is our proposal. Do not guess and do not pretend.
 
 1. Ask me for the Books API documentation or its owner. Compare it with the proposal and list the differences.
-2. Change only `src/integrations/books/adapter.ts` and `booksEnvelope` in `src/services/jobs.ts`.
+2. Change only `apps/api/src/integrations/books/adapter.ts` and `booksEnvelope` in `apps/api/src/services/jobs.ts`.
 3. Test with a Books test company, then run steps 24 and 25.
 
 Until then, events must stay visible as waiting on the Books sync page.

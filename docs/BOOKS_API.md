@@ -1,6 +1,6 @@
 # Druthion Books event contract, version 1
 
-**Status: proposed, pending verification.** Druthion Books' real API was not available. The `docs/BOOKS_API.md` in the earlier storefront was also our own proposal and covered only paid and refunded sales invoices. This version replaces it. If Books works differently, change only `src/integrations/books/adapter.ts` and `booksEnvelope` in `src/services/jobs.ts`.
+**Status: proposed, pending verification.** Druthion Books' real API was not available. The `docs/BOOKS_API.md` in the earlier storefront was also our own proposal and covered only paid and refunded sales invoices. This version replaces it. If Books works differently, change only `apps/api/src/integrations/books/adapter.ts` and `booksEnvelope` in `apps/api/src/services/jobs.ts`.
 
 ## Sending
 

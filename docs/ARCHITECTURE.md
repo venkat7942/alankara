@@ -1,27 +1,37 @@
 # Architecture
 
-One Next.js service, one Postgres database, one repository.
+Two Next.js apps that are deployed separately, one Postgres database, one repository.
 
 ```
-Browser (admin, supplier portal)          Shopify            Scheduler
-        |  /api/v1, session cookie           | signed webhook     | secret key
-        v                                    v                    v
-  src/app/api/v1/[...path]  ->  middleware (session, access, validation, errors)
+Browser (admin, supplier portal)
+        |  session cookie
+        v
+  apps/web: screens, sign-in         Other systems      Shopify            Scheduler
+        |  bearer token                 | ak_ key         | signed webhook   | secret key
+        v                               v                 v                  v
+  apps/api: src/app/api/v1/[...path]  ->  middleware (access, scopes, limits, validation, errors)
         v
   controllers  ->  services  ->  repositories  ->  Postgres (Supabase)
                       |
                       +-> integrations: shopify, books, shipping, email, supabase (sign-in, files)
 ```
 
-| Folder                      | Job                                                                                                                    |
-| --------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `src/controllers`           | The route table: path, who may call it, input rules, which service runs. `docs/API_CONTRACTS.md` is generated from it. |
-| `src/services`              | Business rules and transactions. No SQL (a lint rule checks this).                                                     |
-| `src/repositories`          | All SQL.                                                                                                               |
-| `src/integrations`          | One adapter per outside system behind the interfaces in `types.ts`.                                                    |
-| `src/validators`, `src/dto` | Input and settings schemas.                                                                                            |
-| `src/client`                | How a screen calls the API, and the page guards.                                                                       |
-| `src/app`                   | Screens. They read and change things only through the API (a lint rule checks this).                                   |
+| Folder                      | Job                                                                                                                          |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `apps/api/src/controllers`  | The route table: path, who may call it, input rules, which service runs. `API_CONTRACTS.md` and `openapi.json` come from it. |
+| `apps/api/src/services`     | Business rules and transactions. No SQL (a lint rule checks this).                                                           |
+| `apps/api/src/repositories` | All SQL.                                                                                                                     |
+| `apps/api/src/integrations` | One adapter per outside system behind the interfaces in `types.ts`.                                                          |
+| `apps/api/src/validators`   | Input and settings rules.                                                                                                    |
+| `packages/shared/src/dto`   | The shape of every answer. The API checks its answers against it, and the screens take their types from it.                  |
+| `apps/web/src/client`       | How a screen calls the API, and the page guards.                                                                             |
+| `apps/web/src/app`          | Screens. `app/api` passes the browser's requests on to the API, with the person's token added on the server.                 |
+
+## Who is asking
+
+- **People** sign in on the screens. The token stays in a cookie that page scripts cannot read. `apps/web` sends it to the API, which verifies it and loads the person's roles from the database on every request.
+- **Other systems** send a key. A key has scopes, staff roles and a limit for each minute, and can never move money or change people and settings. See `CONNECTING.md`.
+- The API ignores cookies, so another website cannot act as a signed-in person. `apps/web` refuses changes that come from another site.
 
 One route file serves every path, so each request passes the same access, origin, size and validation checks.
 
