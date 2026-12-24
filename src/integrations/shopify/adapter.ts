@@ -322,7 +322,7 @@ export const shopify: SalesChannel = {
       input: {
         name: "available",
         reason: "correction",
-        referenceDocumentUri: `angadi://inventory/${key}`,
+        referenceDocumentUri: `alankara://inventory/${key}`,
         quantities: [{ inventoryItemId: item, locationId: location, quantity: to, changeFromQuantity: from }],
       },
     });

@@ -1,4 +1,4 @@
-# Angadi Commerce: rules for Claude Code
+# Alankara: rules for Claude Code
 
 Indian suppliers, purchase orders, US warehouse, landed cost, Shopify sales, hand-off to Druthion Books. One Next.js service on Supabase and Vercel.
 

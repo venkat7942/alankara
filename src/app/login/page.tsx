@@ -12,7 +12,7 @@ export default async function Login({ searchParams }: { searchParams: Promise<Se
   return (
     <main className="gate stack wide">
       <div className="stack">
-        <h1>Angadi Commerce</h1>
+        <h1>Alankara</h1>
         <p>For our team and our suppliers.</p>
         {one(s, "ready") && <p className="good">Your password is set. Sign in with it.</p>}
         <Gate

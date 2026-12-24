@@ -14,7 +14,7 @@ const raw = JSON.parse(
 const schema = buildClientSchema(raw.data ?? raw, { assumeValid: true });
 type Any = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const money = (n: number) => ({ shopMoney: { amount: (n / 100).toFixed(2), currencyCode: "USD" } });
-export const SHOP = "angadi-test.myshopify.com",
+export const SHOP = "alankara-test.myshopify.com",
   SECRET = "shpss_test_secret",
   LOCATION = "gid://shopify/Location/1";
 const JWT_SECRET = "test-secret-test-secret-test-secret-1234";
@@ -212,7 +212,7 @@ export class Providers {
       switch (name) {
         case "Check":
           return {
-            shop: { name: "Angadi test store" },
+            shop: { name: "Alankara test store" },
             locations: { nodes: [{ id: LOCATION, name: "Phoenix", isActive: true }] },
           };
         case "Collection": {
@@ -402,7 +402,7 @@ export class Providers {
         if (path === "/books") {
           if (this.down.books) return send({ error: "down" }, 503);
           const e = json(),
-            sig = /^t=(\d+),v1=(\w+)$/.exec(String(q.headers["x-angadi-signature"]));
+            sig = /^t=(\d+),v1=(\w+)$/.exec(String(q.headers["x-alankara-signature"]));
           if (!sig || createHmac("sha256", "books-secret").update(`${sig[1]}.${body}`).digest("hex") !== sig[2])
             return send({ error: "bad signature" }, 401);
           const known = this.books.get(e.event_id) ?? { reference: `JE-${this.books.size + 1}`, event: e };

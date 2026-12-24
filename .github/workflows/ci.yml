@@ -35,12 +35,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     concurrency: { group: production }
-    environment: { name: production, url: "https://angadi-commerce.vercel.app" }
+    environment: { name: production, url: "https://alankara-app.vercel.app" }
     env:
       VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
       VERCEL_ORG_ID: team_D8OEehvNk7tWkkwO2BuCNjn4
       VERCEL_PROJECT_ID: prj_r6IV5wqqm7RZjMFz8RCnI7L0cjkB
-      APP: https://angadi-commerce.vercel.app
+      APP: https://alankara-app.vercel.app
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

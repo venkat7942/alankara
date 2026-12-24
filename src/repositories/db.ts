@@ -4,10 +4,10 @@ import type { Actor } from "@/types/actor";
 
 export type Tx = postgres.TransactionSql<{ bigint: number; date: string }>;
 type Sql = postgres.Sql<{ bigint: number; date: string }>;
-const holder = globalThis as unknown as { angadiSql?: Sql };
+const holder = globalThis as unknown as { alankaraSql?: Sql };
 
 export function database(): Sql {
-  return (holder.angadiSql ??= postgres(env().DATABASE_URL, {
+  return (holder.alankaraSql ??= postgres(env().DATABASE_URL, {
     prepare: false, // works with Supabase's transaction pooler
     max: process.env.VERCEL ? 3 : 15,
     idle_timeout: 20,

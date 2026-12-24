@@ -377,12 +377,12 @@ export async function reconcileInventory() {
   );
   const location = await mapping("location", warehouse.id);
   if (!location) return { checked: 0, different: [] };
-  const different: { sku: string; shopify: number | null; angadi: number }[] = [];
+  const different: { sku: string; shopify: number | null; alankara: number }[] = [];
   for (const r of rows) {
     const theirs = await shopify.getAvailable(r.external_id, location.external_id);
     const ours = Math.max(0, await read(SYSTEM, (tx) => stock.availableTotal(tx, r.variant_id, warehouse.id)));
     if (theirs === ours) continue;
-    different.push({ sku: r.sku, shopify: theirs, angadi: ours });
+    different.push({ sku: r.sku, shopify: theirs, alankara: ours });
     await write(SYSTEM, (tx) =>
       queue(tx, "shopify", "inventory.push", `inventory:${r.variant_id}:${crypto.randomUUID()}`, {
         variant_id: r.variant_id,

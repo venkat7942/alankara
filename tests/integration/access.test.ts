@@ -20,7 +20,7 @@ import { world, type World } from "../support/setup";
 
 let w: World, a: Actor, b: Actor;
 beforeAll(async () => {
-  w = await world("angadi_access");
+  w = await world("alankara_access");
   a = await w.supplier("a@supplier.test", "Supplier A");
   b = await w.supplier("b@supplier.test", "Supplier B");
   const p = await w.product(a, "A-1");
@@ -155,9 +155,9 @@ describe("supplier isolation, enforced by the database", () => {
 });
 describe("staff roles", () => {
   it("a role sees only its part of the business", async () => {
-    const warehouse = await w.staff("wh@angadi.test", ["warehouse"]),
-      sales = await w.staff("sales@angadi.test", ["sales"]),
-      auditor = await w.staff("audit@angadi.test", ["auditor"]);
+    const warehouse = await w.staff("wh@alankara.test", ["warehouse"]),
+      sales = await w.staff("sales@alankara.test", ["sales"]),
+      auditor = await w.staff("audit@alankara.test", ["auditor"]);
     expect(await visible(warehouse, "customers")).toBe(0);
     expect(await visible(warehouse, "price_history")).toBe(0);
     expect(await visible(warehouse, "variant_stock")).toBeGreaterThanOrEqual(0);
@@ -174,7 +174,7 @@ describe("staff roles", () => {
     expect(() => requireRole(auditor, "sales", "finance", "procurement", "warehouse", "fulfillment")).toThrow();
   });
   it("a deactivated person loses access at once", async () => {
-    const x = await w.staff("gone@angadi.test", ["sales"]);
+    const x = await w.staff("gone@alankara.test", ["sales"]);
     expect(await visible(x, "customers")).toBe(1);
     await admin.changeStaff(w.boss, x.userId!, { roles: ["sales"], active: false });
     expect(await visible(x, "customers")).toBe(0);

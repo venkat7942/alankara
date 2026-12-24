@@ -10,7 +10,7 @@ export const settingsSchema = z.object({
   channelFeeFixedMinor: minor.default(30),
   domesticShippingMinor: minor.default(500),
   separateApprover: z.boolean().default(false),
-  customerEmails: z.enum(["shopify", "angadi"]).default("shopify"),
+  customerEmails: z.enum(["shopify", "alankara"]).default("shopify"),
   agingDays: z.number().int().min(1).default(90),
 });
 export type Settings = z.infer<typeof settingsSchema>;

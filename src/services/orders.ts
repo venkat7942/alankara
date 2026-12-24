@@ -80,7 +80,7 @@ export async function syncChannelOrder(
         cancelled: removed,
       });
       if (!variantId) {
-        problems.push(`No Angadi product matches ${l.sku || l.title}`);
+        problems.push(`No Alankara product matches ${l.sku || l.title}`);
         continue;
       }
       if (o.cancelledAt || !l.currentQuantity) continue;
@@ -107,7 +107,7 @@ export async function syncChannelOrder(
   }
   if (created && problems.length)
     order = await base.update(tx, "orders", order.id, {
-      exception: problems.sort((a) => (a.startsWith("No Angadi") ? -1 : 1)).join(". "),
+      exception: problems.sort((a) => (a.startsWith("No Alankara") ? -1 : 1)).join(". "),
     });
 
   if (o.cancelledAt) {
@@ -143,7 +143,7 @@ export async function syncChannelOrder(
       ],
       refs: { invoice: order.invoice_number, order: order.number, channel_order: o.name },
     });
-    if ((await business(tx)).settings.customerEmails === "angadi")
+    if ((await business(tx)).settings.customerEmails === "alankara")
       await email(tx, `order-confirmed:${order.id}`, o.customer.email, `Order ${o.name} confirmed`, [
         `Thank you for your order. Your invoice number is ${order.invoice_number} and the total is ${formatMoney(o.total, o.currency)}.`,
         "We will write again when it ships.",
@@ -246,7 +246,7 @@ export function rematchLines(actor: Actor, id: string) {
       if (!line.variant_id) {
         const v = await sales.variantFor(tx, null, line.sku);
         if (!v) {
-          problems.push(`No Angadi product matches ${line.sku || line.title}`);
+          problems.push(`No Alankara product matches ${line.sku || line.title}`);
           continue;
         }
         line = await base.update(tx, "order_lines", l.id, { variant_id: v });
@@ -274,7 +274,7 @@ export function step(actor: Actor, id: string, status: keyof typeof STEPS, note:
     const order = await base.lock(tx, "orders", id);
     if (status === "payment_confirmed" && order.status !== "picking")
       throw conflict("Only Shopify can confirm a payment.");
-    if (status === "picking" && order.exception.startsWith("No Angadi"))
+    if (status === "picking" && order.exception.startsWith("No Alankara"))
       throw conflict("Match every line to a product first.");
     if (status === "closed" && !["none", "completed"].includes(order.return_status))
       throw conflict("Finish the open return first.");
@@ -406,15 +406,15 @@ export function ship(actor: Actor, fulfillmentId: string, input: ShipInput) {
         shipping_cost_minor: input.shipping_cost_minor,
       },
     });
-    const angadiEmails = (await business(tx)).settings.customerEmails === "angadi";
+    const alankaraEmails = (await business(tx)).settings.customerEmails === "alankara";
     if (order.channel === "shopify")
       await queue(tx, "shopify", "fulfillment.create", `fulfillment:${f.id}`, {
         fulfillment_id: f.id,
         order_external_id: order.external_id,
         lines: payload,
-        notify: !angadiEmails,
+        notify: !alankaraEmails,
       });
-    if (angadiEmails || order.channel !== "shopify") {
+    if (alankaraEmails || order.channel !== "shopify") {
       const c = await base.find(tx, "customers", { id: order.customer_id });
       await email(
         tx,

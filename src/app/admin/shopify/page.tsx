@@ -106,7 +106,7 @@ export default async function Shopify({ searchParams }: { searchParams: Promise<
               path="/integrations/shopify/webhooks"
               label="Turn on order messages"
               tone="plain"
-              done="Shopify will now tell Angadi about orders."
+              done="Shopify will now tell Alankara about orders."
             />
             {JOBS.map(([job, label]) => (
               <ActionForm

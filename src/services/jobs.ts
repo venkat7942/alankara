@@ -143,13 +143,13 @@ const JOBS = {
   inventory: { provider: "shopify", run: shopify.reconcileInventory },
   payouts: { provider: "shopify", run: shopify.importPayouts },
   books_reconcile: { provider: "books", run: reconcileBooks },
-  expire_holds: { provider: "angadi", run: async () => ({ released: await expireHolds() }) },
+  expire_holds: { provider: "alankara", run: async () => ({ released: await expireHolds() }) },
 } as const;
 export type JobName = keyof typeof JOBS;
 export const JOB_NAMES = Object.keys(JOBS) as [JobName, ...JobName[]];
 const ready = (name: JobName) => {
   const p = JOBS[name].provider;
-  return p === "angadi" || connected[p]();
+  return p === "alankara" || connected[p]();
 };
 
 export async function runJob(name: JobName) {

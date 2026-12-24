@@ -28,7 +28,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   return (
     <Shell
       home="/admin"
-      brand="Angadi"
+      brand="Alankara"
       who={actor.label}
       links={NAV.filter(([, , r]) => all || !r || r.some((x) => actor.roles.includes(x))).map(([h, l]) => [h, l])}
     >

@@ -47,7 +47,7 @@ export async function world(name: string) {
     for (const r of roles) await sql`insert into staff_roles (user_id, role) values (${u!.id}, ${r})`;
     return (await loadActor(u!.id, email))!;
   };
-  const boss = await staff("owner@angadi.test", ["admin"]);
+  const boss = await staff("owner@alankara.test", ["admin"]);
   const warehouse = await admin.saveWarehouse(boss, {
     code: "PHX",
     name: "Phoenix warehouse",

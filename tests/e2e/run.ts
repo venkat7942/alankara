@@ -14,7 +14,7 @@ const PORT = 3210,
   APP = `http://localhost:${PORT}`,
   OUT = "test-results";
 mkdirSync(OUT, { recursive: true });
-const url = await freshDatabase("angadi_e2e"),
+const url = await freshDatabase("alankara_e2e"),
   providers = await new Providers().start(3211),
   sql = postgres(url, { max: 3, onnotice: () => {} });
 providers.createUserHook = async (id, email) => {
@@ -142,10 +142,14 @@ const upload = async (p: Page, kind: string | null, name: string, type: string, 
 const a = await open(1360, 900),
   s = await open(390, 844);
 try {
-  const [boss] = await sql`insert into auth.users (email) values ('owner@angadi.test') returning id`;
-  await sql`insert into profiles (user_id, email, full_name) values (${boss!.id}, 'owner@angadi.test', 'Venkat')`;
+  const [boss] = await sql`insert into auth.users (email) values ('owner@alankara.test') returning id`;
+  await sql`insert into profiles (user_id, email, full_name) values (${boss!.id}, 'owner@alankara.test', 'Venkat')`;
   await sql`insert into staff_roles (user_id, role) values (${boss!.id}, 'admin')`;
-  providers.users.set("owner@angadi.test", { id: boss!.id, email: "owner@angadi.test", password: "owner-password-1" });
+  providers.users.set("owner@alankara.test", {
+    id: boss!.id,
+    email: "owner@alankara.test",
+    password: "owner-password-1",
+  });
   await go(a, "/admin");
   check("signed-out visitors land on sign-in", a.url().endsWith("/login"));
   check(
@@ -158,7 +162,7 @@ try {
       })
     ).status === 401,
   );
-  await login(a, "owner@angadi.test", "owner-password-1");
+  await login(a, "owner@alankara.test", "owner-password-1");
   await go(a, "/admin/settings");
   await form(a, "Add warehouse", {
     Name: "Phoenix warehouse",
@@ -169,8 +173,8 @@ try {
     "Postal code": "85001",
   });
   await form(a, "Set a rate", { Date: "2026-01-01", "USD for one unit": "0.012" });
-  await form(a, "Edit business and rules", { "Legal name, shown on invoices": "Angadi LLC" }, "Save settings");
-  check("settings saved", (await sql`select legal_name from businesses`)[0]!.legal_name === "Angadi LLC");
+  await form(a, "Edit business and rules", { "Legal name, shown on invoices": "Alankara LLC" }, "Save settings");
+  check("settings saved", (await sql`select legal_name from businesses`)[0]!.legal_name === "Alankara LLC");
   await go(a, "/admin/suppliers");
   const invited = await form(
     a,
@@ -227,7 +231,7 @@ try {
         () => false,
       ),
   );
-  await form(s, "Send to Angadi");
+  await form(s, "Send to Alankara");
   await s.screenshot({ path: `${OUT}/m-product.png`, fullPage: true });
   await go(a, "/admin/proposals");
   await a.getByRole("link", { name: "Kondapalli dancing doll" }).click();
@@ -444,7 +448,7 @@ try {
   await go(s, `/supplier/purchase-orders/${poId}`, "m-po");
   await s.locator("button", { hasText: "Sign out" }).click();
   await s.waitForURL(/login/);
-  await login(s, "owner@angadi.test", "owner-password-1");
+  await login(s, "owner@alankara.test", "owner-password-1");
   for (const [path, shot] of [
     ["/admin", "m-admin"],
     [orderPath, "m-order"],

@@ -249,13 +249,13 @@ export default async function Bill({ params }: { params: Promise<{ id: string }>
             />
             {["approved", "partially_paid"].includes(b.status) && (
               <>
-                <p>Pay the supplier at your bank first, then write it down here. Angadi never moves money.</p>
+                <p>Pay the supplier at your bank first, then write it down here. Alankara never moves money.</p>
                 <ActionForm
                   once
                   path="/supplier-payments"
                   label="Record a payment you made"
                   submit="Record payment"
-                  done="Recorded. No money was moved by Angadi."
+                  done="Recorded. No money was moved by Alankara."
                   body={{ bill_id: id, purchase_order_id: null }}
                   fields={[
                     {

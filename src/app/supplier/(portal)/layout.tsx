@@ -8,7 +8,7 @@ export default async function PortalLayout({ children }: { children: React.React
   return (
     <Shell
       home="/supplier"
-      brand="Angadi suppliers"
+      brand="Alankara suppliers"
       who={s?.name ?? actor.email}
       links={[
         ["/supplier", "Home"],

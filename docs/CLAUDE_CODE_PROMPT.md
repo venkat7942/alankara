@@ -4,7 +4,7 @@ Open this folder in a terminal, run `claude`, sign in to both servers with `/mcp
 
 ---
 
-You are taking Angadi Commerce from "tested on one computer" to "running on real accounts". The code is written and its local tests pass. Your job is to connect it, prove it against the real services, and fix what the real services reveal. Do not rebuild what exists.
+You are taking Alankara from "tested on one computer" to "running on real accounts". The code is written and its local tests pass. Your job is to connect it, prove it against the real services, and fix what the real services reveal. Do not rebuild what exists.
 
 Read `CLAUDE.md`, `docs/STATUS.md` and `docs/DEFINITION_OF_DONE.md` first. The "Never" and "Ask the owner first" lists in `CLAUDE.md` apply to every stage.
 
@@ -12,16 +12,16 @@ Work one stage at a time. At the end of each stage: run its check, show me the r
 
 ## Known accounts
 
-| Service  | What exists                                                                                                                                                  |
-| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Vercel   | Team `alankar-jewelerries`, project `angadi-commerce` (`prj_r6IV5wqqm7RZjMFz8RCnI7L0cjkB`), address https://angadi-commerce.vercel.app. Nothing deployed yet |
-| Supabase | Project `egrhjhcmwpxrbjgqxgxy`, us-east-2, Postgres 17. It had no tables when last checked                                                                   |
-| GitHub   | No repository for this app yet                                                                                                                               |
+| Service  | What exists                                                                                                                                        |
+| -------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Vercel   | Team `alankar-jewelerries`, project `alankara` (`prj_r6IV5wqqm7RZjMFz8RCnI7L0cjkB`), address https://alankara-app.vercel.app. Nothing deployed yet |
+| Supabase | Project `egrhjhcmwpxrbjgqxgxy`, us-east-2, Postgres 17. It had no tables when last checked                                                         |
+| GitHub   | No repository for this app yet                                                                                                                     |
 
 ## Stage 0. Local check
 
 1. Node 22. `npm ci`. If `node_modules` is broken, delete it and install again.
-2. Start a local Postgres 17, for example `docker run -d --name angadi-pg -e POSTGRES_HOST_AUTH_METHOD=trust -p 5433:5432 postgres:17`, and set `TEST_DATABASE_URL=postgres://postgres@localhost:5433/postgres`.
+2. Start a local Postgres 17, for example `docker run -d --name alankara-pg -e POSTGRES_HOST_AUTH_METHOD=trust -p 5433:5432 postgres:17`, and set `TEST_DATABASE_URL=postgres://postgres@localhost:5433/postgres`.
 3. Run format, lint, typecheck, `npm test`, `npx playwright install chromium`, `npm run test:e2e`.
 
 Check: everything passes. If not, find the cause before changing code.
@@ -29,7 +29,7 @@ Check: everything passes. If not, find the cause before changing code.
 ## Stage 1. GitHub
 
 1. Make sure `git config user.email` is my own GitHub email. Vercel can refuse a deployment whose last commit is by someone outside the team.
-2. If I have not pushed yet: `gh repo create angadi-commerce --private --source=. --push`. Never push to `Druthion-Website-V1`.
+2. If I have not pushed yet: `gh repo create alankara --private --source=. --push`. Never push to `Druthion-Website-V1`.
 3. Protect `main`: pull request and the `check` job required. If my GitHub plan does not allow this on a private repository, say so and move on.
 
 Check: the CI run on `main` is green. The `deploy` job is skipped, which is right for now.
@@ -47,7 +47,7 @@ Check: table count, policies and bucket match the files, and the advisors show n
 
 ## Stage 3. Vercel settings and first deployment
 
-1. Set with MCP, for Production only: `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (both public, read them from the Supabase MCP) and `APP_URL=https://angadi-commerce.vercel.app`. `BUSINESS_TIMEZONE` and `SHOPIFY_API_VERSION` are already there.
+1. Set with MCP, for Production only: `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (both public, read them from the Supabase MCP) and `APP_URL=https://alankara-app.vercel.app`. `BUSINESS_TIMEZONE` and `SHOPIFY_API_VERSION` are already there.
 2. Ask me to type these in Vercel as Sensitive, Production only: `SUPABASE_SECRET_KEY`, `DATABASE_URL` (Supabase, Connect, Transaction pooler, port 6543), `CRON_SECRET` (random, 32 characters).
 3. Leave Preview without database settings. A preview must never write to the live database.
 4. Ask me to create a Vercel token and save it in GitHub as the secret `VERCEL_TOKEN`, and to add the repository variable `DEPLOY_ENABLED` = `true`.

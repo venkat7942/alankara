@@ -3,7 +3,7 @@ import "@fontsource/tiro-telugu/400.css";
 import "@fontsource-variable/anek-telugu";
 import "./globals.css";
 export const metadata: Metadata = {
-  title: { default: "Angadi Commerce", template: "%s | Angadi Commerce" },
+  title: { default: "Alankara", template: "%s | Alankara" },
   robots: { index: false, follow: false },
 };
 export const viewport: Viewport = { themeColor: "#45133f" };

@@ -1,15 +1,15 @@
 # Druthion Books event contract, version 1
 
-**Status: proposed, pending verification.** Druthion Books' real API was not available. The `docs/BOOKS_API.md` in angadi-store.zip was also our own proposal and covered only paid and refunded sales invoices. This version replaces it. If Books works differently, change only `src/integrations/books/adapter.ts` and `booksEnvelope` in `src/services/jobs.ts`.
+**Status: proposed, pending verification.** Druthion Books' real API was not available. The `docs/BOOKS_API.md` in the earlier storefront was also our own proposal and covered only paid and refunded sales invoices. This version replaces it. If Books works differently, change only `src/integrations/books/adapter.ts` and `booksEnvelope` in `src/services/jobs.ts`.
 
 ## Sending
 
 `POST {BOOKS_EVENTS_URL}`
 
-| Header               | Value                                                                         |
-| -------------------- | ----------------------------------------------------------------------------- |
-| `Idempotency-Key`    | Same as `idempotency_key` in the body                                         |
-| `X-Angadi-Signature` | `t=<unix seconds>,v1=<hex HMAC-SHA256 of "t.body" with BOOKS_SIGNING_SECRET>` |
+| Header                 | Value                                                                         |
+| ---------------------- | ----------------------------------------------------------------------------- |
+| `Idempotency-Key`      | Same as `idempotency_key` in the body                                         |
+| `X-Alankara-Signature` | `t=<unix seconds>,v1=<hex HMAC-SHA256 of "t.body" with BOOKS_SIGNING_SECRET>` |
 
 ```json
 {

@@ -55,7 +55,7 @@ create table public.payouts (
   id uuid primary key default gen_random_uuid(), provider text not null default 'shopify', external_id text not null, status text not null, currency text not null, net_minor bigint not null, gross_minor bigint not null, fees_minor bigint not null, issued_on date not null, summary jsonb not null default '{}', created_at timestamptz not null default now(), unique (provider, external_id)
 );
 
--- What Angadi tells Druthion Books. The row is written in the same transaction as the business change.
+-- What Alankara tells Druthion Books. The row is written in the same transaction as the business change.
 create table public.financial_events (
   id uuid primary key default gen_random_uuid(), business_id uuid not null references public.businesses(id), type text not null check (type in ('supplier.bill.created','supplier.advance.recorded','supplier.payment.recorded','inventory.received','inventory.adjusted','inventory.written_off','freight.recorded','customs.recorded','sales.invoice.created','customer.payment.received','order.fulfilled','customer.refund.completed','supplier.credit.created','shopify.fee.recorded','shopify.payout.received','foreign_exchange.adjustment')),
   source_type text not null, source_id uuid not null, transaction_date date not null, currency text not null, amount_minor bigint not null, fx_rate numeric(18,8), usd_minor bigint, lines jsonb not null default '[]', refs jsonb not null default '{}', idempotency_key text not null unique,

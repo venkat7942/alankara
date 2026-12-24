@@ -16,7 +16,7 @@ Use exactly these numbers and the expected results can be checked to the cent.
 
 - [ ] **1. Invite.** Suppliers, Invite a supplier. Expected: status invited, and the email arrives. Without Resend, the link is shown to copy.
 - [ ] **2. Register.** Open the link on a phone, choose a password, sign in, add 10 products with a photo each. Expected: the link does not work a second time. The supplier cannot open `/admin`.
-- [ ] **3. Submit.** Each product has a price, minimum order and weight, then Send to Angadi. Expected: 10 proposals waiting in admin.
+- [ ] **3. Submit.** Each product has a price, minimum order and weight, then Send to Alankara. Expected: 10 proposals waiting in admin.
 - [ ] **4. Approve.** Approve five and give each a SKU, one of them `KON-DOLL`. Expected: five products, five proposals still waiting.
 
 ## Purchase order
@@ -44,8 +44,8 @@ Use exactly these numbers and the expected results can be checked to the cent.
 ## Shopify and fulfillment
 
 - [ ] **18. Publish.** Link the warehouse to a location, turn on order messages, publish. Expected in Shopify: photo, price 19.99, 95 available, right collection.
-- [ ] **19. Sale.** Buy 2 on the development store with a test payment. Expected: one paid order in Angadi within a minute.
-- [ ] **20. Stock agrees.** Expected: 93 free in Angadi and 93 available in Shopify.
+- [ ] **19. Sale.** Buy 2 on the development store with a test payment. Expected: one paid order in Alankara within a minute.
+- [ ] **20. Stock agrees.** Expected: 93 free in Alankara and 93 available in Shopify.
 - [ ] **21. Pack.** Start picking, print the list, pack.
 - [ ] **22. Ship.** Enter carrier and tracking, label cost 5.00. Expected: Shopify shows it as fulfilled with the tracking number. 93 on hand.
 - [ ] **23. Invoice.** Open the customer invoice PDF. Expected: business details, tax and total agree with Shopify.
@@ -64,7 +64,7 @@ Use exactly these numbers and the expected results can be checked to the cent.
 - [ ] **Partial receipt.** Receive one order in two shipments, 60 then 40. The bill waits for both.
 - [ ] **Partial shipment.** Send an order of 2 as two parcels. Shopify shows partly fulfilled, then fulfilled.
 - [ ] **Return and refund.** Return 1 unit, inspect as good, refund. Stock goes up by one. The refund says completed only after Shopify confirms it.
-- [ ] **Refund started in Shopify.** It appears in Angadi once.
+- [ ] **Refund started in Shopify.** It appears in Alankara once.
 - [ ] **Damaged stock.** Write off 1 unit with a reason. Stock falls on both sides and Books gets the loss.
 - [ ] **Overselling.** With 1 unit left, place two orders at the same time. No negative stock, and the second order is flagged.
 - [ ] **Shopify failure.** Put a wrong client secret in Vercel, redeploy, change a price. The change waits with a clear error. Restore the secret, retry, and it goes through once.

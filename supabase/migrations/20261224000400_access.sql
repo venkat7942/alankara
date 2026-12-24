@@ -81,5 +81,5 @@ create policy "documents follow their database row" on storage.objects for selec
   using (bucket_id = 'documents' and exists (select 1 from public.documents d where d.path = name));
 
 insert into public.currencies (code, name) values ('USD', 'US dollar'), ('INR', 'Indian rupee') on conflict do nothing;
-insert into public.businesses (name) values ('Angadi Commerce') on conflict do nothing;
+insert into public.businesses (name) values ('Alankara') on conflict do nothing;
 create policy staff_read on public.supplier_users for select to authenticated using ((select app.has_role('procurement')) or user_id = (select auth.uid()));

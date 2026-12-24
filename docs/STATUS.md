@@ -15,7 +15,7 @@ None. The one outside check: every Shopify request, variables included, is valid
 - Resend, for invitations and password emails. Until then, invitation links are shown on screen to copy
 - Shippo, for buying labels. Tracking numbers can be typed in without it
 - GitHub: creating the repository
-- Vercel: the project `angadi-commerce` exists and is empty. It needs the secrets, a deploy token and the first deployment
+- Vercel: the project `alankara` exists and is empty. It needs the secrets, a deploy token and the first deployment
 
 ## Waiting for external API contracts
 

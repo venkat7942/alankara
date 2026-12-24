@@ -103,7 +103,7 @@ export default async function SettingsPage() {
       required: true,
       options: [
         { value: "shopify", label: "Shopify" },
-        { value: "angadi", label: "Angadi" },
+        { value: "alankara", label: "Alankara" },
       ],
     },
     {

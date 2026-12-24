@@ -568,7 +568,7 @@ Business profile and rules.
 
 Access: admin.
 
-Body: `{ name: string, legal_name?: string, email?: string or email, phone?: string, tax_id?: string, address?: { line1?: string, line2?: string, city?: string, state?: string, postal_code?: string, country?: string }, settings: { matchQuantityToleranceBp?: integer, matchPriceToleranceBp?: integer, matchAmountToleranceMinor?: integer, targetMarginBp?: integer, channelFeeBp?: integer, channelFeeFixedMinor?: integer, domesticShippingMinor?: integer, separateApprover?: boolean, customerEmails?: "shopify" or "angadi", agingDays?: integer } }`
+Body: `{ name: string, legal_name?: string, email?: string or email, phone?: string, tax_id?: string, address?: { line1?: string, line2?: string, city?: string, state?: string, postal_code?: string, country?: string }, settings: { matchQuantityToleranceBp?: integer, matchPriceToleranceBp?: integer, matchAmountToleranceMinor?: integer, targetMarginBp?: integer, channelFeeBp?: integer, channelFeeFixedMinor?: integer, domesticShippingMinor?: integer, separateApprover?: boolean, customerEmails?: "shopify" or "alankara", agingDays?: integer } }`
 
 ## POST /settings/exchange-rates
 

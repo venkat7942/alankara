@@ -29,7 +29,7 @@ const deliver = async (topic: string, id: string, webhookId?: string) => {
   return shopify.acceptWebhook(Buffer.from(m.body), new Headers(m.headers));
 };
 beforeAll(async () => {
-  w = await world("angadi_scenario");
+  w = await world("alankara_scenario");
 });
 afterAll(() => w?.stop());
 

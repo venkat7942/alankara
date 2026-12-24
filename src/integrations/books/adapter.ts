@@ -20,7 +20,7 @@ export const books: AccountingSystem = {
         headers: {
           "Content-Type": "application/json",
           "Idempotency-Key": String(event.idempotency_key),
-          "X-Angadi-Signature": sign(body),
+          "X-Alankara-Signature": sign(body),
         },
         body,
       },
@@ -35,7 +35,7 @@ export const books: AccountingSystem = {
     try {
       const { body } = await call(
         endpoint() + path,
-        { headers: { "X-Angadi-Signature": sign(path) } },
+        { headers: { "X-Alankara-Signature": sign(path) } },
         "Druthion Books",
       );
       return typeof body.reference === "string" ? { reference: body.reference } : null;

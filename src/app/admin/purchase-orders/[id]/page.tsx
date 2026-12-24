@@ -282,7 +282,7 @@ export default async function Order({ params }: { params: Promise<{ id: string }
                 path="/supplier-payments"
                 label="Record an advance you paid"
                 submit="Record payment"
-                done="Recorded. No money was moved by Angadi."
+                done="Recorded. No money was moved by Alankara."
                 body={{ purchase_order_id: id, bill_id: null }}
                 fields={paymentFields(p.currency, Math.max(0, wanted - paid))}
               />

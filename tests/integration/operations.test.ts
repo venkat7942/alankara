@@ -22,7 +22,7 @@ import { world, type World } from "../support/setup";
 let w: World, s: Actor;
 type Variant = { id: string; product_id: string; sku: string };
 beforeAll(async () => {
-  w = await world("angadi_operations");
+  w = await world("alankara_operations");
   s = await w.supplier("ops@supplier.test");
   await shopify.mapLocation(w.boss, { warehouse_id: w.warehouse.id, location_id: LOCATION });
 });
@@ -360,7 +360,7 @@ describe("purchasing", () => {
       }),
     );
     await expect(po.staffMove(w.boss, p.id, "approved", "")).rejects.toMatchObject({ status: 403 });
-    await po.staffMove(await w.staff("second@angadi.test", ["procurement"]), p.id, "approved", "");
+    await po.staffMove(await w.staff("second@alankara.test", ["procurement"]), p.id, "approved", "");
     await w.sql`update businesses set settings = '{}'`;
   });
 });
