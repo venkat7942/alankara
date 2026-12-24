@@ -16,7 +16,7 @@ None. The one outside check: every Shopify request, variables included, is valid
 - Shopify: a development store and app
 - Resend, for invitations and password emails. Until then, invitation links are shown on screen to copy
 - Shippo, for buying labels. Tracking numbers can be typed in without it
-- GitHub: creating the repository
+- GitHub: the code is at `venkat7942/alankara` (24 December 2026, public by the owner's choice) and the checks run on every push. The steps to go online and test the whole flow are in `GO_LIVE.md`
 - Vercel: both projects exist with their root folders and public settings, for Production only: `alankara` (screens, https://alankara-app.vercel.app) and `alankara-api` (https://alankara-api.vercel.app). Still to do: `SUPABASE_SECRET_KEY`, `DATABASE_URL` and `CRON_SECRET` on `alankara-api`, a deploy token, and the first deployment. Nothing is deployed
 
 ## Waiting for external API contracts
