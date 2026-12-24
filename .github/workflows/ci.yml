@@ -43,7 +43,7 @@ jobs:
         if: failure()
         with: { name: test-results, path: test-results }
   # Each app goes online only after every check passes on main, and only when you have switched it on:
-  # repository secret VERCEL_TOKEN, variables DEPLOY_ENABLED = true, API_URL and VERCEL_API_PROJECT_ID.
+  # repository secret VERCEL_TOKEN, variables DEPLOY_ENABLED = true and API_URL.
   api:
     needs: check
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.DEPLOY_ENABLED == 'true' && needs.check.outputs.api == 'true'
@@ -54,7 +54,7 @@ jobs:
     env:
       VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
       VERCEL_ORG_ID: team_D8OEehvNk7tWkkwO2BuCNjn4
-      VERCEL_PROJECT_ID: ${{ vars.VERCEL_API_PROJECT_ID }}
+      VERCEL_PROJECT_ID: prj_cs4wx702Pa2vDh2smUE0UpIlotlx
       API: ${{ vars.API_URL }}
     steps:
       - uses: actions/checkout@v4
@@ -62,7 +62,7 @@ jobs:
         with: { node-version: 22 }
       - name: Deploy the API
         run: |
-          : "${VERCEL_PROJECT_ID:?Add the repository variable VERCEL_API_PROJECT_ID}" "${API:?Add the repository variable API_URL}"
+          : "${API:?Add the repository variable API_URL}"
           npx --yes vercel@69 deploy --prod --yes --token="$VERCEL_TOKEN"
       - name: Check the live API
         run: |

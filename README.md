@@ -37,7 +37,7 @@ npm run dev                       # screens on port 3000, API on port 4000
    | Root folder | `apps/web`                                                                                         | `apps/api`                                                                                                                                                                                 |
    | Settings    | `API_URL`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `BUSINESS_TIMEZONE` | `API_URL`, `APP_URL`, `NEXT_PUBLIC_SUPABASE_URL`, `BUSINESS_TIMEZONE`, and as Sensitive `DATABASE_URL`, `SUPABASE_SECRET_KEY`, `CRON_SECRET` and the Shopify, Books, Shippo and email keys |
 
-   In GitHub add the secret `VERCEL_TOKEN` and the variables `API_URL`, `VERCEL_API_PROJECT_ID` and `DEPLOY_ENABLED` = `true`. From then on a push to `main` that passes the checks deploys the app that changed. When both changed, the API goes first.
+   In GitHub add the secret `VERCEL_TOKEN` and the variables `API_URL` and `DEPLOY_ENABLED` = `true`. From then on a push to `main` that passes the checks deploys the app that changed. When both changed, the API goes first.
 
    Apply a new migration before you push the code that needs it.
 

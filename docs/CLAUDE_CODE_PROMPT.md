@@ -50,7 +50,7 @@ Check: table count, policies and bucket match the files, and the advisors show n
 1. Two Vercel projects: `alankara` (root folder `apps/web`) and `alankara-api` (root folder `apps/api`). README, "Put it online", lists the settings of each. On `alankara` set with MCP, for Production only: `API_URL`, `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (both public, read them from the Supabase MCP). On `alankara-api`: `NEXT_PUBLIC_SUPABASE_URL`, `API_URL` and `APP_URL=https://alankara-app.vercel.app`. `BUSINESS_TIMEZONE` and `SHOPIFY_API_VERSION` are already there.
 2. Ask me to type these in Vercel, project `alankara-api`, as Sensitive, Production only: `SUPABASE_SECRET_KEY`, `DATABASE_URL` (Supabase, Connect, Transaction pooler, port 6543), `CRON_SECRET` (random, 32 characters).
 3. Leave Preview without database settings. A preview must never write to the live database.
-4. Ask me to create a Vercel token and save it in GitHub as the secret `VERCEL_TOKEN`, and to add the repository variables `API_URL`, `VERCEL_API_PROJECT_ID` and `DEPLOY_ENABLED` = `true`.
+4. Ask me to create a Vercel token and save it in GitHub as the secret `VERCEL_TOKEN`, and to add the repository variables `API_URL` and `DEPLOY_ENABLED` = `true`.
 5. Re-run the workflow on `main`.
 
 Check: the `api` and `web` jobs pass, including their checks on the live addresses. If the site asks for a Vercel login, look at Deployment Protection: both production addresses must be public for suppliers, Shopify and other systems. Ask me before changing it.

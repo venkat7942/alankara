@@ -12,12 +12,12 @@ None. The one outside check: every Shopify request, variables included, is valid
 
 ## Waiting for credentials
 
-- Supabase: the first four migrations are applied (24 December 2026, free plan) and match the files. `20261224000500_queue_privacy.sql` and `20261224000600_api_clients.sql` are not applied yet, and this version of the API needs them. 63 tables, all with row level security; anonymous visitors read nothing, browsers write nothing, file storage is private. Still to do: turn off public sign-up, set the minimum password length to 10, real sign-in and real file storage. The history in Supabase uses the time each file was applied, not the number in its name, so align it with `supabase migration repair` before anyone runs `supabase db push`
+- Supabase: all six migrations are applied (24 December 2026, free plan) and match the files. 65 tables, all with row level security; anonymous visitors read nothing, browsers write nothing, file storage is private. Still to do: turn off public sign-up, set the minimum password length to 10, real sign-in and real file storage. The history in Supabase uses the time each file was applied, not the number in its name, so align it with `supabase migration repair` before anyone runs `supabase db push`
 - Shopify: a development store and app
 - Resend, for invitations and password emails. Until then, invitation links are shown on screen to copy
 - Shippo, for buying labels. Tracking numbers can be typed in without it
 - GitHub: creating the repository
-- Vercel: the project `alankara` exists for the screens. It needs `API_URL` and the root folder `apps/web`. The project `alankara-api` does not exist yet; its settings are in the README. Nothing is deployed
+- Vercel: the project `alankara` exists for the screens. It needs `API_URL` and the root folder `apps/web`. The project `alankara-api` exists (`prj_cs4wx702Pa2vDh2smUE0UpIlotlx`, root folder `apps/api`) without settings; the README lists them. Nothing is deployed
 
 ## Waiting for external API contracts
 
