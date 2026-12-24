@@ -17,7 +17,7 @@ None. The one outside check: every Shopify request, variables included, is valid
 - Resend, for invitations and password emails. Until then, invitation links are shown on screen to copy
 - Shippo, for buying labels. Tracking numbers can be typed in without it
 - GitHub: creating the repository
-- Vercel: the project `alankara` exists for the screens. It needs `API_URL` and the root folder `apps/web`. The project `alankara-api` exists (`prj_cs4wx702Pa2vDh2smUE0UpIlotlx`, root folder `apps/api`) without settings; the README lists them. Nothing is deployed
+- Vercel: both projects exist with their root folders and public settings, for Production only: `alankara` (screens, https://alankara-app.vercel.app) and `alankara-api` (https://alankara-api.vercel.app). Still to do: `SUPABASE_SECRET_KEY`, `DATABASE_URL` and `CRON_SECRET` on `alankara-api`, a deploy token, and the first deployment. Nothing is deployed
 
 ## Waiting for external API contracts
 

@@ -43,27 +43,25 @@ jobs:
         if: failure()
         with: { name: test-results, path: test-results }
   # Each app goes online only after every check passes on main, and only when you have switched it on:
-  # repository secret VERCEL_TOKEN, variables DEPLOY_ENABLED = true and API_URL.
+  # repository secret VERCEL_TOKEN, variable DEPLOY_ENABLED = true.
   api:
     needs: check
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.DEPLOY_ENABLED == 'true' && needs.check.outputs.api == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     concurrency: { group: production-api }
-    environment: { name: production-api, url: "${{ vars.API_URL }}" }
+    environment: { name: production-api, url: "https://alankara-api.vercel.app" }
     env:
       VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
       VERCEL_ORG_ID: team_D8OEehvNk7tWkkwO2BuCNjn4
       VERCEL_PROJECT_ID: prj_cs4wx702Pa2vDh2smUE0UpIlotlx
-      API: ${{ vars.API_URL }}
+      API: https://alankara-api.vercel.app
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - name: Deploy the API
-        run: |
-          : "${API:?Add the repository variable API_URL}"
-          npx --yes vercel@69 deploy --prod --yes --token="$VERCEL_TOKEN"
+        run: npx --yes vercel@69 deploy --prod --yes --token="$VERCEL_TOKEN"
       - name: Check the live API
         run: |
           code() { curl -s -o /dev/null -w '%{http_code}' --retry 5 --retry-all-errors "$@"; }
