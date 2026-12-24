@@ -55,6 +55,28 @@ export function route(
 ): Route {
   return { method, path, access, summary, schema: schema ?? undefined, handler, response: written, ...extra };
 }
+/** Parts of the API that are for people, the scheduler or a provider, never for a key. */
+const NO_KEYS = ["staff", "settings", "api-clients", "password-resets", "integrations", "audit-events"];
+/** Moving or approving money is a person's decision. */
+const MONEY = new Set([
+  "POST /purchase-orders/:id/status",
+  "POST /purchase-orders/:id/cancel-remaining",
+  "POST /supplier-bills/:id/approve",
+  "POST /match-exceptions/:id/resolution",
+  "POST /supplier-credits/:id/decision",
+  "POST /supplier-payments",
+  "POST /orders/:id/cancel",
+  "POST /orders/:id/refunds",
+  "POST /parcels/:id/label",
+]);
+export const keysMayUse = (r: Route) =>
+  r.access !== "public" &&
+  r.access !== "supplier" &&
+  !NO_KEYS.includes(r.path.split("/")[1]!) &&
+  !MONEY.has(`${r.method} ${r.path}`);
+/** What a key needs, such as orders:read. Null when any valid key will do. */
+export const scopeOf = (r: Route) =>
+  ["/me", "/openapi.json"].includes(r.path) ? null : `${r.path.split("/")[1]}:${r.method === "GET" ? "read" : "write"}`;
 export function match(
   routes: Route[],
   method: string,

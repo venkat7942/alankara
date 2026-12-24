@@ -4,6 +4,24 @@ import { z } from "zod";
 export const stamp = z.iso.datetime();
 export const json = z.any();
 export const rows = {
+  api_clients: z.object({
+    id: z.string(),
+    user_id: z.string(),
+    name: z.string(),
+    scopes: z.array(z.string()),
+    key_prefix: z.string(),
+    requests_per_minute: z.number(),
+    expires_at: stamp.nullable(),
+    last_used_at: stamp.nullable(),
+    revoked_at: stamp.nullable(),
+    created_by: z.string().nullable(),
+    created_at: stamp,
+  }),
+  api_usage: z.object({
+    client_id: z.string(),
+    minute: stamp,
+    requests: z.number(),
+  }),
   audit_events: z.object({
     id: z.number(),
     actor_id: z.string().nullable(),

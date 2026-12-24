@@ -3,6 +3,7 @@ import { writeFileSync } from "node:fs";
 import postgres from "postgres";
 const sql = postgres(process.env.DATABASE_URL!);
 const TS: Record<string, string> = {
+  _text: "string[]",
   uuid: "string",
   text: "string",
   date: "string",
@@ -14,6 +15,7 @@ const TS: Record<string, string> = {
   jsonb: "Json",
 };
 const ZOD: Record<string, string> = {
+  _text: "z.array(z.string())",
   uuid: "z.string()",
   text: "z.string()",
   date: "z.string()",
@@ -25,7 +27,12 @@ const ZOD: Record<string, string> = {
   jsonb: "json",
 };
 /** Secrets that no answer may ever hold. */
-const HIDDEN = new Set(["supplier_invitations.token_hash", "outbox.payload", "webhook_inbox.payload"]);
+const HIDDEN = new Set([
+  "supplier_invitations.token_hash",
+  "api_clients.key_hash",
+  "outbox.payload",
+  "webhook_inbox.payload",
+]);
 const rows =
   await sql`select table_name t, column_name c, udt_name u, is_nullable = 'YES' n from information_schema.columns where table_schema = 'public' order by table_name, ordinal_position`;
 const tables = new Map<string, string[]>(),

@@ -2,6 +2,25 @@
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type Json = any;
 export interface Tables {
+  api_clients: {
+    id: string;
+    user_id: string;
+    name: string;
+    scopes: string[];
+    key_hash: string;
+    key_prefix: string;
+    requests_per_minute: number;
+    expires_at: Date | null;
+    last_used_at: Date | null;
+    revoked_at: Date | null;
+    created_by: string | null;
+    created_at: Date;
+  };
+  api_usage: {
+    client_id: string;
+    minute: Date;
+    requests: number;
+  };
   audit_events: {
     id: number;
     actor_id: string | null;

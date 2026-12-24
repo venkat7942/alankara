@@ -313,4 +313,8 @@ export const staffAnswers = {
     payouts: many(rows.payouts),
   }),
   "/audit-events": list(rows.audit_events),
+  "/api-clients": z.object({
+    clients: many(rows.api_clients.omit({ user_id: true }).extend({ roles: many(z.enum(ROLES)) })),
+    scopes: many(s),
+  }),
 };

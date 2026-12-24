@@ -310,7 +310,7 @@ export const productSync = async (tx: Tx) => [
 export const people = async (tx: Tx) => [
   ...(await tx<
     { user_id: string; email: string; full_name: string; active: boolean; roles: string[] }[]
-  >`select p.user_id, p.email, p.full_name, p.active, array_agg(r.role order by r.role) as roles from profiles p join staff_roles r using (user_id) group by p.user_id order by p.full_name`),
+  >`select p.user_id, p.email, p.full_name, p.active, array_agg(r.role order by r.role) as roles from profiles p join staff_roles r using (user_id) where p.email not like '%@api.invalid' group by p.user_id order by p.full_name`),
 ];
 export const auditTrail = async (tx: Tx, p: Page & { entity?: string }) =>
   split(

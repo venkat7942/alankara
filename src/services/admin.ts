@@ -9,6 +9,8 @@ import { ROLES, SYSTEM, type Actor, type Role } from "@/types/actor";
 import { conflict, forbidden, invalid, notFound } from "@/utilities/errors";
 import { audit, business, email, queue, requireOwnerOr, requireRole, requireStaff, today } from "./common";
 
+/** API clients have a hidden user with an address that cannot exist. It is no person: nobody edits it as staff. */
+export const CLIENT_EMAILS = "@api.invalid";
 export async function loadActor(userId: string, emailAddress: string): Promise<Actor | null> {
   const row = await read(SYSTEM, (tx) => common.actorRow(tx, userId));
   if (!row?.active) return null;
@@ -73,6 +75,7 @@ export function saveBin(actor: Actor, input: { warehouse_id: string; rack: strin
 /** Adds a person and gives back a link they use to choose a password. */
 export async function inviteStaff(actor: Actor, input: { email: string; full_name: string; roles: Role[] }) {
   requireRole(actor);
+  if (input.email.endsWith(CLIENT_EMAILS)) throw invalid("Enter the email address of a person.");
   let userId: string;
   const known = await read(SYSTEM, (tx) => base.find(tx, "profiles", { email: input.email }));
   if (known) {
@@ -101,7 +104,7 @@ export function changeStaff(actor: Actor, userId: string, input: { roles: Role[]
   requireRole(actor);
   return write(actor, async (tx) => {
     const before = await common.actorRow(tx, userId);
-    if (!before) throw notFound("Person");
+    if (!before || before.email.endsWith(CLIENT_EMAILS)) throw notFound("Person");
     if (
       (!input.active || !input.roles.includes("admin")) &&
       before.roles.includes("admin") &&
@@ -121,7 +124,7 @@ export function changeStaff(actor: Actor, userId: string, input: { roles: Role[]
 /** Always answers the same, so nobody can learn which emails have accounts. */
 export async function forgotPassword(address: string) {
   const known = await read(SYSTEM, (tx) => base.find(tx, "profiles", { email: address }));
-  if (known?.active) {
+  if (known?.active && !address.endsWith(CLIENT_EMAILS)) {
     const token = await passwordToken(address);
     if (token)
       await write(SYSTEM, (tx) =>

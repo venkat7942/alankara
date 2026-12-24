@@ -563,6 +563,27 @@ try {
     [`/admin/products/${v!.product_id}`, "a-product"],
   ] as const)
     await go(a, path, shot);
+  await go(a, "/admin/api-clients");
+  const made = await form(
+    a,
+    "Add a client",
+    { "Name of the system": "ServiceNow", Sales: true, "orders:read": true },
+    "Make the key",
+  );
+  check("a new API key is shown to the administrator", await a.getByText(made.key).isVisible());
+  await go(a, "/admin/api-clients", "a-api-clients");
+  check("the key is not shown again", !(await a.content()).includes(made.key));
+  const withKey = (path: string) => fetch(`${APP}/api/v1${path}`, { headers: { authorization: `Bearer ${made.key}` } });
+  const listed = await withKey("/orders");
+  check("another system lists orders with its key", (await listed.json()).data.rows.length === 1);
+  check("the key does nothing outside its scope", (await withKey("/products")).status === 403);
+  await form(a, "Turn off");
+  check("a client that is turned off is refused", (await withKey("/orders")).status === 401);
+  await a.goto(`${APP}/admin/api-docs`);
+  await a.locator("#operations-tag-orders").click();
+  await a.getByText("List customer orders.").first().waitFor();
+  await a.screenshot({ path: `${OUT}/a-api-docs.png` });
+  check("the API reference opens", true);
   await go(s, `/supplier/purchase-orders/${poId}`, "m-po");
   await s.locator("button", { hasText: "Sign out" }).click();
   await s.waitForURL(/login/);

@@ -540,3 +540,7 @@ input[type="file"] {
     display: none;
   }
 }
+/* Trying requests out is off, so the reference needs no key. */
+.swagger-ui .auth-wrapper {
+  display: none;
+}

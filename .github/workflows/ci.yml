@@ -20,6 +20,8 @@ jobs:
       - run: npm run format:check
       - run: npm run lint
       - run: npm run typecheck
+      - name: The API documents are up to date
+        run: npm run docs:api && git diff --exit-code docs
       - run: npm test
       - run: npx playwright install --with-deps chromium
       - name: Build and browser test

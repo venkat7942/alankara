@@ -20,6 +20,12 @@ export async function createLogin(email: string, password?: string): Promise<str
   }
   return data.user.id;
 }
+/** A user that only exists so that an API key can have roles. It has no password and may never sign in. */
+export async function createHiddenLogin(email: string): Promise<string> {
+  const { data, error } = await admin().auth.admin.createUser({ email, email_confirm: true, ban_duration: "876000h" });
+  if (error) throw unavailable("Sign-in");
+  return data.user.id;
+}
 export async function removeLogin(userId: string) {
   await admin().auth.admin.deleteUser(userId);
 }

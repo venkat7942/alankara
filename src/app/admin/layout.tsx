@@ -20,6 +20,7 @@ const NAV: [string, string, Role[] | null][] = [
   ["/admin/books", "Books sync", ["finance"]],
   ["/admin/reports", "Reports", ["sales", "finance"]],
   ["/admin/audit", "Audit history", []],
+  ["/admin/api-clients", "API clients", []],
   ["/admin/settings", "Settings", null],
 ];
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
