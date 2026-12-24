@@ -14,7 +14,8 @@ None. The one outside check: every Shopify request, variables included, is valid
 - Shopify: a development store and app
 - Resend, for invitations and password emails. Until then, invitation links are shown on screen to copy
 - Shippo, for buying labels. Tracking numbers can be typed in without it
-- GitHub and Vercel: creating the repository and the project
+- GitHub: creating the repository
+- Vercel: the project `angadi-commerce` exists and is empty. It needs the secrets, a deploy token and the first deployment
 
 ## Waiting for external API contracts
 
@@ -26,7 +27,7 @@ Nothing is declared production-ready yet.
 
 ## Before production
 
-1. Apply migrations to a Supabase project that is not live, and run through `ACCEPTANCE_TESTS.md` by hand.
+1. Apply migrations to a Supabase project that is not live, and run through `DEFINITION_OF_DONE.md` by hand.
 2. Complete the development store list in `SHOPIFY.md`.
 3. Agree the Books contract and confirm each event posts the right entry.
 4. Send a real invitation and password email. Buy one test label.

@@ -6,6 +6,8 @@ Buying from Indian suppliers, US warehouse, landed cost, Shopify sales and hand-
 - Supplier portal: `/supplier`
 - API: `/api/v1`, described in `docs/API_CONTRACTS.md`
 
+To finish the setup with Claude Code, use `docs/CLAUDE_CODE_PROMPT.md`. To check the result, use `docs/DEFINITION_OF_DONE.md`.
+
 ## Run it on your computer
 
 Needs Node.js 22 or newer and a Supabase project (or Docker with `npx supabase start`).
@@ -26,7 +28,7 @@ npm run dev
 
 1. **GitHub.** Create an empty private repository named `angadi-commerce`, then `git remote add origin YOUR-URL` and `git push -u origin main`. The checks run by themselves.
 2. **Supabase.** Use a project that holds nothing else. Run `npx supabase db push` as above. In Authentication, turn off "Allow new users to sign up": people join only by invitation.
-3. **Vercel.** Import the repository. Add every variable from `.env.example` that you use, with `APP_URL` set to the Vercel address. Deploy.
+3. **Vercel.** The project `angadi-commerce` exists. Add every variable from `.env.example` that you use, for Production, with `APP_URL=https://angadi-commerce.vercel.app`. In GitHub add the secret `VERCEL_TOKEN` and the variable `DEPLOY_ENABLED` = `true`. From then on every push to `main` that passes the checks goes online. For another Vercel project, change the IDs in `.github/workflows/ci.yml`.
 4. **First sign-in.** Run `admin:create` with the production values, then open Settings: business details, an INR rate, your warehouse.
 5. **Connections.** Shopify: `docs/SHOPIFY.md`. Books: `docs/BOOKS_API.md`. Email: a Resend key and a verified domain. Labels: a Shippo token.
 6. **Scheduler.** Work is sent right after each action. The daily job in `vercel.json` compares both sides and catches what was missed; the free Vercel plan runs jobs only once a day. To retry failures within minutes, run this in the Supabase SQL editor (turn on the `pg_cron` and `pg_net` extensions first):

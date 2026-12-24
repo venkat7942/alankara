@@ -27,3 +27,30 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: failure()
         with: { name: test-results, path: test-results }
+  # Goes online only after every check passes on main, and only when you have switched it on:
+  # repository variable DEPLOY_ENABLED = true, repository secret VERCEL_TOKEN.
+  deploy:
+    needs: check
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    concurrency: { group: production }
+    environment: { name: production, url: "https://angadi-commerce.vercel.app" }
+    env:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_ORG_ID: team_D8OEehvNk7tWkkwO2BuCNjn4
+      VERCEL_PROJECT_ID: prj_r6IV5wqqm7RZjMFz8RCnI7L0cjkB
+      APP: https://angadi-commerce.vercel.app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Deploy to Vercel
+        run: npx --yes vercel@69 deploy --prod --yes --token="$VERCEL_TOKEN"
+      - name: Check the live site
+        run: |
+          code() { curl -s -o /dev/null -w '%{http_code}' --retry 5 --retry-all-errors "$@"; }
+          expect() { echo "$1: got $3, want $2"; [ "$2" = "$3" ]; }
+          expect "sign-in page opens" 200 "$(code "$APP/login")"
+          expect "scheduler refuses strangers" 401 "$(code "$APP/api/v1/jobs/daily")"
+          expect "forged Shopify message refused" 401 "$(code -X POST -H 'content-type: application/json' -d '{}' "$APP/api/v1/webhooks/shopify")"
