@@ -34,6 +34,7 @@ const env = {
   BOOKS_EVENTS_URL: "https://books.invalid",
   BOOKS_SIGNING_SECRET: "books-secret",
   RESEND_API_KEY: "re_test",
+  SHIPPO_API_TOKEN: "shippo_test",
   EMAIL_FROM: "a@b.co",
   CRON_SECRET: "cron-secret-for-tests",
   TEST_PROVIDER_URL: providers.url,
@@ -77,7 +78,10 @@ const open = async (width: number, height: number) => {
     if (m.type() === "error" && !/status of (401|403|404|409|422)/.test(m.text()))
       problems.push(`${page.url()}: ${m.text()}`);
   });
-  page.on("dialog", (d) => d.accept());
+  page.on("dialog", (d) => {
+    problems.push(`${page.url()}: browser popup "${d.message()}"`);
+    return d.accept();
+  });
   return page;
 };
 const go = async (p: Page, path: string, shot?: string) => {
@@ -117,7 +121,14 @@ const form = async (p: Page, label: string, values: Record<string, string | bool
   }
   const [res] = await Promise.all([
     p.waitForResponse((r) => r.url().includes("/api/v1/") && r.request().method() !== "GET"),
-    box.locator("button:not([type=button])").last().click(),
+    box
+      .locator("button:not([type=button])")
+      .last()
+      .click()
+      .then(async () => {
+        const yes = p.locator("dialog.confirm .btn").last();
+        if (await yes.isVisible()) await yes.click();
+      }),
   ]);
   if (!res.ok()) throw new Error(`${label}: ${res.status()} ${await res.text()}`);
   await p.waitForTimeout(350);
@@ -174,6 +185,35 @@ try {
   });
   await form(a, "Set a rate", { Date: "2026-01-01", "USD for one unit": "0.012" });
   await form(a, "Edit business and rules", { "Legal name, shown on invoices": "Alankara LLC" }, "Save settings");
+  await a.locator("summary", { hasText: "Edit business and rules" }).click();
+  check(
+    "an edit form shows the new value after saving",
+    (await a.getByLabel("Legal name, shown on invoices").inputValue()) === "Alankara LLC",
+  );
+  await a.locator("summary", { hasText: "Set a rate" }).click();
+  await a.getByLabel("USD for one unit").fill("0,012");
+  await a.getByRole("button", { name: "Save rate" }).click();
+  await a.getByText("Enter a rate like 0.0119.").waitFor();
+  check(
+    "a wrong value is explained at its field, which gets the focus",
+    await a
+      .getByLabel("USD for one unit")
+      .evaluate(
+        (e) =>
+          e === document.activeElement &&
+          e.getAttribute("aria-invalid") === "true" &&
+          document.getElementById(e.getAttribute("aria-describedby")!)?.textContent === "Enter a rate like 0.0119.",
+      ),
+  );
+  await a.screenshot({ path: `${OUT}/a-field-error.png` });
+  const tolerance = a.getByLabel("Bill quantity tolerance, %");
+  await tolerance.fill("900");
+  await a.getByRole("button", { name: "Save settings" }).click();
+  await a.locator('[aria-invalid="true"]').nth(1).waitFor();
+  check(
+    "a value the server refuses is marked at its field too",
+    await tolerance.evaluate((e) => e === document.activeElement && e.getAttribute("aria-invalid") === "true"),
+  );
   check("settings saved", (await sql`select legal_name from businesses`)[0]!.legal_name === "Alankara LLC");
   await go(a, "/admin/suppliers");
   const invited = await form(
@@ -231,6 +271,22 @@ try {
         () => false,
       ),
   );
+  await s.route("**/api/v1/documents", (r) => (/bad/.test(r.request().postData() ?? "") ? r.abort() : r.continue()));
+  await s
+    .locator("input[type=file]")
+    .first()
+    .setInputFiles(
+      ["bad-1.jpg", "good.jpg", "bad-2.jpg"].map((name) => ({ name, mimeType: "image/jpeg", buffer: jpeg })),
+    );
+  await s.getByText("2 files were not uploaded:").waitFor();
+  check(
+    "every failed upload is named",
+    (await s.getByText(/^bad-1\.jpg:/).count()) === 1 && (await s.getByText(/^bad-2\.jpg:/).count()) === 1,
+  );
+  await s.unroute("**/api/v1/documents");
+  problems.splice(0, problems.length, ...problems.filter((x) => !x.includes("net::ERR_FAILED")));
+  await sql`delete from documents where filename = 'good.jpg'`;
+  await s.reload();
   await form(s, "Send to Alankara");
   await s.screenshot({ path: `${OUT}/m-product.png`, fullPage: true });
   await go(a, "/admin/proposals");
@@ -253,6 +309,21 @@ try {
   await a.waitForURL(/purchase-orders\/[0-9a-f-]{36}/);
   const poUrl = new URL(a.url()).pathname,
     poId = poUrl.split("/").pop()!;
+  check("a draft is lilac, not amber", (await a.locator(".pill").first().getAttribute("class"))!.trim() === "pill");
+  await a.locator("summary", { hasText: "Cancel order" }).click();
+  const cancel = a.locator("form").filter({ has: a.locator("summary", { hasText: "Cancel order" }) });
+  await cancel.locator("button").click();
+  await a.getByRole("dialog", { name: /^Cancel order PO-/ }).waitFor();
+  await a.waitForTimeout(100);
+  await a.screenshot({ path: `${OUT}/a-confirm.png` });
+  await a.keyboard.press("Escape");
+  await a.getByRole("dialog").waitFor({ state: "detached" });
+  check(
+    "cancelling asks first, Escape keeps the order and the focus returns",
+    (await sql`select status from purchase_orders`)[0]!.status === "draft" &&
+      (await cancel.locator("button").evaluate((e) => e === document.activeElement)),
+  );
+  await cancel.locator("summary").click();
   await form(a, "Approve order");
   await form(a, "Send to supplier");
   const pdf = await a.request.get(`${APP}/api/v1/purchase-orders/${poId}/pdf`);
@@ -325,11 +396,29 @@ try {
   check("the supplier sees both payments", (await s.locator("tbody tr").count()) === 2);
   await go(a, "/admin/pricing");
   await a.getByLabel("Price, or empty for a suggestion").fill("19.99");
+  await a.route("**/pricing", async (r) => {
+    const answer = await r.fetch();
+    await new Promise((x) => setTimeout(x, 500));
+    await r.fulfill({ response: answer });
+  });
+  const late = a.waitForResponse("**/api/v1/variants/*/pricing");
+  await a.getByRole("button", { name: "Work it out" }).click();
+  await a.getByLabel("Discount, %").fill("5");
+  await late;
+  await a.waitForTimeout(200);
+  check("an answer to old numbers is dropped", (await a.getByText("break-even price").count()) === 0);
+  await a.unroute("**/pricing");
+  await a.getByLabel("Discount, %").fill("0");
   await a.getByRole("button", { name: "Work it out" }).click();
   await a.getByText("break-even price").waitFor();
   await a.screenshot({ path: `${OUT}/a-pricing.png`, fullPage: true });
-  await a.getByRole("button", { name: "Set price to $19.99" }).click();
+  await a.getByRole("button", { name: "Set price to $19.99" }).evaluate((e) => {
+    (e as HTMLButtonElement).click();
+    (e as HTMLButtonElement).click();
+  });
   await a.getByText("Price set to $19.99").waitFor();
+  await a.waitForTimeout(300);
+  check("a double click sets the price once", (await sql`select id from price_history`).length === 1);
   await go(a, `/admin/products/${v!.product_id}`);
   await form(
     a,
@@ -390,6 +479,23 @@ try {
   writeFileSync(`${OUT}/pick.pdf`, await pick.body());
   await form(a, "Picked, start packing");
   await form(a, "Pack a parcel", {}, "Parcel is packed");
+  for (const [k, x] of [
+    ["Weight, g", "700"],
+    ["Length, cm", "20"],
+    ["Width, cm", "15"],
+    ["Height, cm", "10"],
+  ] as const)
+    await a.getByLabel(k).fill(x);
+  await a.getByRole("button", { name: "Get label prices" }).click();
+  await a
+    .getByRole("button", { name: /^Buy for/ })
+    .first()
+    .waitFor();
+  await a.getByLabel("Weight, g").fill("7000");
+  check(
+    "old label prices go away when the weight changes",
+    (await a.getByRole("button", { name: /^Buy for/ }).count()) === 0,
+  );
   await form(
     a,
     "Ship this parcel",
@@ -425,6 +531,18 @@ try {
   check("Books confirmed every event", waiting.length === 0, waiting);
   const dead = await sql`select type, status, error_history from outbox where status <> 'delivered'`;
   check("nothing is stuck", dead.length === 0, JSON.stringify(dead));
+  await sql`insert into outbox (destination, type, idempotency_key, status) values ('shopify', 'product.publish', 'e2e-failed', 'dead')`;
+  await go(a, "/admin");
+  const tile = async (name: RegExp) => {
+    const t = a.getByRole("link", { name });
+    return `${await t.locator("b").textContent()} ${await t.getAttribute("href")}`;
+  };
+  check(
+    "each failure tile opens the page that shows it",
+    (await tile(/Shopify or email failures/)) === "1 /admin/shopify" &&
+      (await tile(/Books failures/)) === "0 /admin/books?status=problem",
+  );
+  await sql`delete from outbox where idempotency_key = 'e2e-failed'`;
   for (const [path, shot] of [
     ["/admin", "a-home"],
     ["/admin/reports", "a-reports"],

@@ -1,8 +1,10 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { PricingResult } from "@/services/pricing-math";
 type Answer = {
+  variant: string;
+  price: number;
   landed_cost_minor: string;
   cost_status: string;
   suggested_price_minor: number;
@@ -30,42 +32,62 @@ export default function PriceCalculator({
     });
   const [answer, setAnswer] = useState<Answer>(null),
     [message, setMessage] = useState(""),
-    [good, setGood] = useState(false);
+    [good, setGood] = useState(false),
+    [busy, setBusy] = useState<"work" | "save" | null>(null);
+  // Counts questions asked. An answer to an older question, or to other numbers, is dropped.
+  const asked = useRef(0),
+    saving = useRef(false);
+  function changed() {
+    asked.current++;
+    setAnswer(null);
+    setBusy(null);
+  }
   const cents = (s: string) => Math.round(Number(s) * 100);
-  async function call(path: string, method: string, body: object) {
-    const r = await fetch(`/api/v1/variants/${variant}/${path}`, {
+  async function call(id: string, path: string, method: string, body: object) {
+    const r = await fetch(`/api/v1/variants/${id}/${path}`, {
       method,
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
     }).catch(() => null);
     const j = await r?.json().catch(() => null);
-    setGood(Boolean(r?.ok));
-    if (!r?.ok) setMessage(j?.error?.message ?? "The server could not be reached.");
-    return r?.ok ? j : null;
+    return r?.ok
+      ? { ok: true as const, data: j?.data }
+      : { ok: false as const, text: String(j?.error?.message ?? "The server could not be reached.") };
   }
   async function work(e?: React.FormEvent) {
     e?.preventDefault();
+    if (busy) return;
+    const mine = ++asked.current,
+      typed = v.price ? cents(v.price) : null;
+    setBusy("work");
     setMessage("");
-    const j = await call("pricing", "POST", {
-      ...(v.price ? { price_minor: cents(v.price) } : {}),
+    const j = await call(variant, "pricing", "POST", {
+      ...(typed === null ? {} : { price_minor: typed }),
       target_margin_bp: cents(v.margin),
       discount_bp: cents(v.discount),
       fee_bp: cents(v.fee),
       fee_fixed_minor: cents(v.fixed),
       shipping_minor: cents(v.shipping),
     });
-    if (j) {
-      setAnswer(j.data);
-      if (!j.data) setMessage("This product has no cost yet. Receive stock first.");
-    }
+    if (mine !== asked.current) return;
+    setBusy(null);
+    setGood(false);
+    if (!j.ok) setMessage(j.text);
+    else if (!j.data) setMessage("This product has no cost yet. Receive stock first.");
+    else setAnswer({ ...j.data, variant, price: typed ?? j.data.suggested_price_minor });
   }
-  async function save(price: number) {
+  async function save(a: NonNullable<Answer>) {
+    // Two clicks can arrive before the button is drawn as locked.
+    if (saving.current) return;
+    saving.current = true;
+    setBusy("save");
     setMessage("");
-    const j = await call("price", "PUT", { price_minor: price, reason: "Set from the calculator" });
-    if (j) {
-      setMessage(`Price set to ${usd(price)}.`);
-      router.refresh();
-    }
+    const j = await call(a.variant, "price", "PUT", { price_minor: a.price, reason: "Set from the calculator" });
+    saving.current = false;
+    setBusy(null);
+    setGood(j.ok);
+    setMessage(j.ok ? `Price set to ${usd(a.price)}.` : j.text);
+    if (j.ok) router.refresh();
   }
   const input = (k: keyof typeof v, label: string) => (
     <label className="field">
@@ -73,15 +95,16 @@ export default function PriceCalculator({
       <input
         inputMode="decimal"
         value={v[k]}
+        disabled={busy === "save"}
         onChange={(e) => {
           setV({ ...v, [k]: e.target.value });
-          setAnswer(null);
+          changed();
         }}
       />
     </label>
   );
   const r = answer?.result,
-    price = v.price ? cents(v.price) : (answer?.suggested_price_minor ?? 0);
+    price = answer?.price ?? 0;
   return (
     <form className="box stack" onSubmit={work}>
       <h2>Margin calculator</h2>
@@ -90,9 +113,10 @@ export default function PriceCalculator({
           Product
           <select
             value={variant}
+            disabled={busy === "save"}
             onChange={(e) => {
               setVariant(e.target.value);
-              setAnswer(null);
+              changed();
             }}
           >
             {variants.map((o) => (
@@ -110,8 +134,8 @@ export default function PriceCalculator({
         {input("shipping", "Shipping you pay")}
       </div>
       <div>
-        <button className="btn" disabled={!variant}>
-          Work it out
+        <button className="btn" disabled={!variant || busy !== null}>
+          {busy === "work" ? "Working" : "Work it out"}
         </button>
       </div>
       {message && (
@@ -148,8 +172,8 @@ export default function PriceCalculator({
           </div>
           {canSet && (
             <div>
-              <button type="button" className="btn" onClick={() => save(price)}>
-                Set price to {usd(price)}
+              <button type="button" className="btn" disabled={busy !== null} onClick={() => save(answer)}>
+                {busy === "save" ? "Saving" : `Set price to ${usd(price)}`}
               </button>
             </div>
           )}

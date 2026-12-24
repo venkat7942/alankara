@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { daysAgo, today } from "@/components/options";
 import { Head, one, Section, Table, usd, type Search } from "@/components/ui";
 import { env } from "@/config/env";
 import { staffPage } from "@/middleware/session";
@@ -10,11 +11,11 @@ import * as views from "@/repositories/views";
 export default async function Home({ searchParams }: { searchParams: Promise<Search> }) {
   const actor = await staffPage(),
     s = await searchParams;
-  const now = new Date().toLocaleDateString("en-CA", { timeZone: env().BUSINESS_TIMEZONE }),
+  const now = today(),
     ok = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(d)),
     id = (v: string) => (/^[0-9a-f-]{36}$/i.test(v) ? v : null);
   const f = {
-    from: ok(one(s, "from")) ? one(s, "from") : new Date(Date.parse(now) - 29 * 86400_000).toISOString().slice(0, 10),
+    from: ok(one(s, "from")) ? one(s, "from") : daysAgo(29),
     to: ok(one(s, "to")) ? one(s, "to") : now,
     category: one(s, "category") || null,
     product: id(one(s, "product")),
@@ -110,13 +111,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<Sea
             {tile(d.low_stock!, "low-stock products", "/admin/inventory?low=1", true)}
             {can("sales") && tile(d.to_publish!, "products not in Shopify", "/admin/shopify")}
             {can("finance") && tile(d.books_waiting!, "events waiting for Books", "/admin/books?status=waiting")}
-            {can("finance", "sales") &&
-              tile(
-                d.failures!,
-                "sync failures",
-                can("finance") ? "/admin/books?status=problem" : "/admin/shopify",
-                true,
-              )}
+            {can("finance", "sales") && tile(d.shopify_failures!, "Shopify or email failures", "/admin/shopify", true)}
+            {can("finance") && tile(d.books_failures!, "Books failures", "/admin/books?status=problem", true)}
           </div>
         </Section>
       )}

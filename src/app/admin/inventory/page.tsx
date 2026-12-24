@@ -55,6 +55,11 @@ export default async function Inventory({ searchParams }: { searchParams: Promis
           tone="danger"
           done="Written off."
           body={{ write_off: true }}
+          confirm={{
+            title: "Write off this stock?",
+            text: "The units leave your stock and the loss goes to Books.",
+            keep: "Keep stock",
+          }}
           fields={[
             { name: "variant_id", label: "Product", type: "select", options: products, required: true },
             { name: "bin_id", label: "Bin", type: "select", options: bins, required: true },

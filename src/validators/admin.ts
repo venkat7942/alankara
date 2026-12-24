@@ -166,7 +166,13 @@ export const inspection = z.object({
   bin_id: uuid,
   lines: z.array(z.object({ line_id: uuid, restocked: count, damaged: count })).min(1),
 });
-export const refund = z.object({ amount_minor: minor, reason: required("the reason", 500), return_id: nullable(uuid) });
+/** The key becomes the refund's own ID, so sending the same request again cannot refund twice. */
+export const refund = z.object({
+  idempotency_key: uuid,
+  amount_minor: minor,
+  reason: required("the reason", 500),
+  return_id: nullable(uuid),
+});
 export const note = z.object({ note: text(1000) });
 export const location = z.object({
   warehouse_id: uuid,

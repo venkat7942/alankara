@@ -5,6 +5,7 @@ import { write, type Tx } from "@/repositories/db";
 import type { Actor } from "@/types/actor";
 import { conflict, invalid } from "@/utilities/errors";
 import { percentOf, toUsdMinor } from "@/utilities/money";
+import { addDays } from "@/utilities/dates";
 import { audit, business, rateFor, recordFinancial, requireOwnerOr, requireRole, today } from "./common";
 
 export function submit(actor: Actor, input: BillInput) {
@@ -19,9 +20,7 @@ export function submit(actor: Actor, input: BillInput) {
       throw invalid("Every bill line must belong to this purchase order.");
     const supplier = (await base.find(tx, "suppliers", { id: po.supplier_id }))!;
     const fx = await rateFor(tx, po.currency, input.invoice_date);
-    const due =
-      input.due_date ??
-      new Date(Date.parse(input.invoice_date) + supplier.payment_terms_days * 86400_000).toISOString().slice(0, 10);
+    const due = input.due_date ?? addDays(input.invoice_date, supplier.payment_terms_days);
     const bill = await base.insert(tx, "supplier_bills", {
       ...header,
       due_date: due,
@@ -377,8 +376,7 @@ export function recordPayment(actor: Actor, input: PaymentInput) {
     await base.advisoryLock(tx, `payment:${input.idempotency_key}`);
     const before = await base.find(tx, "supplier_payments", { idempotency_key: input.idempotency_key });
     if (before) return before;
-    if (input.paid_on > new Date(Date.now() + 86400_000).toISOString().slice(0, 10))
-      throw invalid("Record a payment after it is made, not before.");
+    if (input.paid_on > addDays(today(), 1)) throw invalid("Record a payment after it is made, not before.");
     const bill = input.bill_id ? await base.lock(tx, "supplier_bills", input.bill_id, "Bill") : null;
     const poId = bill?.purchase_order_id ?? input.purchase_order_id;
     if (!poId) throw invalid("Choose a purchase order or a bill.");

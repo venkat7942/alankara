@@ -350,7 +350,8 @@ it("26 the dashboard agrees with the books", async () => {
     in_transit: 0,
     to_fulfill: 0,
     books_waiting: 0,
-    failures: 0,
+    shopify_failures: 0,
+    books_failures: 0,
     orders: 1,
     units: 2,
   });

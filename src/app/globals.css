@@ -5,7 +5,7 @@
   --ink: #22142a;
   --soft: #665a6c;
   --line: #dcdfd5;
-  --edge: #a096a5;
+  --edge: #857a8b;
   --brinjal: #45133f;
   --brinjal-2: #5f2257;
   --zari: #e2a11c;
@@ -65,8 +65,11 @@ textarea {
   color: inherit;
 }
 :focus-visible {
-  outline: 3px solid var(--zari);
+  outline: 3px solid var(--brinjal);
   outline-offset: 2px;
+}
+.side :focus-visible {
+  outline-color: var(--zari);
 }
 .stack {
   display: grid;
@@ -412,6 +415,20 @@ input[type="checkbox"] {
 }
 input[type="file"] {
   max-width: 100%;
+}
+[aria-invalid="true"]:not([type="checkbox"]) {
+  border-color: var(--kumkum) !important;
+}
+.confirm {
+  width: min(30rem, calc(100vw - 2rem));
+  padding: 1.5rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--ink);
+  box-shadow: 0 12px 40px rgb(34 20 42 / 0.25);
+}
+.confirm::backdrop {
+  background: rgb(34 20 42 / 0.45);
 }
 .lines {
   display: grid;

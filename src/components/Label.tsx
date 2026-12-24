@@ -1,13 +1,21 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { useConfirm } from "./ConfirmDialog";
 type Rate = { id: string; provider: string; service: string; amountMinor: number; days: number | null };
 /** Shows label prices, then buys the one you choose after you confirm the amount. */
 export default function Label({ parcelId }: { parcelId: string }) {
   const router = useRouter(),
     [rates, setRates] = useState<Rate[] | null>(null),
     [error, setError] = useState(""),
-    [busy, setBusy] = useState(false);
+    [busy, setBusy] = useState(false),
+    [ask, dialog] = useConfirm();
+  // Prices belong to one weight and size, so any change throws them away, even prices still on their way.
+  const size = useRef(0);
+  function changed() {
+    size.current++;
+    setRates(null);
+  }
   async function post(path: string, body: object) {
     setBusy(true);
     setError("");
@@ -27,28 +35,30 @@ export default function Label({ parcelId }: { parcelId: string }) {
   async function get(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = new FormData(e.currentTarget),
-      n = (k: string) => Number(f.get(k));
-    setRates(
-      await post("rates", {
-        weight_g: n("weight"),
-        length_cm: n("length"),
-        width_cm: n("width"),
-        height_cm: n("height"),
-      }),
-    );
+      n = (k: string) => Number(f.get(k)),
+      mine = size.current;
+    const found = await post("rates", {
+      weight_g: n("weight"),
+      length_cm: n("length"),
+      width_cm: n("width"),
+      height_cm: n("height"),
+    });
+    if (mine === size.current) setRates(found);
   }
   async function buy(r: Rate) {
     if (
-      !window.confirm(
-        `Buy this ${r.provider} label for $${(r.amountMinor / 100).toFixed(2)}? Your label account is charged.`,
-      )
+      !(await ask({
+        title: `Buy this ${r.provider} label for $${(r.amountMinor / 100).toFixed(2)}?`,
+        text: "Your label account is charged.",
+        action: "Buy label",
+      }))
     )
       return;
     if (await post("label", { rate_id: r.id, carrier: r.provider, amount_minor: r.amountMinor })) router.refresh();
   }
   return (
     <div className="stack">
-      <form className="fields" onSubmit={get}>
+      <form className="fields" onSubmit={get} onChange={changed}>
         {[
           ["weight", "Weight, g"],
           ["length", "Length, cm"],
@@ -89,6 +99,7 @@ export default function Label({ parcelId }: { parcelId: string }) {
         ) : (
           <p>No prices for this address and size.</p>
         ))}
+      {dialog}
     </div>
   );
 }

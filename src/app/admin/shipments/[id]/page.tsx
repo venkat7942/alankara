@@ -84,6 +84,7 @@ export default async function Shipment({ params }: { params: Promise<{ id: strin
             label="Cancel shipment"
             tone="danger"
             body={{ status: "cancelled" }}
+            confirm={{ title: `Cancel shipment ${h.number}?`, text: "This cannot be undone.", keep: "Keep shipment" }}
             fields={note}
           />
         )}
@@ -227,7 +228,12 @@ export default async function Shipment({ params }: { params: Promise<{ id: strin
                         method="DELETE"
                         label="Remove"
                         tone="danger"
-                        confirm="Remove this cost? Books gets a reversing entry."
+                        confirm={{
+                          title: "Remove this cost?",
+                          text: "Books gets a reversing entry.",
+                          action: "Remove cost",
+                          keep: "Keep cost",
+                        }}
                       />
                     ),
                 },
@@ -343,7 +349,11 @@ export default async function Shipment({ params }: { params: Promise<{ id: strin
                   <ActionForm
                     path={`/shipments/${id}/landed-cost`}
                     label="Finalize landed cost"
-                    confirm="Finalize? Costs of this shipment cannot be changed afterwards."
+                    confirm={{
+                      title: "Finalize landed cost?",
+                      text: "Costs of this shipment cannot be changed afterwards.",
+                      action: "Finalize",
+                    }}
                     body={{ finalize: true }}
                     fields={[
                       {

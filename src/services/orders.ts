@@ -593,11 +593,16 @@ export function inspectReturn(
 export function requestRefund(
   actor: Actor,
   orderId: string,
-  input: { amount_minor: number; reason: string; return_id: string | null },
+  input: { idempotency_key: string; amount_minor: number; reason: string; return_id: string | null },
 ) {
   requireRole(actor, "sales", "finance");
   return write(actor, async (tx) => {
     const order = await base.lock(tx, "orders", orderId);
+    const before = await base.find(tx, "refunds", { id: input.idempotency_key });
+    if (before) {
+      if (before.order_id === orderId && before.amount_minor === input.amount_minor) return before;
+      throw conflict(`Refund ${before.number} was already saved. Reload the page before you ask for another one.`);
+    }
     if (order.channel !== "shopify") throw conflict("This order was not paid through Shopify.");
     const pending = (await base.list(tx, "refunds", { order_id: orderId, status: ["requested", "processing"] })).reduce(
       (n, r) => n + r.amount_minor,
@@ -611,6 +616,7 @@ export function requestRefund(
         throw conflict("Inspect the return before you refund it.");
     }
     const refund = await base.insert(tx, "refunds", {
+      id: input.idempotency_key,
       number: await base.nextNumber(tx, "RFD"),
       order_id: orderId,
       return_id: input.return_id,

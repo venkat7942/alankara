@@ -54,7 +54,8 @@ export async function dashboard(tx: Tx, f: Filters) {
     (select count(*)::int from products p where p.status <> 'archived' and exists (select 1 from variants v join variant_stock s on s.variant_id = v.id where v.product_id = p.id and s.on_hand > 0) and not exists (select 1 from integration_mappings m where m.entity = 'product' and m.internal_id = p.id) ${f.category ? tx`and p.category = ${f.category}` : tx``} ${f.product ? tx`and p.id = ${f.product}` : tx``}) as to_publish,
     (select count(*)::int from (select v.id from variants v left join variant_stock s on s.variant_id = v.id where v.active group by v.id having coalesce(sum(s.available), 0) <= v.reorder_level and exists (select 1 from lots x where x.variant_id = v.id)) z) as low_stock,
     (select count(*)::int from financial_events where status <> 'delivered') as books_waiting,
-    (select count(*)::int from outbox where status in ('failed','dead')) + (select count(*)::int from webhook_inbox where status in ('failed','dead')) + (select count(*)::int from financial_events where status in ('failed','dead')) as failures,
+    (select count(*)::int from outbox where status in ('failed','dead')) + (select count(*)::int from webhook_inbox where status in ('failed','dead')) as shopify_failures,
+    (select count(*)::int from financial_events where status in ('failed','dead')) as books_failures,
     (select count(*)::int from proposals where status in ('submitted','negotiating')) as proposals_waiting,
     (select count(*)::int from suppliers where status = 'under_review') as suppliers_waiting,
     (select count(*)::int from orders where exception <> '' and status not in ('cancelled','closed')) as order_exceptions`;

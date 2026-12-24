@@ -2,7 +2,7 @@
 
 ## Implemented and tested locally
 
-All ten phases in `REQUIREMENTS.md`, except the items under "Not built". Tested on Postgres 17 with the real migrations: 32 unit tests, 58 integration tests and 27 browser checks passed on 24 December 2026. Shopify, Books, Resend, Shippo, Supabase Auth and Supabase Storage were played by a local test server.
+All ten phases in `REQUIREMENTS.md`, except the items under "Not built". Tested on Postgres 17 with the real migrations: 34 unit tests, 59 integration tests and 37 browser checks passed on 24 December 2026. Shopify, Books, Resend, Shippo, Supabase Auth and Supabase Storage were played by a local test server.
 
 ## Verified against provider test environments
 

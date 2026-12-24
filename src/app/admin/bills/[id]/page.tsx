@@ -63,6 +63,11 @@ export default async function Bill({ params }: { params: Promise<{ id: string }>
             label="Reject bill"
             tone="danger"
             fields={[{ name: "note", label: "Reason, shown to the supplier", type: "textarea", required: true }]}
+            confirm={{
+              title: `Reject bill ${b.number}?`,
+              text: "This cannot be undone. The supplier must send a new bill.",
+              keep: "Keep bill",
+            }}
           />
         )}
       </div>
@@ -214,6 +219,12 @@ export default async function Bill({ params }: { params: Promise<{ id: string }>
                           label="Void"
                           tone="danger"
                           body={{ approve: false }}
+                          confirm={{
+                            title: `Void credit ${c.number}?`,
+                            text: "This cannot be undone.",
+                            action: "Void credit",
+                            keep: "Keep credit",
+                          }}
                         />
                       </div>
                     ) : (

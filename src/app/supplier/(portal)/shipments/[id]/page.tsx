@@ -59,7 +59,7 @@ export default async function Shipment({ params }: { params: Promise<{ id: strin
               label="Cancel shipment"
               tone="danger"
               body={{ status: "cancelled" }}
-              confirm="Cancel this shipment?"
+              confirm={{ title: `Cancel shipment ${h.number}?`, text: "This cannot be undone.", keep: "Keep shipment" }}
             />
           </>
         )}

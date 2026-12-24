@@ -1,6 +1,7 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, useTransition } from "react";
+import { useConfirm } from "./ConfirmDialog";
 
 export type Option = { value: string; label: string };
 type Base = { name: string; label: string; help?: string; required?: boolean; full?: boolean };
@@ -28,7 +29,8 @@ export type ActionProps = {
   fields?: Field[];
   body?: Record<string, unknown>;
   tone?: "plain" | "danger";
-  confirm?: string;
+  /** Asked in a dialog first. A plain string is the title; the buttons are named after the action. */
+  confirm?: string | { title: string; text?: string; action?: string; keep?: string };
   open?: boolean;
   submit?: string;
   done?: string;
@@ -45,6 +47,9 @@ const put = (target: Record<string, unknown>, name: string, value: unknown) => {
   at[parts.at(-1)!] = value;
 };
 class FormProblem extends Error {}
+const NOT_SAVED = "Not saved. Check the marked fields.";
+/** The checker's own wording is for programmers, so those messages are replaced. */
+const plain = (message: string) => (/^(Invalid|Too|Expected)/.test(message) ? "Check this value." : message);
 function readValue(f: Exclude<Field, { type: "rows" }>, form: FormData, key: string): unknown {
   const raw = String(form.get(key) ?? "").trim();
   switch (f.type) {
@@ -58,7 +63,7 @@ function readValue(f: Exclude<Field, { type: "rows" }>, form: FormData, key: str
     case "percent": {
       if (raw === "") return null;
       const t = raw.replace(/[,₹$%\s]/g, "");
-      if (!/^-?\d{1,10}(\.\d{1,2})?$/.test(t)) throw new FormProblem(`${f.label}: enter a number like 12.50.`);
+      if (!/^-?\d{1,10}(\.\d{1,2})?$/.test(t)) throw new FormProblem("Enter a number like 12.50.");
       return Math.round(Number(t) * 100);
     }
     case "attributes":
@@ -84,13 +89,29 @@ const shown = (f: { type?: string; value?: unknown }) =>
             .join(", ")
         : String(f.value);
 
-function Control({ field: f, name }: { field: Exclude<Field, { type: "rows" }>; name: string }) {
+function Control({ field: f, name, error }: { field: Exclude<Field, { type: "rows" }>; name: string; error?: string }) {
+  const id = useId(),
+    problem = error && (
+      <span id={`${id}-error`} className="error small">
+        {error}
+      </span>
+    ),
+    state = {
+      "aria-invalid": error ? true : undefined,
+      "aria-describedby":
+        [f.help && f.type !== "checkbox" && f.type !== "checks" && `${id}-help`, error && `${id}-error`]
+          .filter(Boolean)
+          .join(" ") || undefined,
+    };
   if (f.type === "checkbox")
     return (
-      <label className={`check ${f.full ? "full" : ""}`}>
-        <input type="checkbox" name={name} defaultChecked={f.value} />
-        {f.label}
-      </label>
+      <div className={`field ${f.full ? "full" : ""}`}>
+        <label className="check">
+          <input type="checkbox" name={name} defaultChecked={f.value} {...state} />
+          {f.label}
+        </label>
+        {problem}
+      </div>
     );
   if (f.type === "checks")
     return (
@@ -99,17 +120,24 @@ function Control({ field: f, name }: { field: Exclude<Field, { type: "rows" }>; 
         <div className="row">
           {f.options.map((o) => (
             <label key={o.value} className="check">
-              <input type="checkbox" name={name} value={o.value} defaultChecked={f.value?.includes(o.value)} />
+              <input
+                type="checkbox"
+                name={name}
+                value={o.value}
+                defaultChecked={f.value?.includes(o.value)}
+                {...state}
+              />
               {o.label}
             </label>
           ))}
         </div>
+        {problem}
       </fieldset>
     );
-  const common = { name, required: f.required };
+  const common = { id, name, required: f.required, ...state };
   return (
-    <label className={`field ${f.full || f.type === "textarea" ? "full" : ""}`}>
-      {f.label}
+    <div className={`field ${f.full || f.type === "textarea" ? "full" : ""}`}>
+      <label htmlFor={id}>{f.label}</label>
       {f.type === "select" ? (
         <select {...common} defaultValue={f.value ?? ""}>
           {(f.empty !== undefined || !f.value) && (
@@ -138,8 +166,9 @@ function Control({ field: f, name }: { field: Exclude<Field, { type: "rows" }>; 
           autoComplete={f.type === "password" ? "new-password" : f.type === "email" ? "email" : "off"}
         />
       )}
-      {f.help && <small>{f.help}</small>}
-    </label>
+      {f.help && <small id={`${id}-help`}>{f.help}</small>}
+      {problem}
+    </div>
   );
 }
 /** One form or button that calls one API route, shows its answer and refreshes the page. */
@@ -167,47 +196,92 @@ export default function ActionForm({
     [answer, setAnswer] = useState(""),
     [expanded, setExpanded] = useState(false);
   const [extra, setExtra] = useState<Record<string, number>>({});
-  const key = useRef<string>("");
+  const key = useRef<string>(""),
+    element = useRef<HTMLFormElement>(null);
+  const [ask, dialog] = useConfirm(),
+    [refreshing, startRefresh] = useTransition(),
+    locked = busy || refreshing;
+  const [errors, setErrors] = useState<Record<string, string>>({}),
+    [failures, setFailures] = useState(0);
+  // Inputs keep their own text, so they are drawn again when newer data arrives, unless someone is typing.
+  const latest = JSON.stringify(fields.map((f) => [f.name, f.type === "rows" ? f.rows : f.value])),
+    [drawn, setDrawn] = useState(latest),
+    [typed, setTyped] = useState(false);
+  if (drawn !== latest && !typed) {
+    setDrawn(latest);
+    setVersion((v) => v + 1);
+  }
+  useEffect(() => {
+    if (failures) element.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  }, [failures]);
+  function fail(found: Record<string, string>, text: string) {
+    setErrors(found);
+    setMessage({ ok: false, text });
+    setFailures((n) => n + 1);
+  }
+  function edited(e: React.FormEvent<HTMLFormElement>) {
+    const { name } = e.target as unknown as HTMLInputElement;
+    setTyped(true);
+    if (errors[name]) setErrors(Object.fromEntries(Object.entries(errors).filter(([k]) => k !== name)));
+  }
   async function run(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (busy || (question && !window.confirm(question))) return;
+    if (locked) return;
     const form = new FormData(e.currentTarget),
-      payload: Record<string, unknown> = structuredClone(body ?? {});
-    try {
-      for (const f of fields) {
-        if (f.type !== "rows") {
-          put(payload, f.name, readValue(f, form, f.name));
-          continue;
-        }
-        const total = (f.rows?.length ?? 0) + (extra[f.name] ?? (f.rows?.length ? 0 : 1));
-        put(
-          payload,
-          f.name,
-          Array.from({ length: total }, (_, i) => ({
-            ...f.rows?.[i]?.fixed,
-            ...Object.fromEntries(
-              f.columns.map((c) => [
-                c.name,
-                readValue(c, form, `${f.name}.${i}.${c.name}`) ?? (c.type === "number" && f.rows ? 0 : null),
-              ]),
-            ),
-          })).filter(
-            (r, i) =>
-              i < (f.rows?.length ?? 0) ||
-              f.columns.some(
-                (c) => c.required && r[c.name as never] !== null && (r[c.name as never] as unknown) !== "",
-              ),
-          ),
-        );
+      payload: Record<string, unknown> = structuredClone(body ?? {}),
+      found: Record<string, string> = {},
+      // Where each answer path is on screen. Empty rows are not sent, so row numbers can differ.
+      places = new Map<string, string>();
+    const readField = (f: Exclude<Field, { type: "rows" }>, name: string) => {
+      try {
+        return readValue(f, form, name);
+      } catch (x) {
+        if (!(x instanceof FormProblem)) throw x;
+        found[name] = x.message;
+        return null;
       }
-    } catch (x) {
-      if (x instanceof FormProblem) return setMessage({ ok: false, text: x.message });
-      throw x;
+    };
+    for (const f of fields) {
+      if (f.type !== "rows") {
+        put(payload, f.name, readField(f, f.name));
+        places.set(f.name, f.name);
+        continue;
+      }
+      const given = f.rows?.length ?? 0,
+        total = given + (extra[f.name] ?? (given ? 0 : 1));
+      const sent = Array.from({ length: total }, (_, i) => ({
+        i,
+        row: {
+          ...f.rows?.[i]?.fixed,
+          ...Object.fromEntries(
+            f.columns.map((c) => [
+              c.name,
+              readField(c, `${f.name}.${i}.${c.name}`) ?? (c.type === "number" && f.rows ? 0 : null),
+            ]),
+          ),
+        } as Record<string, unknown>,
+      })).filter(
+        ({ i, row }) => i < given || f.columns.some((c) => c.required && row[c.name] !== null && row[c.name] !== ""),
+      );
+      put(
+        payload,
+        f.name,
+        sent.map((x) => x.row),
+      );
+      sent.forEach(({ i }, n) =>
+        f.columns.forEach((c) => places.set(`${f.name}.${n}.${c.name}`, `${f.name}.${i}.${c.name}`)),
+      );
+    }
+    if (Object.keys(found).length) return fail(found, NOT_SAVED);
+    if (question) {
+      const q = typeof question === "string" ? { title: question } : question;
+      if (!(await ask({ action: submit ?? label, danger: tone === "danger", ...q }))) return;
     }
     // The same key is used until it succeeds, so pressing twice or retrying after a lost answer counts once.
     if (once) payload.idempotency_key = key.current ||= crypto.randomUUID();
     setBusy(true);
     setMessage(null);
+    setErrors({});
     let ok = false,
       data: Record<string, unknown> = {},
       text = "The server could not be reached. Check your connection and try again.";
@@ -221,20 +295,29 @@ export default function ActionForm({
       ok = res.ok;
       data = result.data ?? {};
       text = ok ? (done ?? "Saved.") : (result.error?.message ?? text);
+      if (!ok && Array.isArray(result.error?.details))
+        for (const d of result.error.details as { path: string; message: string }[]) {
+          const name = places.get(d.path);
+          if (name) found[name] ??= plain(d.message);
+        }
       if (res.status === 401) return router.push("/login");
     } catch {
       /* the message above explains it */
     }
     setBusy(false);
+    if (!ok) return fail(found, Object.keys(found).length ? NOT_SAVED : text);
     setMessage({ ok, text });
-    if (!ok) return;
     key.current = "";
     if (show && data[show]) setAnswer(String(data[show]));
     if (go) return router.push(go.replace(/\{(\w+)\}/g, (_, k) => String(data[k])));
-    setVersion((v) => v + 1);
-    setExtra({});
     if (!open && !show) setExpanded(false);
-    router.refresh();
+    // The button stays locked, and the inputs change together with the page, so old values never come back.
+    startRefresh(() => {
+      router.refresh();
+      setVersion((v) => v + 1);
+      setTyped(false);
+      setExtra({});
+    });
   }
   const result = (
     <>
@@ -251,7 +334,7 @@ export default function ActionForm({
       <div className="fields">
         {fields.map((f) =>
           f.type !== "rows" ? (
-            <Control key={f.name} field={f} name={f.name} />
+            <Control key={f.name} field={f} name={f.name} error={errors[f.name]} />
           ) : (
             <div key={f.name} className="full lines">
               <span className="strong">{f.label}</span>
@@ -262,6 +345,7 @@ export default function ActionForm({
                     <Control
                       key={c.name}
                       name={`${f.name}.${i}.${c.name}`}
+                      error={errors[`${f.name}.${i}.${c.name}`]}
                       field={
                         (f.rows?.[i]?.values?.[c.name] !== undefined
                           ? { ...c, value: f.rows[i].values[c.name] }
@@ -276,7 +360,10 @@ export default function ActionForm({
                   <button
                     type="button"
                     className="link"
-                    onClick={() => setExtra((x) => ({ ...x, [f.name]: (x[f.name] ?? (f.rows?.length ? 0 : 1)) + 1 }))}
+                    onClick={() => {
+                      setTyped(true);
+                      setExtra((x) => ({ ...x, [f.name]: (x[f.name] ?? (f.rows?.length ? 0 : 1)) + 1 }));
+                    }}
                   >
                     {f.addable}
                   </button>
@@ -288,7 +375,7 @@ export default function ActionForm({
       </div>
       {result}
       <div>
-        <button className={`btn ${tone ?? ""}`} disabled={busy || disabled}>
+        <button className={`btn ${tone ?? ""}`} disabled={locked || disabled}>
           {busy ? "Working" : (submit ?? label)}
         </button>
       </div>
@@ -297,28 +384,31 @@ export default function ActionForm({
   if (!fields.length)
     return (
       <form onSubmit={run} className="stack tight" style={{ justifyItems: "start" }}>
-        <button className={`btn ${tone ?? ""}`} disabled={busy || disabled}>
+        <button className={`btn ${tone ?? ""}`} disabled={locked || disabled}>
           {busy ? "Working" : label}
         </button>
         {result}
+        {dialog}
       </form>
     );
   if (open)
     return (
-      <form onSubmit={run} aria-labelledby={id}>
+      <form ref={element} onSubmit={run} onChange={edited} aria-labelledby={id}>
         <h2 id={id} style={{ marginBottom: "1rem" }}>
           {label}
         </h2>
         {inside}
+        {dialog}
       </form>
     );
   return (
-    <form onSubmit={run} style={expanded ? { width: "100%" } : undefined}>
+    <form ref={element} onSubmit={run} onChange={edited} style={expanded ? { width: "100%" } : undefined}>
       <details className="form" open={expanded} onToggle={(e) => setExpanded(e.currentTarget.open)}>
         <summary className={`btn ${tone ?? "plain"}`}>{label}</summary>
         {inside}
       </details>
       {!expanded && message?.ok && result}
+      {dialog}
     </form>
   );
 }

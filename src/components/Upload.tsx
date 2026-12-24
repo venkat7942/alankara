@@ -33,11 +33,14 @@ export default function Upload({
   const router = useRouter();
   const [kind, setKind] = useState(kinds[0]!.value),
     [status, setStatus] = useState(""),
-    [error, setError] = useState("");
+    [failed, setFailed] = useState<string[]>([]);
   async function send(files: FileList | null) {
-    setError("");
-    for (const original of [...(files ?? [])]) {
-      setStatus(`Uploading ${original.name}`);
+    const all = [...(files ?? [])],
+      problems: string[] = [];
+    if (!all.length) return;
+    setFailed([]);
+    for (const [i, original] of all.entries()) {
+      setStatus(`Uploading ${original.name}${all.length > 1 ? `, ${i + 1} of ${all.length}` : ""}`);
       try {
         const file = await prepare(original);
         const start = await fetch("/api/v1/documents", {
@@ -62,7 +65,8 @@ export default function Upload({
         const end = await fetch(`/api/v1/documents/${info.data.document_id}/complete`, { method: "POST" });
         if (!end.ok) throw new Error((await end.json()).error?.message);
       } catch (e) {
-        setError(`${original.name}: ${(e as Error).message || "The upload failed. Try again."}`);
+        problems.push(`${original.name}: ${(e as Error).message || "The upload failed. Try again."}`);
+        setFailed([...problems]);
       }
     }
     setStatus("");
@@ -74,7 +78,7 @@ export default function Upload({
         {kinds.length > 1 && (
           <label className="field">
             Document type
-            <select value={kind} onChange={(e) => setKind(e.target.value)}>
+            <select value={kind} disabled={status !== ""} onChange={(e) => setKind(e.target.value)}>
               {kinds.map((k) => (
                 <option key={k.value} value={k.value}>
                   {k.label}
@@ -88,6 +92,7 @@ export default function Upload({
           <input
             type="file"
             multiple
+            disabled={status !== ""}
             accept={
               kind === "photo"
                 ? "image/jpeg,image/png,image/webp"
@@ -102,10 +107,15 @@ export default function Upload({
         </label>
       </div>
       {status && <p role="status">{status}</p>}
-      {error && (
-        <p className="error" role="alert">
-          {error}
-        </p>
+      {failed.length > 0 && (
+        <div className="error" role="alert">
+          {failed.length === 1 ? "1 file was not uploaded:" : `${failed.length} files were not uploaded:`}
+          <ul className="log">
+            {failed.map((f, i) => (
+              <li key={i}>{f}</li>
+            ))}
+          </ul>
+        </div>
       )}
     </div>
   );

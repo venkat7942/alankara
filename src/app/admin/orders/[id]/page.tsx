@@ -100,7 +100,11 @@ export default async function Order({ params }: { params: Promise<{ id: string }
             label="Cancel order"
             tone="danger"
             fields={[{ name: "note", label: "Reason", type: "textarea" }]}
-            confirm="Ask Shopify to cancel this order and refund the customer?"
+            confirm={{
+              title: `Cancel order ${o.external_name || o.number}?`,
+              text: "Shopify cancels it and refunds the customer.",
+              keep: "Keep order",
+            }}
             done="Sent to Shopify. The order changes when Shopify confirms."
           />
         )}
@@ -269,6 +273,12 @@ export default async function Order({ params }: { params: Promise<{ id: string }
                           label="Reject"
                           tone="danger"
                           body={{ status: "rejected" }}
+                          confirm={{
+                            title: `Reject return ${r.number}?`,
+                            text: "This cannot be undone.",
+                            action: "Reject return",
+                            keep: "Keep return",
+                          }}
                         />
                       </>
                     )}
@@ -280,6 +290,11 @@ export default async function Order({ params }: { params: Promise<{ id: string }
                           label="Cancel return"
                           tone="danger"
                           body={{ status: "cancelled" }}
+                          confirm={{
+                            title: `Cancel return ${r.number}?`,
+                            text: "This cannot be undone.",
+                            keep: "Keep return",
+                          }}
                         />
                       </>
                     )}
@@ -325,7 +340,12 @@ export default async function Order({ params }: { params: Promise<{ id: string }
                             path={`/orders/${id}/refunds`}
                             label="Refund"
                             submit="Refund through Shopify"
-                            confirm="Ask Shopify to send this money back to the customer?"
+                            once
+                            confirm={{
+                              title: "Refund the customer?",
+                              text: "Shopify sends the money back. This cannot be undone.",
+                              action: "Refund",
+                            }}
                             done="Sent to Shopify. It shows as completed when Shopify confirms."
                             body={{ return_id: r.id }}
                             fields={[
@@ -350,6 +370,11 @@ export default async function Order({ params }: { params: Promise<{ id: string }
                           label="Close without refund"
                           tone="plain"
                           body={{ status: "closed" }}
+                          confirm={{
+                            title: `Close return ${r.number} without a refund?`,
+                            text: "This cannot be undone.",
+                            action: "Close return",
+                          }}
                         />
                       </>
                     )}
@@ -416,7 +441,12 @@ export default async function Order({ params }: { params: Promise<{ id: string }
                 label="Refund without a return"
                 tone="plain"
                 submit="Refund through Shopify"
-                confirm="Ask Shopify to send this money back to the customer?"
+                once
+                confirm={{
+                  title: "Refund the customer?",
+                  text: "Shopify sends the money back. This cannot be undone.",
+                  action: "Refund",
+                }}
                 done="Sent to Shopify. It shows as completed when Shopify confirms."
                 body={{ return_id: null }}
                 fields={[

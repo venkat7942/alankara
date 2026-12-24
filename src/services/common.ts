@@ -5,8 +5,9 @@ import type { Tx } from "@/repositories/db";
 import type { Actor, Role } from "@/types/actor";
 import { forbidden, invalid, notFound } from "@/utilities/errors";
 import { toUsdMinor } from "@/utilities/money";
+import { today } from "@/utilities/dates";
 
-export const today = () => new Date().toISOString().slice(0, 10);
+export { today };
 
 /** Staff with one of these roles, or an administrator. Auditors can only read. */
 export function requireRole(actor: Actor, ...roles: Role[]) {

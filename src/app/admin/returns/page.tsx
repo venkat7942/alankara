@@ -112,6 +112,18 @@ export default async function Returns() {
                       label={label}
                       tone="plain"
                       body={{ status }}
+                      confirm={
+                        ["cancelled", "disposed"].includes(status)
+                          ? {
+                              title:
+                                status === "cancelled"
+                                  ? `Cancel return ${r.number}?`
+                                  : `Record ${r.number} as thrown away?`,
+                              text: "This cannot be undone.",
+                              action: status === "cancelled" ? "Cancel return" : "Thrown away",
+                            }
+                          : undefined
+                      }
                     />
                   ))}
                 </div>

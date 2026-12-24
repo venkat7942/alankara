@@ -24,7 +24,7 @@ export default async function Request({ params }: { params: Promise<{ id: string
             path={`/sourcing-requests/${id}/close`}
             label="Close request"
             tone="danger"
-            confirm="Close this request without choosing a quote?"
+            confirm={{ title: "Close this request without choosing a quote?", keep: "Keep open" }}
           />
         )}
       </Head>
@@ -65,7 +65,11 @@ export default async function Request({ params }: { params: Promise<{ id: string
                   <ActionForm
                     path={`/quotations/${q.id}/select`}
                     label="Choose"
-                    confirm={`Choose ${q.supplier_name} and decline the others?`}
+                    confirm={{
+                      title: `Choose ${q.supplier_name}?`,
+                      text: "The other quotes are declined.",
+                      action: "Choose quote",
+                    }}
                   />
                 ) : (
                   <Status value={q.status} />

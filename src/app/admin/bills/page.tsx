@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { today } from "@/components/options";
 import { day, Find, Head, money, one, pageOf, Pages, Status, Table, Tabs, type Search } from "@/components/ui";
 import { staffPage } from "@/middleware/session";
 import { read } from "@/repositories/db";
@@ -18,7 +19,7 @@ export default async function Bills({ searchParams }: { searchParams: Promise<Se
   const { rows, more } = await read(actor, (tx) =>
       views.bills(tx, { status: SETS[status], search: q, page: pageOf(s) }),
     ),
-    now = new Date().toISOString().slice(0, 10);
+    now = today();
   return (
     <div className="stack">
       <Head title="Supplier bills" />

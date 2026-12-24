@@ -36,5 +36,4 @@ export const buyableSuppliers = (a: Actor) =>
       (s) => s.name,
     ),
   );
-export const today = () => new Date().toISOString().slice(0, 10);
-export const daysAgo = (n: number) => new Date(Date.now() - n * 86400_000).toISOString().slice(0, 10);
+export { daysAgo, today } from "@/utilities/dates";

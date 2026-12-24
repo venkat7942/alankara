@@ -101,6 +101,12 @@ export default async function Sourcing({ searchParams }: { searchParams: Promise
                       label="Reject"
                       tone="danger"
                       body={{ approve: false }}
+                      confirm={{
+                        title: `Reject requisition ${r.number}?`,
+                        text: "This cannot be undone.",
+                        action: "Reject requisition",
+                        keep: "Keep requisition",
+                      }}
                     />
                   </div>
                 ) : r.status === "approved" ? (

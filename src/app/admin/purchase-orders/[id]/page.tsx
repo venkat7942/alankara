@@ -52,6 +52,16 @@ export default async function Order({ params }: { params: Promise<{ id: string }
       body={{ status }}
       tone={tone}
       fields={note}
+      confirm={
+        status === "cancelled"
+          ? {
+              title: `Cancel order ${p.number}?`,
+              text: "A cancelled purchase order cannot be opened again.",
+              action: "Cancel order",
+              keep: "Keep order",
+            }
+          : undefined
+      }
     />
   );
   const live = !["draft", "approved", "sent", "rejected", "cancelled", "closed"].includes(p.status);
@@ -80,7 +90,7 @@ export default async function Order({ params }: { params: Promise<{ id: string }
         {p.status === "draft" && (
           <>
             <ActionForm path={`/purchase-orders/${id}/status`} label="Approve order" body={{ status: "approved" }} />
-            {step("cancelled", "Cancel", "danger")}
+            {step("cancelled", "Cancel order", "danger")}
           </>
         )}
         {p.status === "approved" && (
@@ -92,7 +102,7 @@ export default async function Order({ params }: { params: Promise<{ id: string }
               done="Sent. The supplier sees it now."
             />
             {step("draft", "Back to draft", "plain")}
-            {step("cancelled", "Cancel", "danger")}
+            {step("cancelled", "Cancel order", "danger")}
           </>
         )}
         {["sent", "accepted", "in_procurement", "rejected"].includes(p.status) &&
@@ -104,6 +114,12 @@ export default async function Order({ params }: { params: Promise<{ id: string }
             label="Cancel what has not shipped"
             tone="danger"
             fields={[{ name: "note", label: "Reason", type: "textarea", required: true }]}
+            confirm={{
+              title: `Cancel what has not shipped on ${p.number}?`,
+              text: "Those units cannot be put back on this order.",
+              action: "Cancel units",
+              keep: "Keep units",
+            }}
           />
         )}
         {p.status === "received" && (
@@ -111,7 +127,7 @@ export default async function Order({ params }: { params: Promise<{ id: string }
             path={`/purchase-orders/${id}/status`}
             label="Close order"
             body={{ status: "closed" }}
-            confirm="Close this order? It cannot be reopened."
+            confirm={{ title: `Close order ${p.number}?`, text: "It cannot be reopened." }}
           />
         )}
       </div>

@@ -29,6 +29,7 @@ export const time = (d: Date | null | undefined) =>
 export const usd = (n: number | string | null | undefined) =>
   n == null ? "" : formatMoney(Math.round(Number(n)), "USD");
 
+/** One color per status everywhere. Anything not listed is lilac: not started, or moving normally. */
 const WAIT = new Set([
   "submitted",
   "negotiating",
@@ -39,17 +40,10 @@ const WAIT = new Set([
   "pending",
   "payment_pending",
   "requested",
-  "processing",
-  "preparing",
   "customs_clearance",
   "partially_received",
   "partially_paid",
-  "draft",
-  "estimated",
-  "failed",
   "matched",
-  "picking",
-  "packing",
   "received",
 ]);
 const DONE = new Set([
@@ -73,7 +67,17 @@ const DONE = new Set([
   "released",
   "fulfilled",
 ]);
-const STOP = new Set(["rejected", "cancelled", "suspended", "declined", "blocked", "void", "dead", "withdrawn"]);
+const STOP = new Set([
+  "rejected",
+  "cancelled",
+  "suspended",
+  "declined",
+  "blocked",
+  "void",
+  "dead",
+  "failed",
+  "withdrawn",
+]);
 export function Status({ value }: { value: string }) {
   return (
     <span className={`pill ${STOP.has(value) ? "stop" : DONE.has(value) ? "done" : WAIT.has(value) ? "wait" : ""}`}>
@@ -291,7 +295,7 @@ export function Documents({ rows, mine }: { rows: Row<"documents">[]; mine: stri
                 method="DELETE"
                 label="Delete"
                 tone="danger"
-                confirm={`Delete ${d.filename}?`}
+                confirm={{ title: `Delete ${d.filename}?`, keep: "Keep file" }}
               />
             ),
         },

@@ -455,11 +455,26 @@ describe("Shopify orders", () => {
     await orders.inspectReturn(w.boss, r.id, { bin_id: w.bin, lines: [{ line_id: rl!.id, restocked: 2, damaged: 1 }] });
     expect(await stock(l.v)).toEqual({ on_hand: 8, reserved: 0, available: 8 });
     await expect(
-      orders.requestRefund(w.boss, id, { amount_minor: 8001, reason: "x", return_id: null }),
+      orders.requestRefund(w.boss, id, {
+        idempotency_key: crypto.randomUUID(),
+        amount_minor: 8001,
+        reason: "x",
+        return_id: null,
+      }),
     ).rejects.toThrow("more than");
-    await orders.requestRefund(w.boss, id, { amount_minor: 6000, reason: "3 returned", return_id: r.id });
+    await orders.requestRefund(w.boss, id, {
+      idempotency_key: crypto.randomUUID(),
+      amount_minor: 6000,
+      reason: "3 returned",
+      return_id: r.id,
+    });
     await expect(
-      orders.requestRefund(w.boss, id, { amount_minor: 2001, reason: "x", return_id: null }),
+      orders.requestRefund(w.boss, id, {
+        idempotency_key: crypto.randomUUID(),
+        amount_minor: 2001,
+        reason: "x",
+        return_id: null,
+      }),
     ).rejects.toThrow("more than");
     expect((await row(id)).refunded_minor).toBe(0);
     await jobs.sendToShopify();
@@ -489,10 +504,30 @@ describe("Shopify orders", () => {
     );
     expect(p).toEqual({ sales: 2000, cogs: 1000, fees: 100, label: 400, contribution: 500 });
   });
+  it("a refund sent again after a lost answer is one refund", async () => {
+    const l = await live(5);
+    const { id } = await buy(l, 2);
+    const ask = { idempotency_key: crypto.randomUUID(), amount_minor: 500, reason: "late", return_id: null };
+    const [a, b] = await Promise.all([orders.requestRefund(w.boss, id, ask), orders.requestRefund(w.boss, id, ask)]);
+    expect(b.id).toBe(a.id);
+    await expect(orders.requestRefund(w.boss, id, { ...ask, amount_minor: 700 })).rejects.toThrow("already saved");
+    await jobs.sendToShopify();
+    expect((await orders.requestRefund(w.boss, id, ask)).id).toBe(a.id);
+    await jobs.sendToShopify();
+    expect(
+      (await w.sql`select status, amount_minor from refunds where order_id = ${id}`).map((r) => ({ ...r })),
+    ).toEqual([{ status: "completed", amount_minor: 500 }]);
+    expect((await row(id)).refunded_minor).toBe(500);
+  });
   it("our refund and Shopify's own message about it are recognised as one", async () => {
     const l = await live(3);
     const { o, id } = await buy(l, 1);
-    await orders.requestRefund(w.boss, id, { amount_minor: 500, reason: "late", return_id: null });
+    await orders.requestRefund(w.boss, id, {
+      idempotency_key: crypto.randomUUID(),
+      amount_minor: 500,
+      reason: "late",
+      return_id: null,
+    });
     await write(SYSTEM, async (tx) => {
       const [r] = await base.list(tx, "refunds", { order_id: id });
       await base.setStatus(tx, "refunds", r!.id, "processing");
@@ -637,7 +672,12 @@ describe("when a provider fails", () => {
   it("a refused refund is shown as failed and can be tried again", async () => {
     const l = await live(2);
     const { o, id } = await buy(l, 1);
-    await orders.requestRefund(w.boss, id, { amount_minor: 2000, reason: "x", return_id: null });
+    await orders.requestRefund(w.boss, id, {
+      idempotency_key: crypto.randomUUID(),
+      amount_minor: 2000,
+      reason: "x",
+      return_id: null,
+    });
     const t = o.transactions;
     o.transactions = [];
     await jobs.sendToShopify();

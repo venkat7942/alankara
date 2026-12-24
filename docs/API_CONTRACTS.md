@@ -530,7 +530,7 @@ Ask Shopify to refund. Completed only when Shopify confirms.
 
 Access: admin, sales, finance.
 
-Body: `{ amount_minor: integer, reason: string, return_id?: uuid or null }`
+Body: `{ idempotency_key: uuid, amount_minor: integer, reason: string, return_id?: uuid or null }`
 
 ## GET /orders/:id/invoice
 

@@ -2,17 +2,16 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import fontkit from "@pdf-lib/fontkit";
 import { PDFDocument, rgb, type PDFFont, type PDFPage } from "pdf-lib";
-import { env } from "@/config/env";
 import * as base from "@/repositories/base";
 import * as views from "@/repositories/views";
 import { read } from "@/repositories/db";
 import type { Address } from "@/integrations/types";
 import type { Actor } from "@/types/actor";
+import { localDay } from "@/utilities/dates";
 import { conflict, notFound } from "@/utilities/errors";
 import { formatMoney } from "@/utilities/money";
 import { business, requireRole } from "./common";
 
-const localDay = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: env().BUSINESS_TIMEZONE });
 type Column = { label: string; width: number; right?: boolean };
 const INK = rgb(0.13, 0.08, 0.16),
   SOFT = rgb(0.42, 0.36, 0.44),
