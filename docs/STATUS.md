@@ -2,7 +2,7 @@
 
 ## Implemented and tested locally
 
-All ten phases in `REQUIREMENTS.md`, except the items under "Not built". Tested on Postgres 16 with the real migrations. Shopify, Books, Resend, Shippo, Supabase Auth and Supabase Storage were played by a local test server.
+All ten phases in `REQUIREMENTS.md`, except the items under "Not built". Tested on Postgres 17 with the real migrations: 32 unit tests, 58 integration tests and 27 browser checks passed on 24 December 2026. Shopify, Books, Resend, Shippo, Supabase Auth and Supabase Storage were played by a local test server.
 
 ## Verified against provider test environments
 
@@ -10,12 +10,12 @@ None. The one outside check: every Shopify request, variables included, is valid
 
 ## Waiting for credentials
 
-- Supabase: applying the migrations, real sign-in and real file storage
+- Supabase: the project is empty and healthy (checked 24 December 2026). It waits for the owner's yes to apply the migrations, then real sign-in and real file storage
 - Shopify: a development store and app
 - Resend, for invitations and password emails. Until then, invitation links are shown on screen to copy
 - Shippo, for buying labels. Tracking numbers can be typed in without it
 - GitHub: creating the repository
-- Vercel: the project `alankara` exists and is empty. It needs the secrets, a deploy token and the first deployment
+- Vercel: the project `alankara` exists and its public settings are in place for Production. It needs `SUPABASE_SECRET_KEY`, `DATABASE_URL`, `CRON_SECRET`, a deploy token and the first deployment
 
 ## Waiting for external API contracts
 
