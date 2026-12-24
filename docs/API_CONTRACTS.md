@@ -22,6 +22,14 @@ Replace an unused invitation with a new link.
 
 Access: admin, procurement.
 
+## POST /suppliers/invitations/check
+
+Look up an invitation by its token, for the registration form.
+
+Access: Anyone.
+
+Body: `{ token: string }`
+
 ## POST /suppliers/register
 
 Register with an invitation token.
@@ -679,3 +687,291 @@ Access: Anyone.
 Scheduler: compare both sides and import payouts. Needs the scheduler key.
 
 Access: Anyone.
+
+## GET /me
+
+Who is signed in, with roles.
+
+Access: Signed in, staff role or own records.
+
+## GET /options
+
+Everything a form can choose from.
+
+Access: Any staff.
+
+## GET /settings
+
+Business profile, rules, rates, people and connections.
+
+Access: Any staff.
+
+## GET /dashboard
+
+The home page figures. Filter with from, to, category, product, supplier and warehouse.
+
+Access: Any staff.
+
+## GET /reports
+
+Profit by product, stock age and supplier results. Same filters as the dashboard.
+
+Access: Any staff.
+
+## GET /suppliers
+
+List suppliers.
+
+Access: Any staff.
+
+## GET /suppliers/:id
+
+One supplier with orders, prices and balance.
+
+Access: Any staff.
+
+## GET /proposals
+
+List product proposals.
+
+Access: Any staff.
+
+## GET /proposals/:id
+
+One proposal with messages and similar offers.
+
+Access: Any staff.
+
+## GET /sourcing-requests
+
+List requests for quotes.
+
+Access: Any staff.
+
+## GET /sourcing-requests/:id
+
+One request with its quotes.
+
+Access: Any staff.
+
+## GET /requisitions
+
+The latest 100 requisitions. Filter with status.
+
+Access: Any staff.
+
+## GET /supplier-prices
+
+What each supplier charges for each product.
+
+Access: Any staff.
+
+## GET /purchase-orders
+
+List purchase orders.
+
+Access: Any staff.
+
+## GET /purchase-orders/:id
+
+One purchase order with lines, bills, payments and shipments.
+
+Access: Any staff.
+
+## GET /shipments
+
+List inbound shipments.
+
+Access: Any staff.
+
+## GET /shipments/:id
+
+One shipment with receipts, costs and landed cost.
+
+Access: Any staff.
+
+## GET /shippable-lines
+
+Order lines that are ready to ship.
+
+Access: Any staff.
+
+## GET /supplier-bills
+
+List supplier bills.
+
+Access: Any staff.
+
+## GET /supplier-bills/:id
+
+One bill with its match, credits and payments.
+
+Access: Any staff.
+
+## GET /supplier-payments
+
+List payments made to suppliers.
+
+Access: Any staff.
+
+## GET /supplier-returns
+
+The latest 200 returns to suppliers.
+
+Access: Any staff.
+
+## GET /products
+
+List products with stock and price.
+
+Access: Any staff.
+
+## GET /products/:id
+
+One product with variants, stock, lots and prices.
+
+Access: Any staff.
+
+## GET /pricing
+
+Prices, costs and contribution of every variant.
+
+Access: Any staff.
+
+## GET /inventory/stock
+
+Stock by variant and warehouse. low=1 for products to reorder.
+
+Access: Any staff.
+
+## GET /inventory/movements
+
+Every change of stock, newest first.
+
+Access: Any staff.
+
+## GET /orders
+
+List customer orders. problem=1 or day=today narrow the list.
+
+Access: Any staff.
+
+## GET /customers
+
+List customers.
+
+Access: Any staff.
+
+## GET /returns
+
+The latest 200 customer returns.
+
+Access: Any staff.
+
+## GET /refunds
+
+The latest 200 refunds.
+
+Access: Any staff.
+
+## GET /integrations/shopify
+
+The Shopify connection, its queue and messages.
+
+Access: Any staff.
+
+## GET /integrations/books
+
+The Books connection, its events and payouts.
+
+Access: Any staff.
+
+## GET /audit-events
+
+Who changed what. Administrators and auditors only.
+
+Access: Any staff.
+
+## GET /supplier/home
+
+What waits for you.
+
+Access: Supplier, own records.
+
+## GET /supplier/profile
+
+Your own profile and documents.
+
+Access: Supplier, own records.
+
+## GET /supplier/products
+
+Your products.
+
+Access: Supplier, own records.
+
+## GET /supplier/products/:id
+
+One of your products.
+
+Access: Supplier, own records.
+
+## GET /supplier/requests
+
+Requests you may quote on.
+
+Access: Supplier, own records.
+
+## GET /supplier/requests/:id
+
+One request with your quote.
+
+Access: Supplier, own records.
+
+## GET /supplier/purchase-orders
+
+Your purchase orders.
+
+Access: Supplier, own records.
+
+## GET /supplier/purchase-orders/:id
+
+One of your purchase orders.
+
+Access: Supplier, own records.
+
+## GET /supplier/shipments
+
+Your shipments.
+
+Access: Supplier, own records.
+
+## GET /supplier/shipments/:id
+
+One of your shipments.
+
+Access: Supplier, own records.
+
+## GET /supplier/bills
+
+Your invoices.
+
+Access: Supplier, own records.
+
+## GET /supplier/bills/:id
+
+One of your invoices.
+
+Access: Supplier, own records.
+
+## GET /supplier/payments
+
+Payments you received.
+
+Access: Supplier, own records.
+
+## GET /orders/:id
+
+One order with parcels, returns, refunds and profit.
+
+Access: Any staff.

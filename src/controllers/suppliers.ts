@@ -14,7 +14,7 @@ const list = [
     "Invite a supplier. Returns the registration link and queues the email.",
     v.inviteSupplier,
     (c) => suppliers.invite(c.actor, c.body),
-    f,
+    { flush: true, response: z.object({ supplier_id: z.string(), invitation_link: z.string() }) },
   ),
   route(
     "POST",
@@ -23,7 +23,16 @@ const list = [
     "Replace an unused invitation with a new link.",
     null,
     (c) => suppliers.reinvite(c.actor, c.params.id!),
-    f,
+    { flush: true, response: z.object({ supplier_id: z.string(), invitation_link: z.string() }) },
+  ),
+  route(
+    "POST",
+    "/suppliers/invitations/check",
+    "public",
+    "Look up an invitation by its token, for the registration form.",
+    z.object({ token: z.string().max(200) }),
+    (c) => suppliers.viewInvitation(c.body.token),
+    { response: z.object({ email: z.string(), name: z.string(), contact_name: z.string() }) },
   ),
   route("POST", "/suppliers/register", "public", "Register with an invitation token.", v.registerSupplier, (c) =>
     suppliers.register(c.body),

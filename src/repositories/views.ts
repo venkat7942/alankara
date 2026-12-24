@@ -11,13 +11,13 @@ export const suppliers = async (tx: Tx, p: Page) =>
   split(
     await tx<
       (Row<"suppliers"> & { orders: number })[]
-    >`select s.*, (select count(*)::int from purchase_orders o where o.supplier_id = s.id) as orders from suppliers s where true ${p.status?.length ? tx`and status = any(${p.status})` : tx``} ${p.search ? tx`and (name ilike ${like(p.search)} or email ilike ${like(p.search)})` : tx``} order by created_at desc ${paging(tx, p)}`,
+    >`select s.*, (select count(*)::int from purchase_orders o where o.supplier_id = s.id) as orders from suppliers s where true ${p.status?.length ? tx`and status = any(${p.status})` : tx``} ${p.search ? tx`and (name ilike ${like(p.search)} or email ilike ${like(p.search)})` : tx``} order by created_at desc, id ${paging(tx, p)}`,
   );
 export const proposals = async (tx: Tx, p: Page & { supplier?: string | null }) =>
   split(
     await tx<
       (Row<"proposals"> & { supplier_name: string; photo: string | null })[]
-    >`select x.*, s.name as supplier_name, (select path from documents d where d.owner_id in (x.id, x.product_id) and d.kind = 'photo' and d.uploaded order by sort, created_at limit 1) as photo from proposals x join suppliers s on s.id = x.supplier_id where true ${p.status?.length ? tx`and x.status = any(${p.status})` : tx``} ${p.supplier ? tx`and x.supplier_id = ${p.supplier}` : tx``} ${p.search ? tx`and (x.name ilike ${like(p.search)} or x.category ilike ${like(p.search)})` : tx``} order by x.updated_at desc ${paging(tx, p)}`,
+    >`select x.*, s.name as supplier_name, (select path from documents d where d.owner_id in (x.id, x.product_id) and d.kind = 'photo' and d.uploaded order by sort, created_at limit 1) as photo from proposals x join suppliers s on s.id = x.supplier_id where true ${p.status?.length ? tx`and x.status = any(${p.status})` : tx``} ${p.supplier ? tx`and x.supplier_id = ${p.supplier}` : tx``} ${p.search ? tx`and (x.name ilike ${like(p.search)} or x.category ilike ${like(p.search)})` : tx``} order by x.updated_at desc, x.id ${paging(tx, p)}`,
   );
 /** The same kind of product from other suppliers, cheapest first in dollars. */
 export const comparable = async (tx: Tx, id: string) => [
@@ -57,7 +57,7 @@ export const products = async (tx: Tx, p: Page) =>
     >`select p.id, p.name, p.category, p.status, p.compliance_status, string_agg(distinct v.sku, ', ') as skus, coalesce(sum(s.on_hand), 0)::int as on_hand, coalesce(sum(s.available), 0)::int as available, bool_or(coalesce(s.available, 0) <= v.reorder_level) as low, min(v.price_minor)::int8 as price_minor, bool_or(v.price_minor is null) as unpriced,
   exists (select 1 from integration_mappings m where m.entity = 'product' and m.internal_id = p.id) as published, (select path from documents d where d.owner_id = p.id and d.owner_type = 'product' and d.kind = 'photo' and d.uploaded order by sort, created_at limit 1) as photo
   from products p left join variants v on v.product_id = p.id and v.active left join (select variant_id, sum(on_hand) as on_hand, sum(available) as available from variant_stock group by 1) s on s.variant_id = v.id
-  where true ${p.status?.length ? tx`and p.status = any(${p.status})` : tx``} ${p.search ? tx`and (p.name ilike ${like(p.search)} or p.category ilike ${like(p.search)} or exists (select 1 from variants z where z.product_id = p.id and (z.sku ilike ${like(p.search)} or z.barcode = ${p.search})))` : tx``} group by p.id order by p.created_at desc ${paging(tx, p)}`,
+  where true ${p.status?.length ? tx`and p.status = any(${p.status})` : tx``} ${p.search ? tx`and (p.name ilike ${like(p.search)} or p.category ilike ${like(p.search)} or exists (select 1 from variants z where z.product_id = p.id and (z.sku ilike ${like(p.search)} or z.barcode = ${p.search})))` : tx``} group by p.id order by p.created_at desc, p.id ${paging(tx, p)}`,
   );
 export const variantOptions = async (tx: Tx) => [
   ...(await tx<
@@ -79,7 +79,7 @@ export const requests = async (tx: Tx, p: Page) =>
   split(
     await tx<
       (Row<"sourcing_requests"> & { quotes: number; invited: number })[]
-    >`select r.*, (select count(*)::int from quotations q where q.request_id = r.id) as quotes, (select count(*)::int from sourcing_request_suppliers q where q.request_id = r.id) as invited from sourcing_requests r order by created_at desc ${paging(tx, p)}`,
+    >`select r.*, (select count(*)::int from quotations q where q.request_id = r.id) as quotes, (select count(*)::int from sourcing_request_suppliers q where q.request_id = r.id) as invited from sourcing_requests r order by created_at desc, id ${paging(tx, p)}`,
   );
 export const quotes = async (tx: Tx, requestId: string) => [
   ...(await tx<
@@ -96,13 +96,13 @@ export const orders = async (tx: Tx, p: Page & { exception?: boolean; day?: stri
     await tx<
       (Row<"orders"> & { customer: string; units: number })[]
     >`select o.*, coalesce(nullif(c.name, ''), c.email, '') as customer, (select coalesce(sum(quantity - cancelled), 0)::int from order_lines l where l.order_id = o.id) as units from orders o left join customers c on c.id = o.customer_id where true ${p.status?.length ? tx`and o.status = any(${p.status})` : tx``} ${p.exception ? tx`and o.exception <> ''` : tx``} ${p.day === "today" ? tx`and o.placed_at > now() - interval '24 hours'` : tx``}
-  ${p.search ? tx`and (o.number ilike ${like(p.search)} or o.external_name ilike ${like(p.search)} or c.email ilike ${like(p.search)} or c.name ilike ${like(p.search)} or exists (select 1 from fulfillments f where f.order_id = o.id and f.tracking_number ilike ${like(p.search)}))` : tx``} order by o.placed_at desc ${paging(tx, p)}`,
+  ${p.search ? tx`and (o.number ilike ${like(p.search)} or o.external_name ilike ${like(p.search)} or c.email ilike ${like(p.search)} or c.name ilike ${like(p.search)} or exists (select 1 from fulfillments f where f.order_id = o.id and f.tracking_number ilike ${like(p.search)}))` : tx``} order by o.placed_at desc, o.id ${paging(tx, p)}`,
   );
 export const customers = async (tx: Tx, p: Page) =>
   split(
     await tx<
       (Row<"customers"> & { orders: number; spent: number })[]
-    >`select c.*, count(o.id)::int as orders, coalesce(sum(o.paid_minor - o.refunded_minor), 0)::int8 as spent from customers c left join orders o on o.customer_id = c.id and o.status <> 'cancelled' where true ${p.id ? tx`and c.id = ${p.id}` : tx``} ${p.search ? tx`and (c.email ilike ${like(p.search)} or c.name ilike ${like(p.search)})` : tx``} group by c.id order by spent desc ${paging(tx, p)}`,
+    >`select c.*, count(o.id)::int as orders, coalesce(sum(o.paid_minor - o.refunded_minor), 0)::int8 as spent from customers c left join orders o on o.customer_id = c.id and o.status <> 'cancelled' where true ${p.id ? tx`and c.id = ${p.id}` : tx``} ${p.search ? tx`and (c.email ilike ${like(p.search)} or c.name ilike ${like(p.search)})` : tx``} group by c.id order by spent desc, c.id ${paging(tx, p)}`,
   );
 export const orderLines = async (tx: Tx, orderId: string) => [
   ...(await tx<
@@ -147,7 +147,7 @@ export const purchaseOrders = async (tx: Tx, p: Page & { supplier?: string | nul
   split(
     await tx<
       (Row<"purchase_orders"> & { supplier_name: string; units: number; accepted: number })[]
-    >`select o.*, s.name as supplier_name, (select coalesce(sum(quantity), 0)::int from po_lines l where l.purchase_order_id = o.id) as units, (select coalesce(sum(accepted), 0)::int from po_lines l where l.purchase_order_id = o.id) as accepted from purchase_orders o join suppliers s on s.id = o.supplier_id where true ${p.status?.length ? tx`and o.status = any(${p.status})` : tx``} ${p.supplier ? tx`and o.supplier_id = ${p.supplier}` : tx``} ${p.search ? tx`and (o.number ilike ${like(p.search)} or s.name ilike ${like(p.search)})` : tx``} order by o.created_at desc ${paging(tx, p)}`,
+    >`select o.*, s.name as supplier_name, (select coalesce(sum(quantity), 0)::int from po_lines l where l.purchase_order_id = o.id) as units, (select coalesce(sum(accepted), 0)::int from po_lines l where l.purchase_order_id = o.id) as accepted from purchase_orders o join suppliers s on s.id = o.supplier_id where true ${p.status?.length ? tx`and o.status = any(${p.status})` : tx``} ${p.supplier ? tx`and o.supplier_id = ${p.supplier}` : tx``} ${p.search ? tx`and (o.number ilike ${like(p.search)} or s.name ilike ${like(p.search)})` : tx``} order by o.created_at desc, o.id ${paging(tx, p)}`,
   );
 export const shippable = async (tx: Tx, supplierId?: string) => [
   ...(await tx<
@@ -158,7 +158,7 @@ export const shipments = async (tx: Tx, p: Page & { supplier?: string | null }) 
   split(
     await tx<
       (Row<"shipments"> & { supplier_name: string; units: number; orders: string })[]
-    >`select h.*, s.name as supplier_name, (select coalesce(sum(quantity), 0)::int from shipment_lines l where l.shipment_id = h.id) as units, (select string_agg(distinct o.number, ', ') from shipment_lines l join po_lines pl on pl.id = l.po_line_id join purchase_orders o on o.id = pl.purchase_order_id where l.shipment_id = h.id) as orders from shipments h join suppliers s on s.id = h.supplier_id where true ${p.status?.length ? tx`and h.status = any(${p.status})` : tx``} ${p.supplier ? tx`and h.supplier_id = ${p.supplier}` : tx``} ${p.search ? tx`and (h.number ilike ${like(p.search)} or h.tracking_number ilike ${like(p.search)} or h.airway_bill ilike ${like(p.search)})` : tx``} order by h.created_at desc ${paging(tx, p)}`,
+    >`select h.*, s.name as supplier_name, (select coalesce(sum(quantity), 0)::int from shipment_lines l where l.shipment_id = h.id) as units, (select string_agg(distinct o.number, ', ') from shipment_lines l join po_lines pl on pl.id = l.po_line_id join purchase_orders o on o.id = pl.purchase_order_id where l.shipment_id = h.id) as orders from shipments h join suppliers s on s.id = h.supplier_id where true ${p.status?.length ? tx`and h.status = any(${p.status})` : tx``} ${p.supplier ? tx`and h.supplier_id = ${p.supplier}` : tx``} ${p.search ? tx`and (h.number ilike ${like(p.search)} or h.tracking_number ilike ${like(p.search)} or h.airway_bill ilike ${like(p.search)})` : tx``} order by h.created_at desc, h.id ${paging(tx, p)}`,
   );
 export const shipmentLines = async (tx: Tx, shipmentId: string) => [
   ...(await tx<
@@ -179,7 +179,7 @@ export const bills = async (tx: Tx, p: Page & { supplier?: string | null; order?
   split(
     await tx<
       (Row<"supplier_bills"> & { supplier_name: string; order_number: string })[]
-    >`select b.*, s.name as supplier_name, o.number as order_number from supplier_bills b join suppliers s on s.id = b.supplier_id join purchase_orders o on o.id = b.purchase_order_id where true ${p.status?.length ? tx`and b.status = any(${p.status})` : tx``} ${p.supplier ? tx`and b.supplier_id = ${p.supplier}` : tx``} ${p.order ? tx`and b.purchase_order_id = ${p.order}` : tx``} ${p.search ? tx`and (b.number ilike ${like(p.search)} or b.supplier_invoice_number ilike ${like(p.search)} or s.name ilike ${like(p.search)})` : tx``} order by b.due_date, b.created_at ${paging(tx, p)}`,
+    >`select b.*, s.name as supplier_name, o.number as order_number from supplier_bills b join suppliers s on s.id = b.supplier_id join purchase_orders o on o.id = b.purchase_order_id where true ${p.status?.length ? tx`and b.status = any(${p.status})` : tx``} ${p.supplier ? tx`and b.supplier_id = ${p.supplier}` : tx``} ${p.order ? tx`and b.purchase_order_id = ${p.order}` : tx``} ${p.search ? tx`and (b.number ilike ${like(p.search)} or b.supplier_invoice_number ilike ${like(p.search)} or s.name ilike ${like(p.search)})` : tx``} order by b.due_date, b.created_at, b.id ${paging(tx, p)}`,
   );
 export const billLines = async (tx: Tx, billId: string) => [
   ...(await tx<
@@ -190,7 +190,7 @@ export const payments = async (tx: Tx, p: Page & { supplier?: string | null; ord
   split(
     await tx<
       (Row<"supplier_payments"> & { supplier_name: string; order_number: string; used: number })[]
-    >`select y.*, s.name as supplier_name, o.number as order_number, coalesce((select sum(a.amount_minor) from payment_allocations a where a.payment_id = y.id), 0)::int8 as used from supplier_payments y join suppliers s on s.id = y.supplier_id left join purchase_orders o on o.id = y.purchase_order_id where true ${p.supplier ? tx`and y.supplier_id = ${p.supplier}` : tx``} ${p.order ? tx`and y.purchase_order_id = ${p.order}` : tx``} ${p.bill ? tx`and exists (select 1 from payment_allocations a where a.payment_id = y.id and a.bill_id = ${p.bill})` : tx``} order by y.paid_on desc, y.created_at desc ${paging(tx, p)}`,
+    >`select y.*, s.name as supplier_name, o.number as order_number, coalesce((select sum(a.amount_minor) from payment_allocations a where a.payment_id = y.id), 0)::int8 as used from supplier_payments y join suppliers s on s.id = y.supplier_id left join purchase_orders o on o.id = y.purchase_order_id where true ${p.supplier ? tx`and y.supplier_id = ${p.supplier}` : tx``} ${p.order ? tx`and y.purchase_order_id = ${p.order}` : tx``} ${p.bill ? tx`and exists (select 1 from payment_allocations a where a.payment_id = y.id and a.bill_id = ${p.bill})` : tx``} order by y.paid_on desc, y.created_at desc, y.id ${paging(tx, p)}`,
   );
 export const supplierReturns = async (tx: Tx) => [
   ...(await tx<
@@ -224,7 +224,7 @@ export const stock = async (tx: Tx, p: Page & { low?: boolean; warehouse?: strin
     >`select v.id as variant_id, v.product_id, v.sku, v.barcode, p.name, v.title, w.code as warehouse, s.on_hand, s.reserved, s.available, v.reorder_level, v.reorder_quantity,
   (select coalesce(sum(l.quantity - l.received - l.missing), 0)::int from po_lines l join purchase_orders o on o.id = l.purchase_order_id where l.variant_id = v.id and o.warehouse_id = s.warehouse_id and o.status in ('sent','accepted','in_procurement','ready_to_ship','shipped','partially_received')) as incoming,
   (select string_agg(distinct trim(b.rack || ' ' || b.code), ', ') from lot_stock x join lots l on l.id = x.lot_id join bins b on b.id = x.bin_id where l.variant_id = v.id and b.warehouse_id = s.warehouse_id and x.on_hand > 0) as bins
-  from variant_stock s join variants v on v.id = s.variant_id join products p on p.id = v.product_id join warehouses w on w.id = s.warehouse_id where true ${p.low ? tx`and s.available <= v.reorder_level` : tx``} ${p.warehouse ? tx`and s.warehouse_id = ${p.warehouse}` : tx``} ${p.search ? tx`and (v.sku ilike ${like(p.search)} or v.barcode = ${p.search} or p.name ilike ${like(p.search)})` : tx``} order by s.available - v.reorder_level, p.name ${paging(tx, p)}`,
+  from variant_stock s join variants v on v.id = s.variant_id join products p on p.id = v.product_id join warehouses w on w.id = s.warehouse_id where true ${p.low ? tx`and s.available <= v.reorder_level` : tx``} ${p.warehouse ? tx`and s.warehouse_id = ${p.warehouse}` : tx``} ${p.search ? tx`and (v.sku ilike ${like(p.search)} or v.barcode = ${p.search} or p.name ilike ${like(p.search)})` : tx``} order by s.available - v.reorder_level, p.name, v.id, s.warehouse_id ${paging(tx, p)}`,
   );
 export const lots = async (tx: Tx, productId: string) => [
   ...(await tx<
@@ -280,11 +280,12 @@ export const eventCounts = async (tx: Tx) =>
       (r) => [r.status, r.n],
     ),
   ) as Record<string, number>;
+/** Never the content: queued emails hold sign-in links. */
 export const outbox = async (tx: Tx, p: Page) =>
   split(
     await tx<
-      Row<"outbox">[]
-    >`select * from outbox where true ${p.status?.length ? tx`and status = any(${p.status})` : tx``} order by created_at desc ${paging(tx, p)}`,
+      Omit<Row<"outbox">, "payload">[]
+    >`select id, destination, type, idempotency_key, status, external_reference, attempts, error_history, next_attempt_at, locked_until, delivered_at, created_at from outbox where true ${p.status?.length ? tx`and status = any(${p.status})` : tx``} order by created_at desc, id ${paging(tx, p)}`,
   );
 export const inbox = async (tx: Tx) => [
   ...(await tx<Row<"webhook_inbox">[]>`select * from webhook_inbox order by created_at desc limit 50`),
@@ -304,7 +305,7 @@ export const productSync = async (tx: Tx) => [
       job_error: string | null;
     }[]
   >`select p.id, p.name, p.status, p.compliance_status, coalesce((select bool_or(price_minor is null) from variants v where v.product_id = p.id and v.active), true) as unpriced, coalesce((select sum(available)::int from variant_stock s join variants v on v.id = s.variant_id where v.product_id = p.id), 0) as available, m.external_id, m.synced_at, j.status as job_status, j.error_history -> -1 ->> 'message' as job_error
-  from products p left join integration_mappings m on m.provider = 'shopify' and m.entity = 'product' and m.internal_id = p.id left join lateral (select status, error_history from outbox o where o.type = 'product.publish' and o.payload ->> 'product_id' = p.id::text order by created_at desc limit 1) j on true where p.status <> 'archived' order by m.external_id is not null, p.name limit 300`),
+  from products p left join integration_mappings m on m.provider = 'shopify' and m.entity = 'product' and m.internal_id = p.id left join lateral (select status, error_history from outbox o where o.type = 'product.publish' and o.idempotency_key like 'product:' || p.id || ':%' order by created_at desc limit 1) j on true where p.status <> 'archived' order by m.external_id is not null, p.name limit 300`),
 ];
 export const people = async (tx: Tx) => [
   ...(await tx<

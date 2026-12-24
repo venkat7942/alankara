@@ -1,3 +1,4 @@
+import { quote, upload as uploadStart } from "@/dto/responses";
 import { route } from "@/middleware/router";
 import * as admin from "@/services/admin";
 import * as costing from "@/services/costing";
@@ -48,6 +49,7 @@ const list = [
     "Work out margins and a suggested price. Saves nothing.",
     v.pricing,
     (c) => costing.quotePrice(c.actor, c.params.id!, c.body),
+    { response: quote },
   ),
   route(
     "PUT",
@@ -76,8 +78,14 @@ const list = [
     (c) => inventory.transfer(c.actor, c.body),
     f,
   ),
-  route("POST", "/documents", "signed_in", "Start a file upload. Returns a one-time upload address.", upload, (c) =>
-    admin.startUpload(c.actor, c.body),
+  route(
+    "POST",
+    "/documents",
+    "signed_in",
+    "Start a file upload. Returns a one-time upload address.",
+    upload,
+    (c) => admin.startUpload(c.actor, c.body),
+    { response: uploadStart },
   ),
   route("POST", "/documents/:id/complete", "signed_in", "Confirm the file arrived.", null, (c) =>
     admin.finishUpload(c.actor, c.params.id!),
@@ -93,6 +101,7 @@ const list = [
         status: 302,
         headers: { Location: await admin.openDocument(c.actor, c.params.id!), "Cache-Control": "no-store" },
       }),
+    { file: true },
   ),
   route("DELETE", "/documents/:id", "signed_in", "Delete a document you uploaded.", null, (c) =>
     admin.deleteDocument(c.actor, c.params.id!),

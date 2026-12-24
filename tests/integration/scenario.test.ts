@@ -10,6 +10,7 @@ import { receive } from "@/services/receiving";
 import * as admin from "@/services/admin";
 import * as shipments from "@/services/shipments";
 import * as shopify from "@/services/shopify";
+import * as sourcing from "@/services/sourcing";
 import * as reports from "@/repositories/reports";
 import { read } from "@/repositories/db";
 import { invoicePdf, purchaseOrderPdf } from "@/services/documents";
@@ -17,6 +18,8 @@ import type { Actor } from "@/types/actor";
 import * as v from "@/validators/suppliers";
 import * as pv from "@/validators/purchasing";
 import { LOCATION } from "../support/providers";
+import { routes } from "@/controllers";
+import { get } from "../support/api";
 import { world, type World } from "../support/setup";
 
 let w: World, supplier: Actor, poId: string, shipmentId: string, billId: string, orderId: string, parcelId: string;
@@ -404,4 +407,42 @@ it("28 every important action is in the audit history, which cannot be edited", 
     expect(actions, a).toContain(a);
   await expect(w.sql`update audit_events set action = 'x'`).rejects.toThrow("append-only");
   await expect(w.sql`delete from inventory_movements`).rejects.toThrow("append-only");
+});
+it("29 every read answers in its stated shape, with the whole story in the database", async () => {
+  const id = async (table: string) => (await w.sql`select id from ${w.sql(table)} limit 1`)[0]!.id as string;
+  const record: Record<string, string> = {
+    "/suppliers/:id": supplier.supplierId!,
+    "/proposals/:id": await id("proposals"),
+    "/sourcing-requests/:id": await sourcing
+      .createRequest(
+        w.boss,
+        v.sourcingRequest.parse({ title: "More", quantity: 5, supplier_ids: [supplier.supplierId] }),
+      )
+      .then((r) => r.id),
+    "/purchase-orders/:id": poId,
+    "/shipments/:id": shipmentId,
+    "/supplier-bills/:id": billId,
+    "/products/:id": variant.product_id,
+    "/orders/:id": orderId,
+  };
+  const same: Record<string, string> = {
+    products: "proposals",
+    requests: "sourcing-requests",
+    bills: "supplier-bills",
+  };
+  for (const r of routes.filter((x) => x.method === "GET" && !x.file && Array.isArray(x.access) === false)) {
+    if (r.access === "public") continue;
+    const name = r.path.split("/")[2]!,
+      staffPath = r.path.startsWith("/supplier/") ? `/${same[name] ?? name}/:id` : r.path;
+    const path = r.path.replace(":id", record[staffPath] ?? "");
+    const answer = await get(r.access === "supplier" ? supplier : w.boss, path);
+    expect(answer.status, path).toBe(200);
+  }
+  const order = (await get(w.boss, `/orders/${orderId}`)).data;
+  expect(order.profit.contribution).toBeGreaterThan(0);
+  const packer = await w.staff("packer@alankara.test", ["fulfillment"]),
+    keeper = await w.staff("keeper@alankara.test", ["warehouse"]);
+  expect((await get(packer, `/orders/${orderId}`)).data.profit).toBeNull();
+  expect((await get(keeper, `/supplier-bills/${billId}`)).status).toBe(404);
+  expect((await get(keeper, `/purchase-orders/${poId}`)).data.payments).toEqual([]);
 });

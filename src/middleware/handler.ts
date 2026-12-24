@@ -4,6 +4,7 @@ import { after } from "next/server";
 import { z } from "zod";
 import { env } from "@/config/env";
 import { routes } from "@/controllers";
+import { shapeAnswer } from "@/dto/responses";
 import { ProviderError } from "@/integrations/types";
 import { flush } from "@/services/jobs";
 import { SYSTEM, type Actor } from "@/types/actor";
@@ -35,7 +36,12 @@ function sameOrigin(request: Request) {
   if (origin && origin !== env().APP_URL && origin !== new URL(request.url).origin)
     throw new AppError(403, "origin", "This request came from another site.");
 }
-export async function handle(request: Request, segments: string[]): Promise<Response> {
+/** `who` finds the person who asks. It runs only when the route needs it. */
+export async function handle(
+  request: Request,
+  segments: string[],
+  who: () => Promise<Actor | null> = currentActor,
+): Promise<Response> {
   const id = randomUUID();
   try {
     const found = match(routes, request.method, segments);
@@ -47,7 +53,7 @@ export async function handle(request: Request, segments: string[]): Promise<Resp
         throw new AppError(404, "not_found", "That record was not found.");
     const machine = segments[0] === "webhooks" || segments[0] === "jobs";
     if (request.method !== "GET" && !machine) sameOrigin(request);
-    const actor = allow(route.access, route.access === "public" && machine ? null : await currentActor());
+    const actor = allow(route.access, route.access === "public" && machine ? null : await who());
     let body: unknown = undefined;
     if (route.schema) {
       if (Number(request.headers.get("content-length") ?? 0) > 1_000_000)
@@ -85,9 +91,8 @@ export async function handle(request: Request, segments: string[]): Promise<Resp
       after(() =>
         flush().catch((e) => console.error(JSON.stringify({ request: id, job: "flush", error: (e as Error).message }))),
       );
-    return result instanceof Response
-      ? result
-      : reply(request.method === "POST" ? 201 : 200, { data: result ?? null }, id);
+    if (result instanceof Response) return result;
+    return reply(request.method === "POST" ? 201 : 200, { data: shapeAnswer(route.response, result) }, id);
   } catch (error) {
     const known =
       translate(error) ?? (error instanceof ProviderError ? new AppError(502, "provider", error.message) : null);
@@ -108,7 +113,7 @@ export async function handle(request: Request, segments: string[]): Promise<Resp
       {
         error: {
           code: "internal",
-          message: "Something went wrong on our side. Nothing was changed. Try again.",
+          message: "Something went wrong on our side. Reload the page before you try again.",
           request_id: id,
         },
       },

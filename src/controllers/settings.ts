@@ -1,6 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { env } from "@/config/env";
+import { shop } from "@/dto/responses";
 import { route } from "@/middleware/router";
 import * as admin from "@/services/admin";
 import * as jobs from "@/services/jobs";
@@ -17,6 +18,8 @@ function scheduler(request: Request) {
   if (given.length !== wanted.length || !timingSafeEqual(given, wanted))
     throw new AppError(401, "signed_out", "The scheduler key is wrong.");
 }
+/** What a job counted, or why it did not run. */
+const job = z.looseObject({ job: z.string() });
 const queue = z.enum(["outbox", "financial_events", "webhook_inbox"]);
 const list = [
   route("GET", "/health", "public", "Is the service up.", null, async () => ({ ok: true })),
@@ -45,7 +48,7 @@ const list = [
     "Invite a person and give roles.",
     v.staffInvite,
     (c) => admin.inviteStaff(c.actor, c.body),
-    { flush: true },
+    { flush: true, response: z.object({ user_id: z.string(), password_link: z.string() }) },
   ),
   route("PUT", "/staff/:id", [], "Change roles or access.", v.staffChange, (c) =>
     admin.changeStaff(c.actor, c.params.id!, c.body),
@@ -66,6 +69,7 @@ const list = [
     "Test the Shopify connection and list its locations.",
     null,
     (c) => shopify.check(c.actor),
+    { response: shop },
   ),
   route(
     "POST",
@@ -75,8 +79,14 @@ const list = [
     v.location,
     (c) => shopify.mapLocation(c.actor, c.body),
   ),
-  route("POST", "/integrations/shopify/webhooks", ["sales"], "Register this address for Shopify messages.", null, (c) =>
-    shopify.registerWebhooks(c.actor),
+  route(
+    "POST",
+    "/integrations/shopify/webhooks",
+    ["sales"],
+    "Register this address for Shopify messages.",
+    null,
+    (c) => shopify.registerWebhooks(c.actor),
+    { response: z.object({ added: z.array(z.string()) }) },
   ),
   route(
     "POST",
@@ -85,6 +95,7 @@ const list = [
     "Run one sync job now.",
     z.object({ job: z.enum(jobs.JOB_NAMES) }),
     (c) => jobs.runByHand(c.actor, c.body.job),
+    { response: job },
   ),
   route(
     "POST",
@@ -105,10 +116,18 @@ const list = [
       Response.json(await shopify.acceptWebhook(Buffer.from(await c.request.arrayBuffer()), c.request.headers)),
     { flush: true },
   ),
-  route("GET", "/jobs/frequent", "public", "Scheduler: send queued work. Needs the scheduler key.", null, async (c) => {
-    scheduler(c.request);
-    return jobs.runScheduled(["webhooks", "shopify", "books", "email", "expire_holds"]);
-  }),
+  route(
+    "GET",
+    "/jobs/frequent",
+    "public",
+    "Scheduler: send queued work. Needs the scheduler key.",
+    null,
+    async (c) => {
+      scheduler(c.request);
+      return jobs.runScheduled(["webhooks", "shopify", "books", "email", "expire_holds"]);
+    },
+    { response: z.array(job) },
+  ),
   route(
     "GET",
     "/jobs/daily",
@@ -129,6 +148,7 @@ const list = [
         "expire_holds",
       ]);
     },
+    { response: z.array(job) },
   ),
 ];
 export default list;

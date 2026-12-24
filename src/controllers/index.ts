@@ -1,7 +1,8 @@
 import type { Route } from "@/middleware/router";
 import catalog from "./catalog";
 import purchasing from "./purchasing";
+import reads, { orderById } from "./reads";
 import sales from "./sales";
 import settings from "./settings";
 import suppliers from "./suppliers";
-export const routes: Route[] = [...suppliers, ...purchasing, ...catalog, ...sales, ...settings];
+export const routes: Route[] = [...suppliers, ...purchasing, ...catalog, ...sales, ...settings, ...reads, orderById];

@@ -46,8 +46,14 @@ const list = [
     note,
     (c) => orders.cancelRemaining(c.actor, c.params.id!, c.body.note),
   ),
-  route("GET", "/purchase-orders/:id/pdf", "signed_in", "Download the purchase order as PDF.", null, async (c) =>
-    pdf(await purchaseOrderPdf(c.actor, c.params.id!)),
+  route(
+    "GET",
+    "/purchase-orders/:id/pdf",
+    "signed_in",
+    "Download the purchase order as PDF.",
+    null,
+    async (c) => pdf(await purchaseOrderPdf(c.actor, c.params.id!)),
+    { file: true },
   ),
   route("POST", "/shipments", "signed_in", "Create a shipment from one or more ready orders.", v.shipment, (c) =>
     shipments.create(c.actor, c.body),

@@ -1,3 +1,4 @@
+import { rate } from "@/dto/responses";
 import { route } from "@/middleware/router";
 import * as views from "@/repositories/views";
 import { read } from "@/repositories/db";
@@ -42,8 +43,14 @@ const list = [
   route("POST", "/orders/:id/parcels", ["fulfillment"], "Pack some or all units into a parcel.", v.parcel, (c) =>
     orders.pack(c.actor, c.params.id!, c.body),
   ),
-  route("POST", "/parcels/:id/rates", ["fulfillment"], "Get label prices from the shipping provider.", v.rates, (c) =>
-    labels.getRates(c.actor, c.params.id!, c.body),
+  route(
+    "POST",
+    "/parcels/:id/rates",
+    ["fulfillment"],
+    "Get label prices from the shipping provider.",
+    v.rates,
+    (c) => labels.getRates(c.actor, c.params.id!, c.body),
+    { response: z.array(rate) },
   ),
   route(
     "POST",
@@ -125,6 +132,7 @@ const list = [
     "Download the customer invoice as PDF.",
     null,
     async (c) => pdf(await invoicePdf(c.actor, c.params.id!)),
+    { file: true },
   ),
   route(
     "GET",
@@ -133,6 +141,7 @@ const list = [
     "Download a packing slip as PDF.",
     null,
     async (c) => pdf(await packingSlipPdf(c.actor, c.params.id!, c.params.parcel_id!)),
+    { file: true },
   ),
   route(
     "GET",
@@ -151,6 +160,7 @@ const list = [
         ),
       );
     },
+    { file: true },
   ),
   route(
     "GET",
@@ -231,6 +241,7 @@ const list = [
         ),
       );
     },
+    { file: true },
   ),
 ];
 export default list;

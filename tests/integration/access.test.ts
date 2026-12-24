@@ -16,6 +16,7 @@ import * as suppliers from "@/services/suppliers";
 import type { Actor } from "@/types/actor";
 import type { Tables } from "@/types/database";
 import * as v from "@/validators/suppliers";
+import { get, ids } from "../support/api";
 import { world, type World } from "../support/setup";
 
 let w: World, a: Actor, b: Actor;
@@ -79,7 +80,6 @@ describe("supplier isolation, enforced by the database", () => {
       "variant_stock",
       "inventory_movements",
       "financial_events",
-      "outbox",
       "webhook_inbox",
       "integration_mappings",
       "audit_events",
@@ -153,6 +153,49 @@ describe("supplier isolation, enforced by the database", () => {
       await expect((async () => f())()).rejects.toMatchObject({ status: 403 });
   });
 });
+describe("reads through the API", () => {
+  /** Real IDs for each kind of record, all owned by supplier A. */
+  const mine = () =>
+    ids(w, {
+      products: "proposals",
+      requests: "sourcing_requests",
+      "purchase-orders": "purchase_orders",
+      shipments: "shipments",
+    });
+  it("a supplier never gets another supplier's record, whichever address it asks", async () => {
+    const own = await mine();
+    for (const [name, id] of Object.entries(own)) {
+      expect((await get(a, `/supplier/${name}/${id}`)).status, name).toBe(200);
+      if (name !== "requests") expect((await get(b, `/supplier/${name}/${id}`)).status, name).toBe(404);
+    }
+    const asked = (await get(b, `/supplier/requests/${own.requests}`)).data;
+    expect(asked.quote.unit_cost_minor).toBe(45000);
+    for (const name of ["products", "purchase-orders", "shipments", "bills", "payments"])
+      expect((await get(b, `/supplier/${name}`)).data.rows, name).toEqual([]);
+  });
+  it("no supplier answer holds a staff field, at any depth", async () => {
+    const own = await mine(),
+      secret =
+        /"(fx_rate|fx_date|created_by|approved_by|price_minor|margin\w*|landed\w*|customer\w*|compliance\w*|path|base_minor|usd)":/;
+    const paths = ["home", "profile", "products", "requests", "purchase-orders", "shipments", "bills", "payments"];
+    for (const path of [...paths, ...Object.entries(own).map((x) => x.join("/"))]) {
+      const r = await get(a, `/supplier/${path}`);
+      expect(r.status, path).toBe(200);
+      expect(JSON.stringify(r.data), path).not.toMatch(secret);
+    }
+  });
+  it("suppliers are refused every staff read, staff every supplier read, and visitors both", async () => {
+    const reads = routes.filter(
+      (r) => r.method === "GET" && !r.file && r.access !== "public" && r.access !== "signed_in",
+    );
+    expect(reads.length).toBeGreaterThan(45);
+    for (const r of reads) {
+      const path = r.path.replace(/:\w+/g, crypto.randomUUID());
+      expect((await get(null, path)).status, path).toBe(401);
+      expect((await get(r.access === "supplier" ? w.boss : a, path)).status, path).toBe(403);
+    }
+  });
+});
 describe("staff roles", () => {
   it("a role sees only its part of the business", async () => {
     const warehouse = await w.staff("wh@alankara.test", ["warehouse"]),
@@ -197,8 +240,8 @@ describe("nobody writes to the database directly", () => {
       expect(r, t).toEqual({ w: false, a: false, rls: true });
     }
     const [f] =
-      await w.sql`select has_function_privilege('authenticated', 'app.next_number(text)', 'execute') as n, has_column_privilege('authenticated', 'public.supplier_invitations', 'token_hash', 'select') as t`;
-    expect(f).toEqual({ n: false, t: false });
+      await w.sql`select has_function_privilege('authenticated', 'app.next_number(text)', 'execute') as n, has_column_privilege('authenticated', 'public.supplier_invitations', 'token_hash', 'select') as t, has_column_privilege('authenticated', 'public.outbox', 'payload', 'select') as o`;
+    expect(f).toEqual({ n: false, t: false, o: false });
   });
   it("an invitation works once and dies when replaced", async () => {
     const first = await suppliers.invite(w.boss, { name: "C", email: "c@supplier.test", contact_name: "" }),
@@ -217,6 +260,7 @@ describe("nobody writes to the database directly", () => {
 it("every API route that is not public or for suppliers names who may use it", () => {
   const open = routes.filter((r) => r.access === "public").map((r) => `${r.method} ${r.path}`);
   expect(open).toEqual([
+    "POST /suppliers/invitations/check",
     "POST /suppliers/register",
     "GET /health",
     "POST /password-resets",

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { written } from "@/dto/responses";
 import type { Actor, Role } from "@/types/actor";
 
 export type Context<B = unknown> = {
@@ -18,8 +19,12 @@ export type Route = {
   schema?: z.ZodType;
   handler: (c: Context<never>) => Promise<unknown>;
   flush?: boolean;
+  /** The only fields that may leave the server. */
+  response: z.ZodType;
+  /** Answers with a file or a redirect in place of JSON. */
+  file?: boolean;
 };
-type Extra = { flush?: boolean };
+type Extra = { flush?: boolean; response?: z.ZodType; file?: boolean };
 
 export function route<S extends z.ZodType>(
   method: Route["method"],
@@ -48,7 +53,7 @@ export function route(
   handler: (c: Context<never>) => Promise<unknown>,
   extra: Extra = {},
 ): Route {
-  return { method, path, access, summary, schema: schema ?? undefined, handler, ...extra };
+  return { method, path, access, summary, schema: schema ?? undefined, handler, response: written, ...extra };
 }
 export function match(
   routes: Route[],
