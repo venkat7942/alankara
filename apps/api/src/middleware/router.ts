@@ -57,8 +57,16 @@ export function route(
 }
 /** Parts of the API that are for people, the scheduler or a provider, never for a key. */
 const NO_KEYS = ["staff", "settings", "api-clients", "password-resets", "integrations", "audit-events"];
-/** Moving or approving money is a person's decision. */
-const MONEY = new Set([
+/** Letting people in, setting prices, and moving or approving money are a person's decisions. */
+const PEOPLE_ONLY = new Set([
+  "POST /suppliers/invitations",
+  "POST /suppliers/:id/invitations",
+  "POST /suppliers/:id/status",
+  "PUT /variants/:id/price",
+  "POST /requisitions/:id/decision",
+  "POST /shipments/:id/costs",
+  "DELETE /shipment-costs/:id",
+  "POST /shipments/:id/landed-cost",
   "POST /purchase-orders/:id/status",
   "POST /purchase-orders/:id/cancel-remaining",
   "POST /supplier-bills/:id/approve",
@@ -73,7 +81,7 @@ export const keysMayUse = (r: Route) =>
   r.access !== "public" &&
   r.access !== "supplier" &&
   !NO_KEYS.includes(r.path.split("/")[1]!) &&
-  !MONEY.has(`${r.method} ${r.path}`);
+  !PEOPLE_ONLY.has(`${r.method} ${r.path}`);
 /** What a key needs, such as orders:read. Null when any valid key will do. */
 export const scopeOf = (r: Route) =>
   ["/me", "/openapi.json"].includes(r.path) ? null : `${r.path.split("/")[1]}:${r.method === "GET" ? "read" : "write"}`;

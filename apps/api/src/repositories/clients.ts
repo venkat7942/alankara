@@ -1,7 +1,9 @@
 import type { Row } from "./base";
 import type { Tx } from "./db";
+import { timezone } from "@alankara/shared/utilities/dates";
 
 type Client = Row<"api_clients">;
+/** The last day ends one second before midnight in the business time zone, so the screen shows that same day. */
 export async function add(
   tx: Tx,
   c: Pick<Client, "id" | "user_id" | "name" | "scopes" | "key_hash" | "key_prefix" | "requests_per_minute"> & {
@@ -10,7 +12,7 @@ export async function add(
   },
 ) {
   await tx`insert into api_clients (id, user_id, name, scopes, key_hash, key_prefix, requests_per_minute, expires_at, created_by)
-    values (${c.id}, ${c.user_id}, ${c.name}, ${c.scopes}, ${c.key_hash}, ${c.key_prefix}, ${c.requests_per_minute}, (${c.expires_on}::date + 1)::timestamp at time zone 'UTC', ${c.created_by})`;
+    values (${c.id}, ${c.user_id}, ${c.name}, ${c.scopes}, ${c.key_hash}, ${c.key_prefix}, ${c.requests_per_minute}, (${c.expires_on}::date + time '23:59:59') at time zone ${timezone()}, ${c.created_by})`;
 }
 /** Only a key that works right now. */
 export async function byHash(tx: Tx, hash: string) {

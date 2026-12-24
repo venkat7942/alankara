@@ -47,6 +47,7 @@ export function replaceKey(actor: Actor, id: string) {
   return write(actor, async (tx) => {
     const client = await base.lock(tx, "api_clients", id);
     if (client.revoked_at) throw conflict("This client is turned off. Add a new one.");
+    if (client.expires_at && client.expires_at <= new Date()) throw conflict("This client has expired. Add a new one.");
     const { key, ...stored } = newKey();
     await base.update(tx, "api_clients", id, stored);
     await audit(tx, actor, "api_client.key_replaced", "api_client", id, { name: client.name });

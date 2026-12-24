@@ -304,10 +304,10 @@ Keys can never use: `staff`, `settings`, `api-clients`, `password-resets`, `inte
 |              | UI: the existing project `alankara`                  | API: a new project `alankara-api`                                                                                         |
 | ------------ | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
 | Settings     | `API_URL`, `APP_URL`, the two public Supabase values | `API_URL`, `APP_URL`, `DATABASE_URL`, `SUPABASE_SECRET_KEY`, `CRON_SECRET`, and the Shopify, Books, Shippo and email keys |
-| Deploys when | `apps/web` or `packages/shared` changes              | `apps/api`, `packages/shared` or `supabase` changes                                                                       |
+| Deploys when | after the API is live                                | first, on every push to `main` that passes the checks                                                                     |
 
 - [ ] **Step 1:** Ask the owner before creating `alankara-api` and before setting the root folder of each project.
-- [x] **Step 2:** Split the deploy job in two. When both changed, the API goes first and the UI waits for its live check. Each keeps the `DEPLOY_ENABLED` switch.
+- [x] **Step 2:** Split the deploy job in two. The API goes first and the UI waits for its live check. Each keeps the `DEPLOY_ENABLED` switch.
 - [ ] **Step 3:** Live checks. API: health 200, `/orders` without a key 401, scheduler 401, forged Shopify message 401. UI: sign-in page 200, `/api/v1/jobs/daily` 404.
 - [x] **Step 4:** Update the documents, with one rule in `CLAUDE.md`: a removed or renamed field needs `/api/v2`.
 - [x] **Step 5:** Run every check. Commit: `Deploy the API and the screens separately`. Deploy only after the owner says yes.

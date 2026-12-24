@@ -4,6 +4,7 @@ import { day, Head, Status, Table, time, words } from "@/components/ui";
 import { api } from "@/client/api";
 import { staffPage } from "@/client/session";
 import { ROLES } from "@alankara/shared/types/actor";
+const expired = (c: { expires_at: string | null }) => c.expires_at !== null && new Date(c.expires_at) <= new Date();
 export const metadata = { title: "API clients" };
 export default async function ApiClients() {
   const actor = await staffPage(),
@@ -17,8 +18,8 @@ export default async function ApiClients() {
         </Link>
       </Head>
       <p>
-        Other systems connect with a key. A key works only for the scopes and roles you choose. It can never move money
-        or change people and settings.
+        Other systems connect with a key. A key works only for the scopes and roles you choose. It can never move money,
+        set prices, let suppliers in or change people and settings.
       </p>
       {admin && (
         <ActionForm
@@ -63,17 +64,7 @@ export default async function ApiClients() {
           },
           {
             label: "Status",
-            cell: (c) => (
-              <Status
-                value={
-                  c.revoked_at
-                    ? "turned_off"
-                    : c.expires_at && new Date(c.expires_at) <= new Date()
-                      ? "expired"
-                      : "active"
-                }
-              />
-            ),
+            cell: (c) => <Status value={c.revoked_at ? "turned_off" : expired(c) ? "expired" : "active"} />,
           },
           { label: "Roles", cell: (c) => c.roles.map(words).join(", ") },
           { label: "Scopes", cell: (c) => c.scopes.join(", ") },
@@ -86,18 +77,20 @@ export default async function ApiClients() {
               admin &&
               !c.revoked_at && (
                 <div className="row">
-                  <ActionForm
-                    path={`/api-clients/${c.id}/key`}
-                    label="Replace key"
-                    tone="plain"
-                    show="key"
-                    done="Copy this key now. It is shown only once:"
-                    confirm={{
-                      title: `Replace the key of ${c.name}?`,
-                      text: "The old key stops at once.",
-                      keep: "Keep key",
-                    }}
-                  />
+                  {!expired(c) && (
+                    <ActionForm
+                      path={`/api-clients/${c.id}/key`}
+                      label="Replace key"
+                      tone="plain"
+                      show="key"
+                      done="Copy this key now. It is shown only once:"
+                      confirm={{
+                        title: `Replace the key of ${c.name}?`,
+                        text: "The old key stops at once.",
+                        keep: "Keep key",
+                      }}
+                    />
+                  )}
                   <ActionForm
                     path={`/api-clients/${c.id}`}
                     method="DELETE"

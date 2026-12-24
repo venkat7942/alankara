@@ -25,7 +25,7 @@ curl -H "Authorization: Bearer $ALANKARA_KEY" "https://YOUR-ADDRESS/api/v1/order
 
 ## What a key can never do
 
-Move or approve money (refunds, payments, bills, credits, labels, approving or cancelling orders), or change people, settings and connections. A person does that in the screens. Everything a key does is in the audit history under the client's name.
+Move or approve money (refunds, payments, bills, credits, labels, approving or cancelling orders, requisitions, shipment costs, landed cost), set a selling price, let a supplier in, or change people, settings and connections. A person does that in the screens. Everything a key does is in the audit history under the client's name.
 
 ## Example: ServiceNow
 

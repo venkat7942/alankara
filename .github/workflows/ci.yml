@@ -1,6 +1,5 @@
 name: CI
-# Started by hand, it deploys both apps.
-on: { push: { branches: [main] }, pull_request: {}, workflow_dispatch: {} }
+on: { push: { branches: [main] }, pull_request: {} }
 permissions: { contents: read }
 jobs:
   check:
@@ -13,20 +12,8 @@ jobs:
         ports: ["5432:5432"]
         options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
     env: { TEST_DATABASE_URL: "postgres://postgres@localhost:5432/postgres" }
-    outputs: { api: "${{ steps.changed.outputs.api }}", web: "${{ steps.changed.outputs.web }}" }
     steps:
       - uses: actions/checkout@v4
-        with: { fetch-depth: 0 }
-      - name: Which app changed
-        id: changed
-        env: { BEFORE: "${{ github.event.before }}" }
-        run: |
-          both='^(packages|package(-lock)?\.json|tsconfig\.base\.json|\.github)'
-          files=$(git diff --name-only "$BEFORE" HEAD 2>/dev/null) || files=package.json
-          [ -n "$BEFORE" ] || files=package.json
-          for app in api web; do
-            if grep -qE "$both|^apps/$app/" <<< "$files"; then echo "$app=true"; else echo "$app=false"; fi
-          done >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
@@ -42,11 +29,11 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: failure()
         with: { name: test-results, path: test-results }
-  # Each app goes online only after every check passes on main, and only when you have switched it on:
+  # Both apps go online only after every check passes on main, and only when you have switched it on:
   # repository secret VERCEL_TOKEN, variable DEPLOY_ENABLED = true.
   api:
     needs: check
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.DEPLOY_ENABLED == 'true' && needs.check.outputs.api == 'true'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.DEPLOY_ENABLED == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     concurrency: { group: production-api }
@@ -72,10 +59,7 @@ jobs:
           expect "forged Shopify message refused" 401 "$(code -X POST -H 'content-type: application/json' -d '{}' "$API/api/v1/webhooks/shopify")"
   # Waits for the API, so the screens never ask for something the live API does not have yet.
   web:
-    needs: [check, api]
-    if: >-
-      !cancelled() && needs.check.result == 'success' && contains(fromJSON('["success", "skipped"]'), needs.api.result) &&
-      github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.DEPLOY_ENABLED == 'true' && needs.check.outputs.web == 'true'
+    needs: api
     runs-on: ubuntu-latest
     timeout-minutes: 20
     concurrency: { group: production-web }

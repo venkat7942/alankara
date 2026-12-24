@@ -87,6 +87,14 @@ it("money, people and settings refuse every key", async () => {
     "POST /supplier-payments",
     "POST /supplier-bills/:id/approve",
     "POST /parcels/:id/label",
+    "POST /suppliers/invitations",
+    "POST /suppliers/:id/invitations",
+    "POST /suppliers/:id/status",
+    "PUT /variants/:id/price",
+    "POST /requisitions/:id/decision",
+    "POST /shipments/:id/costs",
+    "DELETE /shipment-costs/:id",
+    "POST /shipments/:id/landed-cost",
     "POST /staff",
     "POST /api-clients",
     "GET /audit-events",
@@ -107,16 +115,17 @@ it("a replaced, expired, disabled or wrong key stops at the next request", async
   expect((await send(next.key, "/orders")).status).toBe(200);
   await w.sql`update api_clients set expires_at = now() - interval '1 second' where id = ${id}`;
   expect((await send(next.key, "/orders")).status).toBe(401);
+  await expect(clients.replaceKey(w.boss, id)).rejects.toThrow("has expired");
   await w.sql`update api_clients set expires_at = null where id = ${id}`;
   await clients.disable(w.boss, id);
   expect((await send(next.key, "/orders")).status).toBe(401);
   for (const wrong of ["", "ak_x", "eyJhbGciOiJIUzI1NiJ9.e30.x"])
     expect((await send(wrong, "/orders")).status, wrong).toBe(401);
 });
-it("a key with an end date works through that day", async () => {
+it("a key with an end date works through that day in the business time zone", async () => {
   const { id } = await make(["orders:read"], ["sales"], { expires_on: "2030-06-01" });
   const [c] = await w.sql`select expires_at from api_clients where id = ${id}`;
-  expect(c!.expires_at.toISOString()).toBe("2030-06-02T00:00:00.000Z");
+  expect(c!.expires_at.toISOString()).toBe("2030-06-02T06:59:59.000Z");
 });
 it("requests over the limit are refused, also when all are sent at once", async () => {
   // Wait out the last seconds of a minute, so that every request counts in the same one.
