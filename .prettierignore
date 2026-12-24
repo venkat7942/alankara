@@ -1,0 +1,7 @@
+node_modules
+.next
+package-lock.json
+src/types/database.ts
+docs/API_CONTRACTS.md
+tests/fixtures
+*.sql

@@ -1,0 +1,469 @@
+/**
+ * Browser test of the built app: supplier invitation to payment record, then a Shopify order to delivery.
+ * Shopify, Books, email, sign-in and storage are played by tests/support/providers.ts.
+ * Needs: npm run build is done by this script. TEST_DATABASE_URL points at a Postgres server where databases can be created.
+ */
+import { execFileSync, spawn } from "node:child_process";
+import { mkdirSync, writeFileSync } from "node:fs";
+import postgres from "postgres";
+import { chromium, type Page } from "playwright";
+import { freshDatabase } from "../support/database";
+import { Providers, SECRET, SHOP } from "../support/providers";
+
+const PORT = 3210,
+  APP = `http://localhost:${PORT}`,
+  OUT = "test-results";
+mkdirSync(OUT, { recursive: true });
+const url = await freshDatabase("angadi_e2e"),
+  providers = await new Providers().start(3211),
+  sql = postgres(url, { max: 3, onnotice: () => {} });
+providers.createUserHook = async (id, email) => {
+  await sql`insert into auth.users (id, email) values (${id}, ${email})`;
+};
+const env = {
+  ...process.env,
+  NODE_ENV: "production",
+  DATABASE_URL: url,
+  NEXT_PUBLIC_SUPABASE_URL: providers.url,
+  NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_test",
+  SUPABASE_SECRET_KEY: "sb_secret_test_key",
+  APP_URL: APP,
+  SHOPIFY_SHOP: SHOP,
+  SHOPIFY_CLIENT_ID: "id",
+  SHOPIFY_CLIENT_SECRET: SECRET,
+  BOOKS_EVENTS_URL: "https://books.invalid",
+  BOOKS_SIGNING_SECRET: "books-secret",
+  RESEND_API_KEY: "re_test",
+  EMAIL_FROM: "a@b.co",
+  CRON_SECRET: "cron-secret-for-tests",
+  TEST_PROVIDER_URL: providers.url,
+  NO_PROXY: "localhost,127.0.0.1",
+  NODE_USE_ENV_PROXY: "",
+} as unknown as NodeJS.ProcessEnv;
+if (!process.argv.includes("--no-build")) execFileSync("npx", ["next", "build"], { env, stdio: "inherit" });
+const server = spawn("node", ["node_modules/next/dist/bin/next", "start", "-p", String(PORT)], {
+  env,
+  stdio: ["ignore", "pipe", "pipe"],
+});
+let log = "";
+server.stdout!.on("data", (d) => (log += d));
+server.stderr!.on("data", (d) => (log += d));
+for (let i = 0; i < 60; i++) {
+  if (
+    await fetch(`${APP}/api/v1/health`)
+      .then((r) => r.ok)
+      .catch(() => false)
+  )
+    break;
+  await new Promise((r) => setTimeout(r, 500));
+}
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined });
+const problems: string[] = [];
+let passed = 0;
+const check = (name: string, ok: unknown, got?: unknown) => {
+  if (ok) {
+    passed++;
+    console.log(`ok    ${name}`);
+  } else {
+    problems.push(name);
+    console.log(`FAIL  ${name}`, got ?? "");
+  }
+};
+const open = async (width: number, height: number) => {
+  const page = await (await browser.newContext({ viewport: { width, height }, acceptDownloads: true })).newPage();
+  page.setDefaultTimeout(12_000);
+  page.on("pageerror", (e) => problems.push(`${page.url()}: ${e.message}`));
+  page.on("console", (m) => {
+    if (m.type() === "error" && !/status of (401|403|404|409|422)/.test(m.text()))
+      problems.push(`${page.url()}: ${m.text()}`);
+  });
+  page.on("dialog", (d) => d.accept());
+  return page;
+};
+const go = async (p: Page, path: string, shot?: string) => {
+  await p.goto(APP + path);
+  if (shot) {
+    await p.waitForTimeout(250);
+    const over = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    if (over > 0) problems.push(`${path} is ${over}px too wide at ${p.viewportSize()!.width}px`);
+    await p.screenshot({ path: `${OUT}/${shot}.png`, fullPage: true });
+  }
+};
+/** Opens a form by its button, fills it by label and sends it. */
+const form = async (p: Page, label: string, values: Record<string, string | boolean> = {}, submit?: string) => {
+  await p
+    .locator("summary, form button, form h2")
+    .filter({ hasText: new RegExp(`^${label.replace(/[?]/g, "\\$&")}$`) })
+    .first()
+    .waitFor();
+  const f = p
+      .locator("form")
+      .filter({ has: p.locator("summary", { hasText: new RegExp(`^${label}$`) }) })
+      .first(),
+    isPanel = await f.count(),
+    box = isPanel
+      ? f
+      : p
+          .locator("form")
+          .filter({ has: p.getByRole(submit ? "button" : "button", { name: submit ?? label, exact: true }) })
+          .first();
+  if (isPanel) await f.locator("summary").click();
+  for (const [k, v] of Object.entries(values)) {
+    const c = box.getByLabel(new RegExp(`^${k.replace(/[()$.,%]/g, "\\$&")}`)).first();
+    if (typeof v === "boolean") await c.setChecked(v);
+    else if ((await c.evaluate((e) => e.tagName)) === "SELECT")
+      await c.selectOption((await c.locator("option", { hasText: v }).first().getAttribute("value"))!);
+    else await c.fill(v);
+  }
+  const [res] = await Promise.all([
+    p.waitForResponse((r) => r.url().includes("/api/v1/") && r.request().method() !== "GET"),
+    box.locator("button:not([type=button])").last().click(),
+  ]);
+  if (!res.ok()) throw new Error(`${label}: ${res.status()} ${await res.text()}`);
+  await p.waitForTimeout(350);
+  await p.waitForLoadState("networkidle");
+  return (await res.json()).data;
+};
+const login = async (p: Page, email: string, password: string) => {
+  await p.goto(`${APP}/login`);
+  await p.getByLabel("Email").first().fill(email);
+  await p.getByLabel("Password").fill(password);
+  await p.getByRole("button", { name: "Sign in" }).click();
+  await p.waitForURL(/\/(admin|supplier)$/);
+};
+const upload = async (p: Page, kind: string | null, name: string, type: string, body: Buffer) => {
+  if (kind) await p.getByLabel("Document type").selectOption({ label: kind });
+  const done = p.waitForResponse((r) => r.url().endsWith("/complete"));
+  await p.locator("input[type=file]").first().setInputFiles({ name, mimeType: type, buffer: body });
+  const r = await done;
+  if (!r.ok()) throw new Error(`upload ${name}: ${await r.text()}`);
+  await p.waitForLoadState("networkidle");
+};
+const a = await open(1360, 900),
+  s = await open(390, 844);
+try {
+  const [boss] = await sql`insert into auth.users (email) values ('owner@angadi.test') returning id`;
+  await sql`insert into profiles (user_id, email, full_name) values (${boss!.id}, 'owner@angadi.test', 'Venkat')`;
+  await sql`insert into staff_roles (user_id, role) values (${boss!.id}, 'admin')`;
+  providers.users.set("owner@angadi.test", { id: boss!.id, email: "owner@angadi.test", password: "owner-password-1" });
+  await go(a, "/admin");
+  check("signed-out visitors land on sign-in", a.url().endsWith("/login"));
+  check(
+    "the API refuses signed-out changes",
+    (
+      await fetch(`${APP}/api/v1/products`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: "{}",
+      })
+    ).status === 401,
+  );
+  await login(a, "owner@angadi.test", "owner-password-1");
+  await go(a, "/admin/settings");
+  await form(a, "Add warehouse", {
+    Name: "Phoenix warehouse",
+    "Short code": "PHX",
+    Address: "1 Main St",
+    City: "Phoenix",
+    State: "AZ",
+    "Postal code": "85001",
+  });
+  await form(a, "Set a rate", { Date: "2026-01-01", "USD for one unit": "0.012" });
+  await form(a, "Edit business and rules", { "Legal name, shown on invoices": "Angadi LLC" }, "Save settings");
+  check("settings saved", (await sql`select legal_name from businesses`)[0]!.legal_name === "Angadi LLC");
+  await go(a, "/admin/suppliers");
+  const invited = await form(
+    a,
+    "Invite a supplier",
+    { "Business name": "Hyderabad Handicrafts", "Contact person": "Ravi", Email: "ravi@supplier.test" },
+    "Send invitation",
+  );
+  await a.waitForTimeout(800);
+  check(
+    "invitation email was sent with the link",
+    providers.emails.some((e) => e.to[0] === "ravi@supplier.test" && e.html.includes("/supplier/register?token=")),
+  );
+  await s.goto(invited.invitation_link);
+  await s.screenshot({ path: `${OUT}/m-register.png`, fullPage: true });
+  await s.getByLabel("Phone").fill("+91 40 5550100");
+  await s.getByLabel(/Choose a password/).fill("supplier-pass-1");
+  await s.getByRole("button", { name: "Register" }).click();
+  await s.waitForURL(/login\?ready=1/);
+  await login(s, "ravi@supplier.test", "supplier-pass-1");
+  await go(s, "/supplier", "m-supplier-home");
+  await go(s, "/admin");
+  check("a supplier cannot open the admin area", s.url().endsWith("/supplier"));
+  const [sup] = await sql`select id from suppliers`;
+  await go(a, `/admin/suppliers/${sup!.id}`);
+  await form(a, "Approve supplier");
+  await go(s, "/supplier/products");
+  await form(
+    s,
+    "Add a product",
+    {
+      "Product name": "Kondapalli dancing doll",
+      Category: "Handicrafts",
+      "Price per unit": "350",
+      "Minimum order": "20",
+      "Weight in grams": "300",
+      "Made by": "Kondapalli artisans",
+    },
+    "Save draft",
+  );
+  await s.waitForURL(/products\/[0-9a-f-]{36}/);
+  const jpeg = Buffer.from(
+    "/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=",
+    "base64",
+  );
+  await upload(s, null, "doll.jpg", "image/jpeg", jpeg);
+  check(
+    "photo stored and listed",
+    await s
+      .locator(".photos img")
+      .first()
+      .waitFor()
+      .then(
+        () => true,
+        () => false,
+      ),
+  );
+  await form(s, "Send to Angadi");
+  await s.screenshot({ path: `${OUT}/m-product.png`, fullPage: true });
+  await go(a, "/admin/proposals");
+  await a.getByRole("link", { name: "Kondapalli dancing doll" }).click();
+  await a.waitForURL(/proposals\/[0-9a-f-]/);
+  await form(a, "Write a message", { Message: "Can you do 340?", "Offer per unit in INR (optional)": "340" }, "Send");
+  await s.reload();
+  await form(s, "Write a message", { Message: "Yes, for 100.", "Offer per unit in INR (optional)": "340" }, "Send");
+  await a.reload();
+  await a.screenshot({ path: `${OUT}/a-proposal.png`, fullPage: true });
+  await form(a, "Approve product", { "SKU for this product": "KON-DOLL" });
+  const [v] = await sql`select id, product_id from variants`;
+  await go(a, "/admin/purchase-orders/new");
+  await form(
+    a,
+    "Order details",
+    { Supplier: "Hyderabad", Product: "KON-DOLL", Quantity: "100", "Unit cost": "340" },
+    "Save draft",
+  );
+  await a.waitForURL(/purchase-orders\/[0-9a-f-]{36}/);
+  const poUrl = new URL(a.url()).pathname,
+    poId = poUrl.split("/").pop()!;
+  await form(a, "Approve order");
+  await form(a, "Send to supplier");
+  const pdf = await a.request.get(`${APP}/api/v1/purchase-orders/${poId}/pdf`);
+  check("purchase order PDF", pdf.ok() && (await pdf.body()).subarray(0, 5).toString() === "%PDF-");
+  writeFileSync(`${OUT}/po.pdf`, await pdf.body());
+  await go(s, `/supplier/purchase-orders/${poId}`);
+  await form(s, "Accept order");
+  await form(s, "Add progress", { "What was done": "Carving finished", "How far along, %": "60" });
+  await form(s, "Ready to ship");
+  await form(s, "Send an invoice", { "Your invoice number": "HH-101", "Invoice date": "2026-02-01" }, "Send invoice");
+  await s.waitForURL(/bills\/[0-9a-f-]{36}/);
+  await upload(s, null, "invoice.pdf", "application/pdf", Buffer.from("%PDF-1.4 test"));
+  await go(a, poUrl);
+  await form(
+    a,
+    "Record an advance you paid",
+    { "Paid on": "2026-02-02", "How it was paid": "Bank wire", "Bank reference": "UTR1" },
+    "Record payment",
+  );
+  check(
+    "30 percent advance is filled in",
+    Number((await sql`select amount_minor from supplier_payments`)[0]!.amount_minor) === 1_020_000,
+  );
+  await go(s, `/supplier/purchase-orders/${poId}`);
+  await form(
+    s,
+    "Create a shipment",
+    { "Ships from": "Hyderabad", Carrier: "DHL", "Airway bill": "AWB-1", Cartons: "4", "Weight in grams": "32000" },
+    "Create shipment",
+  );
+  await s.waitForURL(/shipments\/[0-9a-f-]{36}/);
+  const shipId = s.url().split("/").pop()!;
+  await upload(s, "Commercial invoice", "ci.pdf", "application/pdf", Buffer.from("%PDF-1"));
+  await upload(s, "Packing list", "pl.pdf", "application/pdf", Buffer.from("%PDF-1"));
+  await form(s, "Mark dispatched");
+  await form(s, "Mark in transit");
+  await s.screenshot({ path: `${OUT}/m-shipment.png`, fullPage: true });
+  await go(a, `/admin/shipments/${shipId}`);
+  await form(a, "Record review", { Result: "Cleared", "What was checked": "Wooden toys" });
+  await form(a, "In customs");
+  await form(a, "Released by customs");
+  await form(a, "Mark delivered");
+  await a.screenshot({ path: `${OUT}/a-receive.png`, fullPage: true });
+  await form(a, "Receive and inspect", { Accepted: "95", Damaged: "5" }, "Post receipt");
+  const [st] = await sql`select on_hand, available from variant_stock`;
+  check("95 of 100 are sellable", st!.available === 95, st);
+  await form(a, "Add a cost", { Type: "Freight", Amount: "150", Date: "2026-02-10" }, "Save cost");
+  await form(a, "Add a cost", { Type: "Customs", Amount: "50", Date: "2026-02-10" }, "Save cost");
+  await form(a, "Finalize landed cost");
+  await go(a, `/admin/shipments/${shipId}`, "a-shipment");
+  check(
+    "landed cost is final",
+    (await sql`select status, total_minor from landed_cost_runs where status = 'final'`).length === 1,
+  );
+  const [bill] = await sql`select id, status from supplier_bills`;
+  check("the bill for 100 is on hold", bill!.status === "on_hold");
+  await go(a, `/admin/bills/${bill!.id}`);
+  await form(a, "Ask for credit", { Reason: "5 broken" }, "Create credit note");
+  await form(a, "Approve credit");
+  await form(a, "Approve for payment");
+  await form(
+    a,
+    "Record a payment you made",
+    { "Paid on": "2026-03-01", "How it was paid": "Bank wire", "Bank reference": "UTR2" },
+    "Record payment",
+  );
+  await go(a, `/admin/bills/${bill!.id}`, "a-bill");
+  check("the bill is paid in full", (await sql`select status from supplier_bills`)[0]!.status === "paid");
+  await go(s, "/supplier/payments", "m-payments");
+  check("the supplier sees both payments", (await s.locator("tbody tr").count()) === 2);
+  await go(a, "/admin/pricing");
+  await a.getByLabel("Price, or empty for a suggestion").fill("19.99");
+  await a.getByRole("button", { name: "Work it out" }).click();
+  await a.getByText("break-even price").waitFor();
+  await a.screenshot({ path: `${OUT}/a-pricing.png`, fullPage: true });
+  await a.getByRole("button", { name: "Set price to $19.99" }).click();
+  await a.getByText("Price set to $19.99").waitFor();
+  await go(a, `/admin/products/${v!.product_id}`);
+  await form(
+    a,
+    "Edit product",
+    { "Import compliance": "Cleared", Status: "Active", Description: "Carved and painted by hand." },
+    "Save product",
+  );
+  await go(a, "/admin/shopify");
+  await form(a, "Link", { Location: "Phoenix" });
+  await form(a, "Turn on order messages");
+  check(
+    "Shopify messages point here",
+    providers.webhooks.every((w) => w.uri === `${APP}/api/v1/webhooks/shopify`) && providers.webhooks.length === 8,
+  );
+  await form(a, "Publish");
+  await a.waitForTimeout(1500);
+  const live = [...providers.products.values()][0];
+  check(
+    "published with 95 in stock and a photo",
+    live?.files?.length === 1 && [...providers.available.values()][0] === 95,
+    live,
+  );
+  await go(a, "/admin/shopify", "a-shopify");
+  const order = providers.placeOrder({
+      variantId: live!.variants[0].id,
+      sku: "KON-DOLL",
+      quantity: 2,
+      unit: 1999,
+      shipping: 500,
+      tax: 344,
+      fee: 171,
+    }),
+    hook = (topic: string, id?: string, secret?: string) => {
+      const m = providers.webhook(topic, { id: Number(order.id.split("/").pop()) }, secret, id);
+      return fetch(`${APP}/api/v1/webhooks/shopify`, { method: "POST", ...m }).then((r) => r.status);
+    };
+  check("a forged Shopify message is refused", (await hook("orders/create", "x", "wrong")) === 401);
+  check(
+    "Shopify messages are accepted",
+    (await Promise.all([hook("orders/create", "w1"), hook("orders/create", "w1"), hook("orders/paid", "w2")])).every(
+      (x) => x === 200,
+    ),
+  );
+  await a.waitForTimeout(2000);
+  check(
+    "one order, 93 free on both sides",
+    (await sql`select count(*)::int as n from orders`)[0]!.n === 1 &&
+      (await sql`select available from variant_stock`)[0]!.available === 93 &&
+      [...providers.available.values()][0] === 93,
+  );
+  await go(a, "/admin/orders", "a-orders");
+  await a.getByRole("link", { name: order.name }).click();
+  await a.waitForURL(/orders\/[0-9a-f-]{36}/);
+  const orderPath = new URL(a.url()).pathname,
+    orderId = orderPath.split("/").pop()!;
+  await form(a, "Start picking");
+  const pick = await a.request.get(`${APP}/api/v1/orders/picking-list?id=${orderId}`);
+  writeFileSync(`${OUT}/pick.pdf`, await pick.body());
+  await form(a, "Picked, start packing");
+  await form(a, "Pack a parcel", {}, "Parcel is packed");
+  await form(
+    a,
+    "Ship this parcel",
+    {
+      Carrier: "USPS",
+      "Tracking number": "94001",
+      "Tracking link (optional)": "https://tools.usps.com/x",
+      "What the label cost, USD": "5",
+    },
+    "Mark as shipped",
+  );
+  await a.waitForTimeout(1500);
+  check("Shopify has the tracking number", order.fulfillments[0]?.trackingInfo[0].number === "94001");
+  await a.reload();
+  await form(a, "Mark delivered");
+  await go(a, orderPath, "a-order");
+  const inv = await a.request.get(`${APP}/api/v1/orders/${orderId}/invoice`);
+  check("customer invoice PDF", inv.ok());
+  writeFileSync(`${OUT}/invoice.pdf`, await inv.body());
+  const csv = await (await a.request.get(`${APP}/api/v1/orders/export`)).text();
+  check("orders CSV", csv.includes("94001") && csv.includes("Phoenix"));
+  await form(a, "Open a return", { Reason: "Changed mind", Quantity: "1" }, "Save return");
+  await form(a, "Approve return");
+  await form(a, "It arrived");
+  await form(a, "Inspect", {}, "Save inspection");
+  await form(a, "Refund", { "Amount, up to $48.42": "19.99" }, "Refund through Shopify");
+  await a.waitForTimeout(1500);
+  check("refund confirmed by Shopify", (await sql`select status from refunds`)[0]!.status === "completed");
+  check("the scheduler needs its key", (await fetch(`${APP}/api/v1/jobs/frequent`)).status === 401);
+  const run = await fetch(`${APP}/api/v1/jobs/daily`, { headers: { authorization: "Bearer cron-secret-for-tests" } });
+  check("the scheduler runs", run.ok);
+  const waiting = await sql`select type, status, error_history from financial_events where status <> 'delivered'`;
+  check("Books confirmed every event", waiting.length === 0, waiting);
+  const dead = await sql`select type, status, error_history from outbox where status <> 'delivered'`;
+  check("nothing is stuck", dead.length === 0, JSON.stringify(dead));
+  for (const [path, shot] of [
+    ["/admin", "a-home"],
+    ["/admin/reports", "a-reports"],
+    ["/admin/books", "a-books"],
+    ["/admin/inventory", "a-inventory"],
+    ["/admin/inventory?low=moves", "a-moves"],
+    ["/admin/audit", "a-audit"],
+    ["/admin/settings", "a-settings"],
+    ["/admin/products", "a-products"],
+    ["/admin/suppliers", "a-suppliers"],
+    [`/admin/suppliers/${sup!.id}`, "a-supplier"],
+    [poUrl, "a-po"],
+    ["/admin/returns", "a-returns"],
+    ["/admin/sourcing", "a-sourcing"],
+    ["/admin/customers", "a-customers"],
+    ["/admin/payments", "a-payments"],
+    ["/admin/proposals?status=approved", "a-proposals"],
+    [`/admin/products/${v!.product_id}`, "a-product"],
+  ] as const)
+    await go(a, path, shot);
+  await go(s, `/supplier/purchase-orders/${poId}`, "m-po");
+  await s.locator("button", { hasText: "Sign out" }).click();
+  await s.waitForURL(/login/);
+  await login(s, "owner@angadi.test", "owner-password-1");
+  for (const [path, shot] of [
+    ["/admin", "m-admin"],
+    [orderPath, "m-order"],
+    ["/admin/inventory", "m-inventory"],
+  ] as const)
+    await go(s, path, shot);
+  await a.goto(`${APP}/admin/sourcing/00000000-0000-0000-0000-000000000000`);
+  check("a missing record shows a clear page", await a.getByText("This page is not here").isVisible());
+} catch (e) {
+  problems.push(String((e as Error).stack));
+  await a.screenshot({ path: `${OUT}/error-admin.png`, fullPage: true });
+  await s.screenshot({ path: `${OUT}/error-supplier.png`, fullPage: true });
+}
+console.log(`\n${passed} checks passed.`);
+if (problems.length) console.log("Problems:\n" + problems.join("\n"));
+const errors = log.split("\n").filter((l) => l.includes('"error"'));
+if (errors.length) console.log("Server errors:\n" + errors.join("\n"));
+await browser.close();
+server.kill();
+providers.stop();
+await sql.end();
+process.exit(problems.length || errors.length ? 1 : 0);
