@@ -22,6 +22,10 @@ Applying a migration, deleting data, changing account settings, buying a label o
 
 `/api/v1` route, then controllers, services, repositories, database. SQL lives only in `src/repositories`. Writes check the role and the owner in the service. Stock changes only through `inventory_movements`. Calls to outside systems go through the outbox, never inside a transaction. Applied migrations are never edited; add a new file.
 
+## Screens
+
+`docs/DESIGN.md` is the source of truth for every screen. The `ui-ux-pro-max` skill is only for UX and accessibility checks: ignore its colors, fonts and styles, and never run it with `--design-system` or `--persist`, even though the skill calls that step required.
+
 ## Before every commit
 
 `npm run format:check && npm run lint && npm run typecheck && npm test`, and `npm run test:e2e` when a screen or an integration changed.
