@@ -83,6 +83,18 @@ describe("the readiness check", () => {
     await w.sql`update products set category_id = (select id from categories limit 1)`;
     expect(await look()).toEqual([expect.objectContaining({ outcome: "passed" })]);
   });
+  it("names each size of one product by itself", async () => {
+    const [p] =
+      await w.sql`insert into products (name, category_id) select 'Two sizes', id from categories limit 1 returning id`;
+    for (const sku of ["TWO-S", "TWO-M"])
+      await w.sql`insert into variants (product_id, sku, title) values (${p!.id}, ${sku}, ${sku})`;
+    await w.sql`update products set web_status = 'published', site_mode = 'sell' where id = ${p!.id}`;
+    const { results } = await boss("POST", "/readiness/runs", { kind: "website" });
+    expect(results.filter((x: Result) => x.check_key === "no_price").map((x: Result) => x.entity_name)).toEqual([
+      "TWO-M",
+      "TWO-S",
+    ]);
+  });
   it("is for administrators", async () => {
     const seller = await w.staff("seller@alankara.test", ["sales"]);
     for (const [m, p] of [

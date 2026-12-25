@@ -1,6 +1,7 @@
 /**
  * Browser test of the built app: supplier invitation to payment record, then a Shopify order to delivery.
- * At the same time a second copy without Shopify, a practice shop, is used from new product to delivered website order.
+ * At the same time a second copy without Shopify, a practice shop, is used from new product to delivered website order,
+ * and at the end every button of it is pressed.
  * Shopify, Books, email, sign-in and storage are played by tests/support/providers.ts.
  * Needs: npm run build is done by this script. TEST_DATABASE_URL points at a Postgres server where databases can be created.
  */
@@ -12,9 +13,12 @@ import { chromium, type Page } from "playwright";
 import { freshDatabase } from "../../apps/api/tests/support/database";
 import { Providers, SECRET, SHOP } from "../../apps/api/tests/support/providers";
 import { buying } from "./buying";
+import { buttons } from "./buttons";
 import { catalog } from "./catalog";
 import { assistant } from "./assistant";
 import { guiding } from "./guiding";
+import { interactions } from "./interactions";
+import { readiness } from "./readiness";
 import { reveal } from "./menu";
 import { purchasing } from "./purchasing";
 import { website } from "./website";
@@ -64,8 +68,8 @@ const ENV = {
     AI_API_KEY: "sk-ai-test",
   },
 } as unknown as Record<"web" | "api", NodeJS.ProcessEnv>;
-const { SHOPIFY_SHOP, SHOPIFY_CLIENT_ID, SHOPIFY_CLIENT_SECRET, ...noShopify } = ENV.api;
-void [SHOPIFY_SHOP, SHOPIFY_CLIENT_ID, SHOPIFY_CLIENT_SECRET];
+const { SHOPIFY_SHOP, SHOPIFY_CLIENT_ID, SHOPIFY_CLIENT_SECRET, BOOKS_EVENTS_URL, ...noShopify } = ENV.api;
+void [SHOPIFY_SHOP, SHOPIFY_CLIENT_ID, SHOPIFY_CLIENT_SECRET, BOOKS_EVENTS_URL];
 const ENV2 = {
   web: { ...ENV.web, API_URL: API2 },
   api: { ...noShopify, DATABASE_URL: url2, API_URL: API2, APP_URL: APP2 },
@@ -226,6 +230,9 @@ const shop = async () => {
     ]);
     await guiding(p, APP2, check);
     await assistant(p, APP2, check, (replies) => (providers.ai.script = replies));
+    await interactions(p, APP2, check);
+    await readiness(p, APP2, check);
+    await buttons(p, APP2, check);
   } catch (e) {
     problems.push(`Practice shop: ${(e as Error).stack}`);
     await p.screenshot({ path: `${OUT}/error-shop.png`, fullPage: true });

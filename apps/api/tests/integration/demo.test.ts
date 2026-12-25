@@ -33,6 +33,7 @@ describe("sample data", () => {
     await w.sql`update businesses set is_demo = true`;
   });
   it("shows what it would make", async () => {
+    expect(await boss("GET", "/demo")).toMatchObject({ is_demo: true, problem: "", batches: [] });
     const p = await boss("POST", "/demo/preview", {});
     const n = Object.fromEntries(p.counts.map((c: { label: string; count: number }) => [c.label, c.count]));
     expect(n).toMatchObject({

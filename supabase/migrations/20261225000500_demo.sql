@@ -52,7 +52,8 @@ create table public.readiness_results (
   fix_path text not null default '',
   -- For a scenario: who, where, what was entered, what was expected and what happened.
   evidence jsonb not null default '{}',
-  primary key (run_id, check_key, entity_type, entity_id)
+  -- Two sizes of one product are two rows.
+  primary key (run_id, check_key, entity_type, entity_id, entity_name)
 );
 
 do $$ declare t text; begin

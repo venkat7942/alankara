@@ -33,7 +33,7 @@ const batchOf = async (id: string) => {
 export async function overview() {
   const { is_demo, batches, warehouses, categories } = await ask(async (tx) => ({
     is_demo: (await business(tx)).is_demo,
-    batches: await base.list(tx, "demo_batches", {}, "created_at desc"),
+    batches: await base.list(tx, "demo_batches", {}, "created_at", true),
     warehouses: await base.list(tx, "warehouses", {}, "name"),
     categories: await base.list(tx, "categories", { slug: [...new Set(SAMPLES.map((p) => p.category))] }, "name"),
   }));

@@ -11,7 +11,7 @@ export default async function DemoData({ searchParams }: { searchParams: Promise
     id = one(await searchParams, "batch"),
     open = d.batches.find((b) => b.id === id),
     records = open && (await api.get("/demo/batches/:id", { id: open.id })),
-    live = d.batches.filter((b) => b.status !== "removed");
+    live = d.batches.filter((b) => b.status !== "reset");
   return (
     <div className="stack wide">
       <Head title="Demo data" />

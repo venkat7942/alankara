@@ -286,22 +286,23 @@ const CHECKS: Check[] = [
     role: "Sales",
     fix: at("/admin/products"),
     run: async () => {
-      const r = await all(),
-        wrong: string[] = [];
-      for (const p of r.products) {
-        const page = await site.product(p.slug),
-          sku = "variants" in page ? page.variants[0]?.sku : undefined;
-        if (
-          !sku ||
-          !(await site.catalog(site.queryOf(new URLSearchParams({ q: sku })))).products.some((x) => x.id === p.id)
-        )
-          wrong.push(p.name);
+      const wrong: string[] = [];
+      let tried = 0;
+      for (let page = 1, pages = 1; page <= pages; page++) {
+        const r = await site.catalog(site.queryOf(new URLSearchParams({ page: String(page) })));
+        pages = r.pages;
+        for (const p of r.products) {
+          tried++;
+          const full = await site.product(p.slug),
+            sku = "variants" in full ? full.variants[0]?.sku : undefined,
+            found = sku ? (await site.catalog(site.queryOf(new URLSearchParams({ q: sku })))).products : [];
+          if (!found.some((x) => x.id === p.id)) wrong.push(p.name);
+        }
       }
-      if (!r.products.length)
-        return { outcome: "not_tested", message: "Nothing is published, so there is nothing to search." };
+      if (!tried) return { outcome: "not_tested", message: "Nothing is published, so there is nothing to search." };
       return wrong.length
         ? failed(`Not found: ${wrong.join(", ")}.`)
-        : passed(`${r.products.length} products were searched for and found.`);
+        : passed(`${tried} products were searched for and found.`);
     },
   },
   {
