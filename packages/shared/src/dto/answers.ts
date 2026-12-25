@@ -2,6 +2,7 @@ import type { z } from "zod";
 import { assistantAnswers } from "./assistant";
 import { catalogAnswers } from "./catalog";
 import { buyerAnswers, siteAnswers, websiteAnswers } from "./site";
+import { demoAnswers, readinessAnswers } from "./demo";
 import { rows } from "./rows";
 import { me, staffAnswers } from "./staff";
 import { supplierAnswers } from "./supplier";
@@ -17,6 +18,9 @@ export const answers = {
   "/site/orders/:token": buyerAnswers["/site/orders/:token"],
   ...websiteAnswers,
   ...assistantAnswers,
+  ...readinessAnswers,
+  "/demo": demoAnswers["/demo"],
+  "/demo/batches/:id": demoAnswers["/demo/batches/:id"],
 };
 export type ReadPath = keyof typeof answers;
 export type Answer<P extends ReadPath> = z.output<(typeof answers)[P]>;

@@ -466,3 +466,19 @@ nav:has(> .stepper) {
 .halves:has(> .box) {
   align-items: start;
 }
+progress {
+  width: min(100%, 30rem);
+  height: 0.6rem;
+  accent-color: var(--green);
+}
+.check-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.check-list > li {
+  display: grid;
+  gap: 0.35rem;
+  padding: 0.8rem 0;
+  border-top: 1px solid var(--line);
+}

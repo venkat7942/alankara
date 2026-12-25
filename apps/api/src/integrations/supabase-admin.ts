@@ -64,6 +64,14 @@ export async function downloadUrls(paths: string[], seconds = 600): Promise<Reco
 export async function removeFile(path: string) {
   await files().remove([path]);
 }
+/** Puts a file the server made itself into private storage. */
+export async function putFile(path: string, body: Buffer, mime: string): Promise<void> {
+  const { error } = await files().upload(path, body, { contentType: mime, upsert: true });
+  if (error) throw unavailable("File storage");
+}
+export async function removeFiles(paths: string[]) {
+  if (paths.length) await files().remove(paths);
+}
 /** The bytes of a private file, for making smaller public copies on the server. */
 export async function readFile(path: string): Promise<Buffer | null> {
   const { data, error } = await files().download(path);

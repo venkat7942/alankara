@@ -1,6 +1,7 @@
 import type { Route } from "@/middleware/router";
 import assistant from "./assistant";
 import catalog from "./catalog";
+import demo from "./demo";
 import purchasing from "./purchasing";
 import clients from "./clients";
 import config from "./config";
@@ -25,4 +26,5 @@ export const routes: Route[] = [
   ...checkout,
   ...website,
   ...assistant,
+  ...demo,
 ];

@@ -66,6 +66,8 @@ const NO_KEYS = [
   "config",
   "site",
   "assistant",
+  "demo",
+  "readiness",
 ];
 /** Letting people in, setting prices, and moving or approving money are a person's decisions. */
 const PEOPLE_ONLY = new Set([

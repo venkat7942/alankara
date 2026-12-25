@@ -199,6 +199,27 @@ export interface Tables {
     phone: string;
     created_at: Date;
   };
+  demo_batches: {
+    id: string;
+    kind: string;
+    label: string;
+    options: Json;
+    status: string;
+    done: number;
+    total: number;
+    state: Json;
+    error: string;
+    locked_until: Date | null;
+    counts: Json;
+    created_by: string | null;
+    created_at: Date;
+    reset_at: Date | null;
+  };
+  demo_records: {
+    batch_id: string;
+    table_name: string;
+    record_id: string;
+  };
   documents: {
     id: string;
     owner_type: string;
@@ -705,6 +726,30 @@ export interface Tables {
     valid_until: string | null;
     notes: string;
     created_at: Date;
+  };
+  readiness_results: {
+    run_id: string;
+    check_key: string;
+    module: string;
+    title: string;
+    severity: string;
+    outcome: string;
+    entity_type: string;
+    entity_id: string;
+    entity_name: string;
+    message: string;
+    resolution: string;
+    role: string;
+    fix_path: string;
+    evidence: Json;
+  };
+  readiness_runs: {
+    id: string;
+    kind: string;
+    batch_id: string | null;
+    started_at: Date;
+    finished_at: Date | null;
+    created_by: string | null;
   };
   receipt_lines: {
     id: string;

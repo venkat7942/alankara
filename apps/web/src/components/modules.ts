@@ -85,7 +85,10 @@ export const MODULES: Module[] = [
   {
     label: "Reports",
     icon: "reports",
-    tabs: [{ href: "/admin/reports", label: "Reports", roles: MONEY }],
+    tabs: [
+      { href: "/admin/reports", label: "Reports", roles: MONEY },
+      { href: "/admin/reports/readiness", label: "Business readiness", roles: NOBODY_ELSE },
+    ],
   },
   {
     label: "Settings",
@@ -105,6 +108,7 @@ export const MODULES: Module[] = [
       { href: "/admin/settings/warehouses", label: "Warehouses" },
       { href: "/admin/settings/connections", label: "Connections" },
       { href: "/admin/settings/assistant", label: "Assistant" },
+      { href: "/admin/settings/demo", label: "Demo data", roles: NOBODY_ELSE },
       {
         href: "/admin/api-clients",
         label: "API clients",

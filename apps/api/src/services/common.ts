@@ -1,7 +1,7 @@
 import { settingsSchema, type Settings } from "@alankara/shared/dto/settings";
 import * as base from "@/repositories/base";
 import * as common from "@/repositories/common";
-import type { Tx } from "@/repositories/db";
+import { batchNow, type Tx } from "@/repositories/db";
 import type { Actor, Role } from "@alankara/shared/types/actor";
 import { forbidden, invalid, notFound } from "@/utilities/errors";
 import { toUsdMinor } from "@/utilities/money";
@@ -116,7 +116,16 @@ export async function recordFinancial(
   });
 }
 export async function queue(tx: Tx, destination: "shopify" | "email", type: string, key: string, payload: object) {
-  await base.insertOnce(tx, "outbox", { destination, type, idempotency_key: key, payload });
+  // Sample data is never sent anywhere. A later step on a sample order writes to a sample address, which is not real either.
+  const to = (payload as { to?: string }).to ?? "",
+    sample = batchNow() || /^sample\..*@example\.com$/.test(to);
+  await base.insertOnce(tx, "outbox", {
+    destination,
+    type,
+    idempotency_key: key,
+    payload,
+    ...(sample && { status: "cancelled" }),
+  });
 }
 export async function email(
   tx: Tx,

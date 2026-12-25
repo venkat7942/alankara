@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import postgres from "postgres";
 import { env } from "@/config/env";
 import type { Actor } from "@alankara/shared/types/actor";
@@ -19,10 +20,14 @@ export function database(): Sql {
     },
   }) as unknown as Sql);
 }
+/** Everything written inside is marked as part of this batch of sample data, so that it can be found and removed. */
+const sample = new AsyncLocalStorage<string>();
+export const inBatch = <T>(batchId: string, fn: () => Promise<T>): Promise<T> => sample.run(batchId, fn);
+export const batchNow = () => sample.getStore() ?? "";
 /** Runs a change in one transaction, stamped with who made it. Services must check permission first. */
 export function write<T>(actor: Actor, fn: (tx: Tx) => Promise<T>): Promise<T> {
   return database().begin(async (tx) => {
-    await tx`select set_config('app.actor_id', ${actor.userId ?? ""}, true), set_config('app.actor_label', ${actor.label}, true)`;
+    await tx`select set_config('app.actor_id', ${actor.userId ?? ""}, true), set_config('app.actor_label', ${actor.label}, true), set_config('app.demo_batch', ${batchNow()}, true)`;
     return fn(tx as Tx);
   }) as Promise<T>;
 }

@@ -1645,3 +1645,79 @@ The helper of the website. It knows published content only.
 Access: Anyone.
 
 Body: `{ messages: list of { role: "user" or "assistant", text: string } }`
+
+## GET /demo
+
+Sample data in a practice database.
+
+Access: admin.
+
+## POST /demo/preview
+
+What a set of sample data would hold.
+
+Access: admin.
+
+Body: `{ categories?: list of string, products?: integer, suppliers?: integer, max_variants?: integer, price_min_minor?: integer or null, price_max_minor?: integer or null, stock_min?: integer, stock_max?: integer, warehouse_id?: uuid or null, publication?: "mixed" or "all" or "drafts", customers?: integer, orders?: integer, days?: integer, purchase_orders?: integer, quick_purchases?: integer, bills?: integer, shipments?: integer, receipts?: integer, returns?: integer, disputes?: integer, images?: boolean, failed?: boolean }`
+
+## POST /demo/batches
+
+Start a set of sample data.
+
+Access: admin.
+
+Body: `{ id: uuid, options: { categories?: list of string, products?: integer, suppliers?: integer, max_variants?: integer, price_min_minor?: integer or null, price_max_minor?: integer or null, stock_min?: integer, stock_max?: integer, warehouse_id?: uuid or null, publication?: "mixed" or "all" or "drafts", customers?: integer, orders?: integer, days?: integer, purchase_orders?: integer, quick_purchases?: integer, bills?: integer, shipments?: integer, receipts?: integer, returns?: integer, disputes?: integer, images?: boolean, failed?: boolean } }`
+
+## POST /demo/batches/:id/continue
+
+Make the next part of the sample data.
+
+Access: admin.
+
+## GET /demo/batches/:id
+
+The records a set made.
+
+Access: admin.
+
+## POST /demo/batches/:id/reset
+
+Remove the records of a set, and nothing else.
+
+Access: admin.
+
+Body: `{ with?: list of string }`
+
+## GET /readiness
+
+Earlier readiness checks and simulations.
+
+Access: admin.
+
+## POST /readiness/runs
+
+Check the business. Nothing is changed.
+
+Access: admin.
+
+Body: `{ kind?: "all" or "website" or "inventory" or "orders" or "finance" }`
+
+## GET /readiness/runs/:id
+
+One check with its results.
+
+Access: admin.
+
+## POST /readiness/simulations
+
+Start the business simulation in a practice database.
+
+Access: admin.
+
+Body: `{ id: uuid, scenarios?: list of integer }`
+
+## POST /readiness/simulations/:id/continue
+
+Play the next scenarios.
+
+Access: admin.
