@@ -75,7 +75,9 @@ it("a visitor never receives a cost, a supplier, a margin or a note", async () =
     (await call(null, "GET", "/site/home")).data,
     (await call(null, "GET", "/site/shop")).data,
   ]);
-  expect(text).not.toMatch(/cost|supplier|margin|compliance|min_price|safety|on_hand|hs_code|4200/i);
+  // A random id can contain 4200, the unit cost used in this file, so ids are taken out first.
+  const seen = text.replace(/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/g, "");
+  expect(seen).not.toMatch(/cost|supplier|margin|compliance|min_price|safety|on_hand|hs_code|4200/i);
 });
 it("the website's database role can read published views and nothing else", async () => {
   await expect(readPublic((tx) => tx`select * from products`)).rejects.toThrow(/permission denied/);
