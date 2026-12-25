@@ -66,6 +66,8 @@ All values live in one file, `apps/web/src/app/tokens.css`. No other file may co
 | `--green`     | `#17693f` | Success text, finished steps                    | 6.71:1 on white    |
 | `--kumkum`    | `#b5123a` | Errors, danger, sale price, cart count          | 6.75:1 on white    |
 
+Ring charts have their own four colors, checked together for color blindness on white: `--ring-wait` `#c98708`, `--ring-move` `#7a4a86`, `--ring-done` `#4aa172`, `--ring-stop` `#a00f33`. `--edge` marks the part that is still quiet. They are never used for text.
+
 ### Type
 
 Headings use Tiro Telugu, regular weight. Everything else uses Anek Telugu. Amounts, quantities and dates in columns use tabular figures, so digits line up.
@@ -176,33 +178,36 @@ Anek Telugu leaves room below the line for Telugu vowel signs, so Latin text sit
 
 Pages are assembled only from these components, which live in `apps/web/src/components`. A page never writes its own button, table, status label or form.
 
-| Component                | Use it for                                               | Rules                                                                                                  |
-| ------------------------ | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `Shell`                  | Frame of every admin and supplier page                   | Brinjal side navigation from 1000 px, a scrolling row on top below that. Only links the person may use |
-| `Head`                   | Top of every page                                        | Back link, title, status, then page actions on the right                                               |
-| `Button` (new)           | Every action                                             | Variants `main`, `plain`, `danger`; sizes 44 and 36 px                                                 |
-| `ActionForm`             | Every form and every action that saves                   | Closed forms open in place. Shows its own result message                                               |
-| `Field`                  | Every input                                              | Visible label above, help text below, error under the input                                            |
-| `Status`                 | Every state of a record                                  | One mapping, below. Always words, never color alone                                                    |
-| `Steps`                  | Records that follow a path, such as an order or shipment | Current step in bold with `aria-current`                                                               |
-| `Table`                  | Every list                                               | Text left, numbers right, one link per row on the record number                                        |
-| `Tabs` and `Find`        | Filter and search above a list                           | Tabs first, then search. The filter stays in the web address                                           |
-| `Pages`                  | Long lists                                               | Previous, page number, Next                                                                            |
-| `Facts`                  | Short details of one record                              | Label above value. Empty values are hidden                                                             |
-| `Section`                | A titled group on a page                                 | One h2, 32 px above                                                                                    |
-| `Stats` (new)            | Dashboard numbers                                        | Number first, then plain words. Every tile links to its list                                           |
-| `Trail`                  | History of a record                                      | Newest first: what changed, who, when                                                                  |
-| `Documents` and `Upload` | Files and photos                                         | Shows the size limit before upload and each file’s progress                                            |
-| `ConfirmDialog` (new)    | Actions that cannot be undone, or that spend money       | Replaces `window.confirm`                                                                              |
-| `Notice` (new)           | Page-level message                                       | Good, waiting or problem. One at a time                                                                |
-| `Empty` (new)            | A list with nothing in it                                | Says what will appear here and offers the next action                                                  |
-| `ProductCard`            | Storefront product                                       | 4:5 photo, title, price. The whole card is one link                                                    |
-| `Totals`                 | Cart, checkout, order, invoice                           | Same line order everywhere: items, discount, shipping, tax, total                                      |
-| `Chat`                   | Customer messages, in the account and in admin           | Own messages on the right in brinjal                                                                   |
+| Component                | Use it for                                               | Rules                                                                                                                                                                                                                    |
+| ------------------------ | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `Shell`                  | Frame of every admin and supplier page                   | Eight modules with an icon and a word: brinjal side navigation from 1000 px, a scrolling row on top below that. The tabs of the open module sit above the page. `modules.ts` decides both. Only links the person may use |
+| `Head`                   | Top of every page                                        | Back link, title, status, then page actions on the right                                                                                                                                                                 |
+| `Button` (new)           | Every action                                             | Variants `main`, `plain`, `danger`; sizes 44 and 36 px                                                                                                                                                                   |
+| `ActionForm`             | Every form and every action that saves                   | Closed forms open in place. Shows its own result message                                                                                                                                                                 |
+| `Field`                  | Every input                                              | Visible label above, help text below, error under the input                                                                                                                                                              |
+| `Status`                 | Every state of a record                                  | One mapping, below. Always words, never color alone                                                                                                                                                                      |
+| `Steps`                  | Records that follow a path, such as an order or shipment | A line through numbered dots: a tick for done, brinjal for now, with `aria-current`. On a phone, a path of six or more steps shows only its dots, and the status beside the title names the step                         |
+| `Table`                  | Every list                                               | Text left, numbers right, one link per row on the record number                                                                                                                                                          |
+| `Tabs` and `Find`        | Filter and search above a list                           | Tabs first, then search. The filter stays in the web address                                                                                                                                                             |
+| `Pages`                  | Long lists                                               | Previous, page number, Next                                                                                                                                                                                              |
+| `Facts`                  | Short details of one record                              | Label above value. Empty values are hidden                                                                                                                                                                               |
+| `Section`                | A titled group on a page                                 | One h2, 32 px above                                                                                                                                                                                                      |
+| `Stats` (new)            | Dashboard numbers                                        | Number first, then plain words. Every tile links to its list                                                                                                                                                             |
+| `Ring`                   | Parts of one whole on the dashboard                      | At most four parts. The list beside it says the same in words and numbers, and each line opens its records                                                                                                               |
+| `Icon`                   | Next to a module or a main number                        | Line icons on a 24 unit grid, always with a word beside them                                                                                                                                                             |
+| `Trail`                  | History of a record                                      | Newest first: what changed, who, when                                                                                                                                                                                    |
+| `Documents` and `Upload` | Files and photos                                         | Shows the size limit before upload and each file’s progress                                                                                                                                                              |
+| `ConfirmDialog` (new)    | Actions that cannot be undone, or that spend money       | Replaces `window.confirm`                                                                                                                                                                                                |
+| `Notice` (new)           | Page-level message                                       | Good, waiting or problem. One at a time                                                                                                                                                                                  |
+| `Empty` (new)            | A list with nothing in it                                | Says what will appear here and offers the next action                                                                                                                                                                    |
+| `ProductCard`            | Storefront product                                       | 4:5 photo, title, price. The whole card is one link                                                                                                                                                                      |
+| `Totals`                 | Cart, checkout, order, invoice                           | Same line order everywhere: items, discount, shipping, tax, total                                                                                                                                                        |
+| `Chat`                   | Customer messages, in the account and in admin           | Own messages on the right in brinjal                                                                                                                                                                                     |
 
 ### Buttons
 
 - One `main` button per section. Everything else is `plain`.
+- On a record, the next step of its path is the `main` button, also when it opens a form (`tone="main"`).
 - The label says what happens: “Send to supplier”, not “Submit”.
 - `danger` is outlined in kumkum, never solid, and sits last in the row.
 - Leave at least 8 px between buttons.
@@ -252,28 +257,33 @@ This changes today’s map in three ways. Failed turns red. Draft, Estimated, Pi
 
 Six patterns cover every screen. Pick one before designing a new page, and keep its order of parts.
 
-| Pattern   | Parts, top to bottom                                                                                             | Screens                                                                                                                                                 |
-| --------- | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Dashboard | Head, filters, Needs action, money, right now, two short tables                                                  | Admin home, supplier home, reports                                                                                                                      |
-| List      | Head with one main action, Tabs, Find, Table, Pages                                                              | Suppliers, proposals, sourcing, purchase orders, bills, payments, shipments, products, inventory, orders, customers, returns, Books sync, audit history |
-| Record    | Head with status, Steps, actions, Facts, sections in the wide column, documents and history in the narrow column | One supplier, proposal, purchase order, bill, shipment, product, order                                                                                  |
-| Form      | Head with back link, one open ActionForm, reference table below                                                  | New purchase order, new shipment, business profile, pricing, Shopify, settings                                                                          |
-| Gate      | Centered column up to 560 px, brand, one form                                                                    | Sign in, set password, supplier registration                                                                                                            |
-| Shop      | Header, content, footer, product photos first                                                                    | Home, category, product, cart, checkout, tracking, account, invoice, policies                                                                           |
+| Pattern   | Parts, top to bottom                                                                                              | Screens                                                                                                                                                 |
+| --------- | ----------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Dashboard | Head, warehouse and period, six main numbers with icons, two rings, best sellers and reorder, Needs action, money | Admin home, supplier home, reports                                                                                                                      |
+| List      | Head with one main action, Tabs, Find, Table, Pages                                                               | Suppliers, proposals, sourcing, purchase orders, bills, payments, shipments, products, inventory, orders, customers, returns, Books sync, audit history |
+| Record    | Head with status, Steps, actions, Facts, sections in the wide column, documents and history in the narrow column  | One supplier, proposal, purchase order, bill, shipment, product, order                                                                                  |
+| Form      | Head with back link, one open ActionForm, reference table below                                                   | New purchase order, new shipment, business profile, pricing, Shopify, settings                                                                          |
+| Gate      | Centered column up to 560 px, brand, one form                                                                     | Sign in, set password, supplier registration                                                                                                            |
+| Shop      | Header, content, footer, product photos first                                                                     | Home, category, product, cart, checkout, tracking, account, invoice, policies                                                                           |
 
 ### Admin and supplier portal
 
 The supplier portal is the same shell with fewer links, not a second design. A purchase order looks the same to the buyer and the supplier. Only the actions differ.
 
-The admin has 19 links, which is too many to scan as one list. Group them under four headings and hide any group the role cannot use:
+The admin has eight modules. Each opens as tabs, and a tab may hold two parts. The same list lives in `apps/web/src/components/modules.ts`, which hides what a role cannot use. A module keeps the name of the job, so a person never has to know which screen came first.
 
-| Group        | Links                                                                                                         |
-| ------------ | ------------------------------------------------------------------------------------------------------------- |
-| (no heading) | Home                                                                                                          |
-| Buying       | Suppliers, Product proposals, Sourcing, Purchase orders, Supplier bills, Supplier payments, Inbound shipments |
-| Stock        | Products, Inventory, Pricing                                                                                  |
-| Selling      | Shopify, Orders, Customers, Returns and refunds                                                               |
-| Office       | Books sync, Reports, Audit history, Settings                                                                  |
+| Module    | Tabs                                                                                                                     |
+| --------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Dashboard | (one page)                                                                                                               |
+| Orders    | Orders, Returns, Customers                                                                                               |
+| Suppliers | Suppliers, Ideas and quotes (Quotes, Supplier proposals), Purchase orders, Inbound, Bills and payments (Bills, Payments) |
+| Inventory | Catalog, Stock, Pricing                                                                                                  |
+| Logistics | Book, Dispatch, Track, Delivered                                                                                         |
+| Shopify   | Products, Messages, Setup                                                                                                |
+| Reports   | (one page)                                                                                                               |
+| Settings  | Business, Warehouses, Connections, API clients (Clients, API reference), Books sync, History                             |
+
+Three kinds of choice look different on purpose: **tabs** are underlined and change the page, **parts** are joined buttons and change the page inside a tab, and **filters** are pills and only narrow the list.
 
 ### Storefront
 

@@ -1,5 +1,5 @@
-import Link from "next/link";
-import { Find, Head, money, one, pageOf, Pages, Status, Table, Tabs, time, type Search } from "@/components/ui";
+import OrderTable from "@/components/OrderTable";
+import { Find, Head, one, pageOf, Pages, Tabs, type Search } from "@/components/ui";
 import { api } from "@/client/api";
 import { staffPage } from "@/client/session";
 export const metadata = { title: "Orders" };
@@ -45,42 +45,7 @@ export default async function Orders({ searchParams }: { searchParams: Promise<S
         ]}
       />
       <Find value={q} label="Order, customer or tracking number" keep={{ status }} />
-      <Table
-        rows={rows}
-        id={(o) => o.id}
-        empty="No orders here. Paid Shopify orders appear by themselves."
-        columns={[
-          {
-            label: "Order",
-            cell: (o) => (
-              <>
-                <Link href={`/admin/orders/${o.id}`}>{o.external_name || o.number}</Link>
-                <br />
-                <span className="soft">{o.external_name && o.number}</span>
-              </>
-            ),
-          },
-          { label: "Customer", cell: (o) => o.customer },
-          {
-            label: "Status",
-            cell: (o) => (
-              <>
-                <Status value={o.status} />
-                {o.exception && (
-                  <>
-                    <br />
-                    <span className="error small">{o.exception}</span>
-                  </>
-                )}
-              </>
-            ),
-          },
-          { label: "Payment", cell: (o) => <Status value={o.payment_status} /> },
-          { label: "Units", right: true, cell: (o) => o.units },
-          { label: "Total", right: true, cell: (o) => money(o.total_minor, o.currency) },
-          { label: "Placed", cell: (o) => time(o.placed_at) },
-        ]}
-      />
+      <OrderTable rows={rows} empty="No orders here. Paid Shopify orders appear by themselves." />
       <Pages path="/admin/orders" search={s} more={more} />
     </div>
   );

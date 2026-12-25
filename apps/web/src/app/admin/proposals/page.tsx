@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Find, Head, money, one, pageOf, Pages, Status, Table, Tabs, Thumb, type Search } from "@/components/ui";
 import { api } from "@/client/api";
 import { staffPage } from "@/client/session";
-export const metadata = { title: "Product proposals" };
+export const metadata = { title: "Supplier proposals" };
 const SETS: Record<string, string[]> = {
   "": ["submitted", "negotiating"],
   approved: ["approved"],
@@ -18,7 +18,7 @@ export default async function Proposals({ searchParams }: { searchParams: Promis
   });
   return (
     <div className="stack">
-      <Head title="Product proposals" />
+      <Head title="Supplier proposals" />
       <Tabs
         path="/admin/proposals"
         name="status"

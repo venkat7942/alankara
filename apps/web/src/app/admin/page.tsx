@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { daysAgo, today } from "@alankara/shared/utilities/dates";
+import Icon from "@/components/Icon";
 import { choices } from "@/components/options";
-import { Head, one, Section, Table, usd, type Search } from "@/components/ui";
+import { Head, one, Ring, Section, Table, usd, type Search } from "@/components/ui";
 import { api } from "@/client/api";
 import { staffPage } from "@/client/session";
 
@@ -19,9 +20,10 @@ export default async function Home({ searchParams }: { searchParams: Promise<Sea
     supplier: id(one(s, "supplier")),
     warehouse: id(one(s, "warehouse")),
   };
-  const [{ figures: d, best, slow }, { categories, products, suppliers, ...o }] = await Promise.all([
+  const [{ figures: d, best, slow }, { categories, products, suppliers, ...o }, reorder] = await Promise.all([
       api.get("/dashboard", { query: f }),
       choices(),
+      api.get("/inventory/stock", { query: { low: 1 } }),
     ]),
     warehouses = o.warehouses.map((w) => ({ id: w.value, name: w.label }));
   const can = (...r: string[]) => actor.roles.some((x) => ["admin", "auditor", ...r].includes(x));
@@ -33,10 +35,33 @@ export default async function Home({ searchParams }: { searchParams: Promise<Sea
       {label}
     </Link>
   );
+  const main = (icon: string, n: string | number, label: string, href: string, alert = false) => (
+    <Link key={label} href={href} className={alert && n ? "alert" : ""}>
+      <Icon name={icon} />
+      <b>{n}</b>
+      {label}
+    </Link>
+  );
+  const low = d.stock_low! + d.stock_out!,
+    seesOrders = can("sales", "fulfillment", "finance"),
+    pick = (name: string, label: string, rows: { id: string; name: string }[], v: string | null) => (
+      <label key={name} className="field">
+        {label}
+        <select name={name} defaultValue={v ?? ""}>
+          <option value="">All</option>
+          {rows.map((r) => (
+            <option key={r.id} value={r.id}>
+              {r.name}
+            </option>
+          ))}
+        </select>
+      </label>
+    );
   return (
     <div className="stack wide">
-      <Head title="Home" />
-      <form className="fields">
+      <Head title="Dashboard" />
+      <form className="filters">
+        {pick("warehouse", "Warehouse", warehouses, f.warehouse)}
         <label className="field">
           From
           <input type="date" name="from" defaultValue={f.from} />
@@ -45,101 +70,60 @@ export default async function Home({ searchParams }: { searchParams: Promise<Sea
           To
           <input type="date" name="to" defaultValue={f.to} />
         </label>
-        <label className="field">
-          Category
-          <select name="category" defaultValue={f.category ?? ""}>
-            <option value="">All</option>
-            {categories.map((c) => (
-              <option key={c}>{c}</option>
-            ))}
-          </select>
-        </label>
-        {(
-          [
-            ["product", "Product", products, f.product],
-            ["supplier", "Supplier", suppliers, f.supplier],
-            ["warehouse", "Warehouse", warehouses, f.warehouse],
-          ] as const
-        ).map(([name, label, rows, v]) => (
-          <label key={name} className="field">
-            {label}
-            <select name={name} defaultValue={v ?? ""}>
-              <option value="">All</option>
-              {rows.map((r) => (
-                <option key={r.id} value={r.id}>
-                  {r.name}
-                </option>
-              ))}
-            </select>
-          </label>
-        ))}
-        <div style={{ alignSelf: "end" }}>
-          <button className="btn plain">Apply filters</button>
-        </div>
+        <button className="btn plain">Apply</button>
+        <details open={Boolean(f.category || f.product || f.supplier)}>
+          <summary className="link">More filters</summary>
+          <div className="fields">
+            {pick(
+              "category",
+              "Category",
+              categories.map((c) => ({ id: c, name: c })),
+              f.category,
+            )}
+            {pick("product", "Product", products, f.product)}
+            {pick("supplier", "Supplier", suppliers, f.supplier)}
+          </div>
+        </details>
       </form>
-      {can("sales", "finance", "fulfillment", "procurement", "warehouse") && (
-        <Section title="Needs action">
-          <div className="stats">
-            {can("procurement") && (
-              <>
-                {tile(d.suppliers_waiting!, "suppliers to review", "/admin/suppliers?status=under_review")}
-                {tile(d.proposals_waiting!, "proposals to review", "/admin/proposals")}
-              </>
-            )}
-            {tile(d.pending_pos!, "purchase orders in progress", "/admin/purchase-orders?status=open")}
-            {tile(d.in_transit!, "shipments on the way", "/admin/shipments?status=moving")}
-            {can("finance", "procurement") &&
-              tile(d.bills_waiting!, "bills to match or approve", "/admin/bills?status=waiting")}
-            {can("sales", "fulfillment", "finance") && (
-              <>
-                {tile(d.orders_today!, "orders today", "/admin/orders?day=today")}
-                {tile(d.to_fulfill!, "orders to fulfill", "/admin/orders?status=to_ship")}
-                {tile(d.order_exceptions!, "orders with a problem", "/admin/orders?problem=1", true)}
-                {tile(d.returns_open!, "open returns", "/admin/returns")}
-              </>
-            )}
-            {tile(d.low_stock!, "low-stock products", "/admin/inventory?low=1", true)}
-            {can("sales") && tile(d.to_publish!, "products not in Shopify", "/admin/shopify")}
-            {can("finance") && tile(d.books_waiting!, "events waiting for Books", "/admin/books?status=waiting")}
-            {can("finance", "sales") && tile(d.shopify_failures!, "Shopify or email failures", "/admin/shopify", true)}
-            {can("finance") && tile(d.books_failures!, "Books failures", "/admin/books?status=problem", true)}
-          </div>
+      <div className="stats main-stats">
+        {seesOrders && main("logistics", d.to_fulfill!, "orders to ship", "/admin/orders?status=to_ship")}
+        {main("suppliers", d.in_transit!, "shipments on the way", "/admin/shipments?status=moving")}
+        {main("low", low, "low-stock products", "/admin/inventory?low=1", true)}
+        {can("finance", "procurement") && main("bills", usd(d.bills_owed), "bills to pay", "/admin/bills?status=owed")}
+        {can("sales", "finance") && (
+          <>
+            {main("sales", usd(d.sales), "sales after refunds, before tax", report)}
+            {main("reports", usd(d.contribution), "profit after fees and shipping", report)}
+          </>
+        )}
+      </div>
+      <div className="halves">
+        {seesOrders && (
+          <Section title="Orders in this period">
+            <Ring
+              unit="orders"
+              parts={[
+                ["Waiting for payment", d.orders_unpaid!, "quiet", "/admin/orders?status=payment"],
+                ["To ship", d.orders_to_ship!, "wait", "/admin/orders?status=to_ship"],
+                ["On the way", d.orders_moving!, "move", "/admin/orders?status=shipped"],
+                ["Delivered", d.orders_delivered!, "done", "/admin/orders?status=delivered"],
+              ]}
+            />
+          </Section>
+        )}
+        <Section title="Stock now">
+          <Ring
+            unit="products"
+            parts={[
+              ["Enough", d.stock_ok!, "done", "/admin/inventory"],
+              ["Low", d.stock_low!, "wait", "/admin/inventory?low=1"],
+              ["Out of stock", d.stock_out!, "stop", "/admin/inventory?low=1"],
+            ]}
+          />
         </Section>
-      )}
-      {can("sales", "finance") && (
-        <Section title="Money in this period">
-          <div className="stats">
-            {tile(usd(d.sales), "sales after refunds, before tax", report)}
-            {tile(usd(d.gross_profit), "gross profit", report)}
-            {tile(usd(d.contribution), "contribution after fees and shipping", report)}
-            {tile(
-              d.sales! > 0 ? `${((d.contribution! / d.sales!) * 100).toFixed(1)}%` : "0%",
-              "contribution margin",
-              report,
-            )}
-            {tile(usd(d.refunds), "refunds, before tax", "/admin/returns")}
-            {tile(usd(d.purchases), "ordered from suppliers", "/admin/purchase-orders")}
-          </div>
-        </Section>
-      )}
-      <Section title="Right now">
-        <div className="stats">
-          {can("warehouse", "procurement", "finance", "sales", "fulfillment") && (
-            <>
-              {tile(d.on_hand!, "units on hand", "/admin/inventory")}
-              {tile(usd(d.value), "stock value at landed cost", "/admin/reports")}
-            </>
-          )}
-          {can("finance", "procurement") && (
-            <>
-              {tile(usd(d.advances), "supplier advances not used yet", "/admin/payments")}
-              {tile(usd(d.bills_owed), "owed on approved bills", "/admin/bills?status=owed")}
-            </>
-          )}
-        </div>
-      </Section>
-      {can("sales", "finance") && (
-        <div className="cols">
+      </div>
+      <div className="halves">
+        {can("sales", "finance") && (
           <Section title="Best sellers">
             <Table
               rows={best}
@@ -153,23 +137,82 @@ export default async function Home({ searchParams }: { searchParams: Promise<Sea
                 },
                 { label: "Units", right: true, cell: (r) => r.units },
                 { label: "Sales", right: true, cell: (r) => usd(r.sales) },
-                { label: "Contribution", right: true, cell: (r) => usd(r.contribution) },
+                { label: "Profit", right: true, cell: (r) => usd(r.contribution) },
               ]}
             />
           </Section>
-          <Section title="Slowest in stock">
-            <Table
-              rows={slow}
-              id={(r) => r.product_id}
-              empty="Nothing in stock."
-              columns={[
-                { label: "Product", cell: (r) => <Link href={`/admin/products/${r.product_id}`}>{r.name}</Link> },
-                { label: "Sold", right: true, cell: (r) => r.sold },
-                { label: "On hand", right: true, cell: (r) => r.on_hand },
-              ]}
-            />
-          </Section>
+        )}
+        <Section title="Reorder soon">
+          <Table
+            rows={reorder.rows.slice(0, 5)}
+            id={(r) => r.variant_id + r.warehouse}
+            empty="Nothing is low."
+            columns={[
+              { label: "Product", cell: (r) => <Link href={`/admin/products/${r.product_id}`}>{r.name}</Link> },
+              { label: "Free", right: true, cell: (r) => r.available },
+              { label: "On order", right: true, cell: (r) => r.incoming },
+            ]}
+          />
+          {reorder.rows.length > 5 && <Link href="/admin/inventory?low=1">See all low stock</Link>}
+        </Section>
+      </div>
+      <Section title="Needs action">
+        <div className="stats">
+          {can("procurement") && (
+            <>
+              {tile(d.suppliers_waiting!, "suppliers to review", "/admin/suppliers?status=under_review")}
+              {tile(d.proposals_waiting!, "proposals to review", "/admin/proposals")}
+            </>
+          )}
+          {tile(d.pending_pos!, "purchase orders in progress", "/admin/purchase-orders?status=open")}
+          {can("finance", "procurement") &&
+            tile(d.bills_waiting!, "bills to match or approve", "/admin/bills?status=waiting")}
+          {seesOrders && (
+            <>
+              {tile(d.orders_today!, "orders today", "/admin/orders?day=today")}
+              {tile(d.order_exceptions!, "orders with a problem", "/admin/orders?problem=1", true)}
+              {tile(d.returns_open!, "open returns", "/admin/returns")}
+            </>
+          )}
+          {can("sales") && tile(d.to_publish!, "products not in Shopify", "/admin/shopify")}
+          {can("finance") && tile(d.books_waiting!, "events waiting for Books", "/admin/books?status=waiting")}
+          {can("finance", "sales") &&
+            tile(d.shopify_failures!, "Shopify or email failures", "/admin/shopify/messages", true)}
+          {can("finance") && tile(d.books_failures!, "Books failures", "/admin/books?status=problem", true)}
         </div>
+      </Section>
+      <Section title="Money and stock">
+        <div className="stats">
+          {can("sales", "finance") && (
+            <>
+              {tile(usd(d.gross_profit), "gross profit", report)}
+              {tile(
+                d.sales! > 0 ? `${((d.contribution! / d.sales!) * 100).toFixed(1)}%` : "0%",
+                "contribution margin",
+                report,
+              )}
+              {tile(usd(d.refunds), "refunds, before tax", "/admin/returns")}
+              {tile(usd(d.purchases), "ordered from suppliers", "/admin/purchase-orders")}
+            </>
+          )}
+          {tile(d.on_hand!, "units on hand", "/admin/inventory")}
+          {tile(usd(d.value), "stock value at landed cost", report)}
+          {can("finance", "procurement") && tile(usd(d.advances), "supplier advances not used yet", "/admin/payments")}
+        </div>
+      </Section>
+      {can("sales", "finance") && (
+        <Section title="Slowest in stock">
+          <Table
+            rows={slow}
+            id={(r) => r.product_id}
+            empty="Nothing in stock."
+            columns={[
+              { label: "Product", cell: (r) => <Link href={`/admin/products/${r.product_id}`}>{r.name}</Link> },
+              { label: "Sold", right: true, cell: (r) => r.sold },
+              { label: "On hand", right: true, cell: (r) => r.on_hand },
+            ]}
+          />
+        </Section>
       )}
     </div>
   );

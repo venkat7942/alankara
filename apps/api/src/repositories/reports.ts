@@ -38,7 +38,7 @@ export async function dashboard(tx: Tx, f: Filters) {
   const sales = tx`${lineEconomics(tx, f)} select coalesce(round(sum(sales)), 0)::int8 as sales, coalesce(round(sum(sales - cogs)), 0)::int8 as gross_profit, coalesce(round(sum(sales - cogs - fees - label)), 0)::int8 as contribution, coalesce(round(sum(refunds)), 0)::int8 as refunds, count(distinct order_id)::int as orders, coalesce(sum(units), 0)::int as units from eco`;
   const wh = f.warehouse;
   const buying = tx`select
-    (select coalesce(sum(round(l.quantity * l.unit_cost_minor * p.fx_rate)), 0)::int8 from po_lines l join purchase_orders p on p.id = l.purchase_order_id where p.status not in ('draft','rejected','cancelled') and p.created_at::date between ${f.from}::date and ${f.to}::date ${f.supplier ? tx`and p.supplier_id = ${f.supplier}` : tx``} ${wh ? tx`and p.warehouse_id = ${wh}` : tx``} ${variantRule(tx, { ...f, supplier: null }, "variant_id")}) as purchases,
+    (select coalesce(sum(round(l.quantity * l.unit_cost_minor * p.fx_rate)), 0)::int8 from po_lines l join purchase_orders p on p.id = l.purchase_order_id where p.status not in ('draft','rejected','cancelled') and (p.created_at at time zone ${f.timezone})::date between ${f.from}::date and ${f.to}::date ${f.supplier ? tx`and p.supplier_id = ${f.supplier}` : tx``} ${wh ? tx`and p.warehouse_id = ${wh}` : tx``} ${variantRule(tx, { ...f, supplier: null }, "variant_id")}) as purchases,
     (select count(*)::int from purchase_orders p where p.status in ('approved','sent','accepted','in_procurement','ready_to_ship') ${f.supplier ? tx`and p.supplier_id = ${f.supplier}` : tx``} ${wh ? tx`and p.warehouse_id = ${wh}` : tx``}) as pending_pos,
     (select count(*)::int from shipments s where s.status in ('dispatched','in_transit','customs_clearance','released') ${f.supplier ? tx`and s.supplier_id = ${f.supplier}` : tx``} ${wh ? tx`and s.warehouse_id = ${wh}` : tx``}) as in_transit`;
   const owed = tx`select
@@ -46,6 +46,18 @@ export async function dashboard(tx: Tx, f: Filters) {
     (select coalesce(sum(round((b.total_minor - b.credited_minor - b.paid_minor) * b.fx_rate)), 0)::int8 from supplier_bills b where b.status in ('approved','partially_paid') ${f.supplier ? tx`and b.supplier_id = ${f.supplier}` : tx``}) as bills_owed,
     (select count(*)::int from supplier_bills b where b.status in ('submitted','matched','on_hold') ${f.supplier ? tx`and b.supplier_id = ${f.supplier}` : tx``}) as bills_waiting`;
   const shelf = tx`select coalesce(sum(s.on_hand), 0)::int as on_hand, coalesce(round(sum(s.on_hand * l.unit_cost_minor)), 0)::int8 as value from lot_stock s join lots l on l.id = s.lot_id join bins b on b.id = s.bin_id where true ${wh ? tx`and b.warehouse_id = ${wh}` : tx``} ${variantRule(tx, f, "variant_id")}`;
+  const flow = tx`select
+    count(*) filter (where status in ('received','payment_pending'))::int as orders_unpaid,
+    count(*) filter (where status in ('payment_confirmed','picking','packing','ready_to_ship'))::int as orders_to_ship,
+    count(*) filter (where status = 'shipped')::int as orders_moving,
+    count(*) filter (where status in ('delivered','closed'))::int as orders_delivered
+    from orders where (placed_at at time zone ${f.timezone})::date between ${f.from}::date and ${f.to}::date ${wh ? tx`and warehouse_id = ${wh}` : tx``}`;
+  // Only products that were in stock at least once: a new one is not "out".
+  const shelves = tx`select
+    count(*) filter (where free > level)::int as stock_ok,
+    count(*) filter (where free <= level and free > 0)::int as stock_low,
+    count(*) filter (where free <= 0)::int as stock_out
+    from (select v.reorder_level as level, coalesce(sum(s.available), 0) as free from variants v join variant_stock s on s.variant_id = v.id where v.active ${wh ? tx`and s.warehouse_id = ${wh}` : tx``} ${variantRule(tx, f, "v.id")} group by v.id) x`;
   const work = tx`select
     (select count(*)::int from orders where (placed_at at time zone ${f.timezone})::date = (now() at time zone ${f.timezone})::date and status <> 'cancelled' ${wh ? tx`and warehouse_id = ${wh}` : tx``}) as orders_today,
     (select count(*)::int from orders where status in ('payment_confirmed','picking','packing','ready_to_ship') ${wh ? tx`and warehouse_id = ${wh}` : tx``}) as to_fulfill,
@@ -58,7 +70,8 @@ export async function dashboard(tx: Tx, f: Filters) {
     (select count(*)::int from proposals where status in ('submitted','negotiating')) as proposals_waiting,
     (select count(*)::int from suppliers where status = 'under_review') as suppliers_waiting,
     (select count(*)::int from orders where exception <> '' and status not in ('cancelled','closed')) as order_exceptions`;
-  const [row] = await tx`select * from (${sales}) a, (${buying}) b, (${owed}) c, (${shelf}) d, (${work}) e`;
+  const [row] =
+    await tx`select * from (${sales}) a, (${buying}) b, (${owed}) c, (${shelf}) d, (${work}) e, (${flow}) g, (${shelves}) h`;
   return { ...row } as Record<string, number>;
 }
 export type ProductProfit = {
@@ -108,7 +121,7 @@ export async function slowMovers(tx: Tx, f: Filters) {
   return [
     ...(await tx<
       { product_id: string; name: string; on_hand: number; sold: number }[]
-    >`select p.id as product_id, p.name, sum(s.on_hand)::int as on_hand, coalesce((select -sum(m.quantity) from inventory_movements m join variants x on x.id = m.variant_id where x.product_id = p.id and m.type = 'sale' and m.created_at::date between ${f.from}::date and ${f.to}::date), 0)::int as sold
+    >`select p.id as product_id, p.name, sum(s.on_hand)::int as on_hand, coalesce((select -sum(m.quantity) from inventory_movements m join variants x on x.id = m.variant_id where x.product_id = p.id and m.type = 'sale' and (m.created_at at time zone ${f.timezone})::date between ${f.from}::date and ${f.to}::date), 0)::int as sold
     from products p join variants v on v.product_id = p.id join variant_stock s on s.variant_id = v.id where s.on_hand > 0 ${f.warehouse ? tx`and s.warehouse_id = ${f.warehouse}` : tx``} ${f.category ? tx`and p.category = ${f.category}` : tx``} group by p.id order by sold, on_hand desc limit 10`),
   ];
 }

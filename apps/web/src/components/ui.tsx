@@ -168,6 +168,56 @@ export function Head({
     </header>
   );
 }
+/** Parts of one whole. The list beside the ring says the same in words, and each line opens its records. */
+export function Ring({
+  parts,
+  unit,
+}: {
+  parts: [label: string, count: number, tone: string, href: string][];
+  unit: string;
+}) {
+  const total = parts.reduce((n, p) => n + p[1], 0),
+    shown = parts.filter((p) => p[1] > 0),
+    gap = shown.length > 1 ? 0.8 : 0;
+  return (
+    <div className="ring">
+      <svg viewBox="0 0 120 120" role="img" aria-label={`${total} ${unit}`}>
+        <circle cx="60" cy="60" r="50" pathLength="100" className="track" />
+        {shown.map(([label, n, tone], i) => (
+          <circle
+            key={label}
+            cx="60"
+            cy="60"
+            r="50"
+            pathLength="100"
+            className={tone}
+            strokeDasharray={`${Math.max(1, (n / total) * 100 - gap)} 100`}
+            strokeDashoffset={-(shown.slice(0, i).reduce((m, p) => m + p[1], 0) / total) * 100}
+          >
+            <title>{`${label}: ${n} of ${total}`}</title>
+          </circle>
+        ))}
+        <text x="60" y="62">
+          {total}
+        </text>
+        <text x="60" y="78" className="unit">
+          {unit}
+        </text>
+      </svg>
+      <ul>
+        {parts.map(([label, n, tone, href]) => (
+          <li key={label}>
+            <Link href={href}>
+              <i className={tone} />
+              <span>{label}</span>
+              <b>{n}</b>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
 export function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="stack">
@@ -182,7 +232,7 @@ export function Steps({ all, at }: { all: string[]; at: string }) {
   return (
     <ol className="steps">
       {all.map((s, n) => (
-        <li key={s} className={n <= i ? "on" : ""} aria-current={n === i ? "step" : undefined}>
+        <li key={s} className={n < i ? "past" : ""} aria-current={n === i ? "step" : undefined}>
           {words(s)}
         </li>
       ))}

@@ -9,7 +9,7 @@ export default async function PortalLayout({ children }: { children: React.React
       home="/supplier"
       brand="Alankara suppliers"
       who={s.name || actor.email}
-      links={[
+      modules={[
         ["/supplier", "Home"],
         ["/supplier/products", "Your products"],
         ["/supplier/requests", "Requests for quotes"],
@@ -18,7 +18,7 @@ export default async function PortalLayout({ children }: { children: React.React
         ["/supplier/bills", "Your invoices"],
         ["/supplier/payments", "Payments"],
         ["/supplier/profile", "Business profile"],
-      ]}
+      ].map(([href, label]) => ({ label: label!, icon: "", tabs: [{ href: href!, label: label! }] }))}
     >
       {children}
     </Shell>

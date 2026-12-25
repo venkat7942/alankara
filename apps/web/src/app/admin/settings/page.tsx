@@ -5,7 +5,7 @@ import { addressFields, addressText, day, Head, Section, Table, words } from "@/
 import { api } from "@/client/api";
 import { staffPage } from "@/client/session";
 import { ROLES } from "@alankara/shared/types/actor";
-export const metadata = { title: "Settings" };
+export const metadata = { title: "Business" };
 const ROLE_HELP: Record<string, string> = {
   admin: "Administrator, everything",
   procurement: "Procurement, suppliers and purchasing",
@@ -18,8 +18,7 @@ const ROLE_HELP: Record<string, string> = {
 export default async function SettingsPage() {
   const actor = await staffPage(),
     admin = actor.roles.includes("admin"),
-    d = await api.get("/settings"),
-    { bins, currencies, warehouses } = await choices(),
+    [d, { currencies }] = await Promise.all([api.get("/settings"), choices()]),
     s = d.business.settings,
     roles = ROLES.map((r) => ({ value: r, label: ROLE_HELP[r]! }));
   const fields: Field[] = [
@@ -108,30 +107,8 @@ export default async function SettingsPage() {
   ];
   return (
     <div className="stack wide">
-      <Head title="Settings" />
-      <Section title="Connections">
-        <Table
-          rows={
-            [
-              ["Shopify", d.connected.shopify, "SHOPIFY_SHOP, SHOPIFY_CLIENT_ID, SHOPIFY_CLIENT_SECRET"],
-              ["Druthion Books", d.connected.books, "BOOKS_EVENTS_URL, BOOKS_SIGNING_SECRET"],
-              ["Shipping labels (Shippo)", d.connected.shipping, "SHIPPO_API_TOKEN"],
-              ["Email (Resend)", d.connected.email, "RESEND_API_KEY, EMAIL_FROM"],
-            ] as [string, boolean, string][]
-          }
-          id={(r) => r[0]}
-          empty=""
-          columns={[
-            { label: "Service", cell: (r) => r[0] },
-            {
-              label: "Settings",
-              cell: (r) =>
-                r[1] ? <span className="good">Filled in</span> : <>Not set. Add {r[2]} to the environment.</>,
-            },
-          ]}
-        />
-      </Section>
-      <Section title="Business">
+      <Head title="Business" />
+      <Section title="Profile and rules">
         {admin ? (
           <ActionForm
             path="/settings/business"
@@ -186,64 +163,6 @@ export default async function SettingsPage() {
               { name: "name", label: "Name", required: true },
             ]}
           />
-        </div>
-      </Section>
-      <Section title="Warehouses">
-        <Table
-          rows={d.warehouses}
-          id={(w) => w.id}
-          empty="Add your US warehouse first."
-          columns={[
-            {
-              label: "Warehouse",
-              cell: (w) => (
-                <>
-                  {w.name} {w.is_default && <span className="pill">Default</span>}
-                  <br />
-                  <span className="soft">{w.code}</span>
-                </>
-              ),
-            },
-            { label: "Address", cell: (w) => <span className="pre">{addressText(w.address)}</span> },
-            {
-              label: "Bins",
-              cell: (w) =>
-                bins
-                  .filter((b) => b.warehouse_id === w.id)
-                  .map((b) => b.label.replace(`${w.code} `, ""))
-                  .join(", "),
-            },
-          ]}
-        />
-        <div className="row">
-          <ActionForm
-            path="/settings/warehouses"
-            label="Add warehouse"
-            fields={[
-              { name: "name", label: "Name", required: true },
-              { name: "code", label: "Short code", required: true, placeholder: "PHX" },
-              ...addressFields({ country: "US" }),
-              { name: "is_default", label: "Use for new orders", type: "checkbox" },
-            ]}
-          />
-          {d.warehouses.length > 0 && (
-            <ActionForm
-              path="/settings/bins"
-              label="Add bin"
-              fields={[
-                {
-                  name: "warehouse_id",
-                  label: "Warehouse",
-                  type: "select",
-                  options: warehouses,
-                  value: d.warehouses[0]?.id,
-                  required: true,
-                },
-                { name: "rack", label: "Rack" },
-                { name: "code", label: "Bin code", required: true },
-              ]}
-            />
-          )}
         </div>
       </Section>
       {admin && (

@@ -29,7 +29,7 @@ export default async function Product({ params }: { params: Promise<{ id: string
     held = (v: string) => d.stock.filter((s) => s.variant_id === v).reduce((n, s) => n + s.on_hand, 0);
   return (
     <div className="stack wide">
-      <Head title={p.name} back={["/admin/products", "Products"]} status={p.status}>
+      <Head title={p.name} back={["/admin/products", "Catalog"]} status={p.status}>
         <ActionForm
           path={`/products/${id}/publish`}
           label={d.shopify ? "Update in Shopify" : "Publish to Shopify"}

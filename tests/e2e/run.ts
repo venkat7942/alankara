@@ -200,7 +200,7 @@ try {
     ).status === 401,
   );
   await login(a, "owner@alankara.test", "owner-password-1");
-  await go(a, "/admin/settings");
+  await go(a, "/admin/settings/warehouses");
   await form(a, "Add warehouse", {
     Name: "Phoenix warehouse",
     "Short code": "PHX",
@@ -209,6 +209,8 @@ try {
     State: "AZ",
     "Postal code": "85001",
   });
+  await a.getByRole("link", { name: "Business", exact: true }).click();
+  await a.waitForURL(/settings$/);
   await form(a, "Set a rate", { Date: "2026-01-01", "USD for one unit": "0.012" });
   await form(a, "Edit business and rules", { "Legal name, shown on invoices": "Alankara LLC" }, "Save settings");
   await a.locator("summary", { hasText: "Edit business and rules" }).click();
@@ -452,13 +454,14 @@ try {
     { "Import compliance": "Cleared", Status: "Active", Description: "Carved and painted by hand." },
     "Save product",
   );
-  await go(a, "/admin/shopify");
+  await go(a, "/admin/shopify/setup", "a-shopify-setup");
   await form(a, "Link", { Location: "Phoenix" });
   await form(a, "Turn on order messages");
   check(
     "Shopify messages point here",
     providers.webhooks.every((w) => w.uri === `${API}/api/v1/webhooks/shopify`) && providers.webhooks.length === 8,
   );
+  await go(a, "/admin/shopify");
   await form(a, "Publish");
   await a.waitForTimeout(1500);
   const live = [...providers.products.values()][0];
@@ -565,7 +568,7 @@ try {
   };
   check(
     "each failure tile opens the page that shows it",
-    (await tile(/Shopify or email failures/)) === "1 /admin/shopify" &&
+    (await tile(/Shopify or email failures/)) === "1 /admin/shopify/messages" &&
       (await tile(/Books failures/)) === "0 /admin/books?status=problem",
   );
   await sql`delete from outbox where idempotency_key = 'e2e-failed'`;
@@ -577,6 +580,9 @@ try {
     ["/admin/inventory?low=moves", "a-moves"],
     ["/admin/audit", "a-audit"],
     ["/admin/settings", "a-settings"],
+    ["/admin/settings/connections", "a-connections"],
+    ["/admin/shopify/messages", "a-shopify-messages"],
+    ["/admin/logistics/delivered", "a-logistics"],
     ["/admin/products", "a-products"],
     ["/admin/suppliers", "a-suppliers"],
     [`/admin/suppliers/${sup!.id}`, "a-supplier"],
@@ -589,6 +595,24 @@ try {
     [`/admin/products/${v!.product_id}`, "a-product"],
   ] as const)
     await go(a, path, shot);
+  check("Logistics lists the delivered parcel", (await a.request.get(`${APP}/admin/logistics/delivered`)).ok());
+  await go(a, "/admin/logistics");
+  const menu = a.getByRole("navigation", { name: "Main" }),
+    open = (name: string) => a.getByRole("navigation", { name }).locator("[aria-current]").textContent();
+  check("the menu has 8 modules", (await menu.getByRole("link").count()) === 8);
+  check("Logistics opens at its first step", (await open("Logistics")) === "Book");
+  await menu.getByRole("link", { name: "Suppliers" }).click();
+  await a.getByRole("link", { name: "Bills and payments" }).click();
+  await a.getByRole("link", { name: "Payments", exact: true }).click();
+  await a.waitForURL(/admin\/payments$/);
+  check(
+    "a page shows its module, tab and part",
+    (await open("Main")) === "Suppliers" &&
+      (await open("Suppliers")) === "Bills and payments" &&
+      (await open("Bills and payments")) === "Payments",
+  );
+  await go(a, "/admin/shopify?queue=all");
+  check("an old Shopify address opens Messages", a.url().endsWith("/admin/shopify/messages?queue=all"));
   await go(a, "/admin/api-clients");
   const made = await form(
     a,
@@ -618,6 +642,9 @@ try {
     ["/admin", "m-admin"],
     [orderPath, "m-order"],
     ["/admin/inventory", "m-inventory"],
+    ["/admin/payments", "m-payments"],
+    ["/admin/logistics/track", "m-logistics"],
+    ["/admin/shopify/messages", "m-shopify"],
   ] as const)
     await go(s, path, shot);
   await a.goto(`${APP}/admin/sourcing/00000000-0000-0000-0000-000000000000`);

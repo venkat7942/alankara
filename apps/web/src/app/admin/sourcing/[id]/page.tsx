@@ -12,7 +12,7 @@ export default async function Request({ params }: { params: Promise<{ id: string
     chosen = quotes.find((q) => q.status === "selected");
   return (
     <div className="stack wide">
-      <Head title={r.title} back={["/admin/sourcing", "Sourcing"]} status={r.status}>
+      <Head title={r.title} back={["/admin/sourcing", "Quotes"]} status={r.status}>
         {r.status === "open" && (
           <ActionForm
             path={`/sourcing-requests/${id}/close`}

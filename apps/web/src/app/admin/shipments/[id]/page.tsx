@@ -118,6 +118,7 @@ export default async function Shipment({ params }: { params: Promise<{ id: strin
               once
               path={`/shipments/${id}/receipts`}
               label="Receive and inspect"
+              tone="main"
               submit="Post receipt"
               done="Posted. Accepted units are now in stock."
               fields={[

@@ -4,7 +4,7 @@ import { productFields } from "@/components/productFields";
 import { Find, Head, one, pageOf, Pages, Status, Table, Tabs, Thumb, usd, type Search } from "@/components/ui";
 import { api } from "@/client/api";
 import { staffPage } from "@/client/session";
-export const metadata = { title: "Products" };
+export const metadata = { title: "Catalog" };
 export default async function Products({ searchParams }: { searchParams: Promise<Search> }) {
   await staffPage();
   const s = await searchParams,
@@ -15,7 +15,7 @@ export default async function Products({ searchParams }: { searchParams: Promise
     });
   return (
     <div className="stack">
-      <Head title="Products" />
+      <Head title="Catalog" />
       <ActionForm
         path="/products"
         label="Add a product yourself"

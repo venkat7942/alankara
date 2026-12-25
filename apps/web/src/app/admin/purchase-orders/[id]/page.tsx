@@ -33,7 +33,7 @@ export default async function Order({ params }: { params: Promise<{ id: string }
       path={`/purchase-orders/${id}/status`}
       label={label}
       body={{ status }}
-      tone={tone}
+      tone={tone ?? "main"}
       fields={note}
       confirm={
         status === "cancelled"

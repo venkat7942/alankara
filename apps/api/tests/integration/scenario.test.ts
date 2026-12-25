@@ -357,6 +357,11 @@ it("26 the dashboard agrees with the books", async () => {
     books_failures: 0,
     orders: 1,
     units: 2,
+    orders_unpaid: 0,
+    orders_to_ship: 0,
+    stock_ok: 1,
+    stock_low: 0,
+    stock_out: 0,
   });
 });
 it("27 replaying every webhook changes nothing", async () => {

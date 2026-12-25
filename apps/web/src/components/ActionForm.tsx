@@ -28,7 +28,8 @@ export type ActionProps = {
   label: string;
   fields?: Field[];
   body?: Record<string, unknown>;
-  tone?: "plain" | "danger";
+  /** A form that opens is plain. "main" marks it as the next step of its record. */
+  tone?: "main" | "plain" | "danger";
   /** Asked in a dialog first. A plain string is the title; the buttons are named after the action. */
   confirm?: string | { title: string; text?: string; action?: string; keep?: string };
   open?: boolean;
@@ -375,7 +376,7 @@ export default function ActionForm({
       </div>
       {result}
       <div>
-        <button className={`btn ${tone ?? ""}`} disabled={locked || disabled}>
+        <button className={`btn ${tone ?? "main"}`} disabled={locked || disabled}>
           {busy ? "Working" : (submit ?? label)}
         </button>
       </div>
@@ -384,7 +385,7 @@ export default function ActionForm({
   if (!fields.length)
     return (
       <form onSubmit={run} className="stack tight" style={{ justifyItems: "start" }}>
-        <button className={`btn ${tone ?? ""}`} disabled={locked || disabled}>
+        <button className={`btn ${tone ?? "main"}`} disabled={locked || disabled}>
           {busy ? "Working" : label}
         </button>
         {result}

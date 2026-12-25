@@ -13,6 +13,7 @@ import {
   Table,
   Trail,
   usd,
+  Steps,
 } from "@/components/ui";
 import Upload from "@/components/Upload";
 import { api } from "@/client/api";
@@ -34,6 +35,7 @@ export default async function Supplier({ params }: { params: Promise<{ id: strin
   return (
     <div className="stack wide">
       <Head title={s.name} back={["/admin/suppliers", "Suppliers"]} status={s.status} />
+      <Steps all={["invited", "registered", "under_review", "approved", "active"]} at={s.status} />
       <div className="row">
         {next.map(([to, label]) => (
           <ActionForm

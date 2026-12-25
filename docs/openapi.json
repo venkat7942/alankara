@@ -15590,6 +15590,9 @@
                               },
                               "units": {
                                 "type": "number"
+                              },
+                              "tracking": {
+                                "type": "string"
                               }
                             },
                             "required": [
@@ -15621,7 +15624,8 @@
                               "placed_at",
                               "created_at",
                               "customer",
-                              "units"
+                              "units",
+                              "tracking"
                             ],
                             "additionalProperties": false
                           }

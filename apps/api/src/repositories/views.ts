@@ -94,8 +94,8 @@ export const requisitions = async (tx: Tx, status?: string) => [
 export const orders = async (tx: Tx, p: Page & { exception?: boolean; day?: string }) =>
   split(
     await tx<
-      (Row<"orders"> & { customer: string; units: number })[]
-    >`select o.*, coalesce(nullif(c.name, ''), c.email, '') as customer, (select coalesce(sum(quantity - cancelled), 0)::int from order_lines l where l.order_id = o.id) as units from orders o left join customers c on c.id = o.customer_id where true ${p.status?.length ? tx`and o.status = any(${p.status})` : tx``} ${p.exception ? tx`and o.exception <> ''` : tx``} ${p.day === "today" ? tx`and o.placed_at > now() - interval '24 hours'` : tx``}
+      (Row<"orders"> & { customer: string; units: number; tracking: string })[]
+    >`select o.*, coalesce(nullif(c.name, ''), c.email, '') as customer, (select coalesce(sum(quantity - cancelled), 0)::int from order_lines l where l.order_id = o.id) as units, coalesce((select string_agg(trim(f.carrier || ' ' || f.tracking_number), ', ' order by f.created_at) from fulfillments f where f.order_id = o.id and f.status in ('shipped','delivered')), '') as tracking from orders o left join customers c on c.id = o.customer_id where true ${p.status?.length ? tx`and o.status = any(${p.status})` : tx``} ${p.exception ? tx`and o.exception <> ''` : tx``} ${p.day === "today" ? tx`and o.placed_at > now() - interval '24 hours'` : tx``}
   ${p.search ? tx`and (o.number ilike ${like(p.search)} or o.external_name ilike ${like(p.search)} or c.email ilike ${like(p.search)} or c.name ilike ${like(p.search)} or exists (select 1 from fulfillments f where f.order_id = o.id and f.tracking_number ilike ${like(p.search)}))` : tx``} order by o.placed_at desc, o.id ${paging(tx, p)}`,
   );
 export const customers = async (tx: Tx, p: Page) =>

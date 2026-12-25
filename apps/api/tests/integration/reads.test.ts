@@ -22,6 +22,17 @@ it("a role gets no money figure it may not see", async () => {
   expect(await f("warehouse")).not.toHaveProperty("contribution");
   expect(await f("finance")).toHaveProperty("contribution");
 });
+it("a period counts days in the business time zone, not in UTC", async () => {
+  const maker = await w.supplier("zone@x.test", "Zone"),
+    item = await w.product(maker, "ZONE");
+  await w.delivered(maker, [{ variant_id: item.id, quantity: 10, unit_cost_minor: 10000 }]);
+  // 10 at night on March 1 in Phoenix is already March 2 in UTC.
+  await w.sql`update purchase_orders set created_at = '2026-03-02T05:00:00Z'`;
+  const bought = async (day: string) =>
+    (await get(w.boss, `/dashboard?from=${day}&to=${day}`)).data.figures.purchases as number;
+  expect(await bought("2026-03-01")).toBeGreaterThan(0);
+  expect(await bought("2026-03-02")).toBe(0);
+});
 it("a wrong filter or a wrong ID is explained", async () => {
   expect((await get(w.boss, "/dashboard?from=yesterday")).status).toBe(422);
   expect((await get(w.boss, "/dashboard?supplier=1")).status).toBe(422);

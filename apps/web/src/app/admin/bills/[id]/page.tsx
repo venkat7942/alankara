@@ -1,7 +1,21 @@
 import Link from "next/link";
 import ActionForm from "@/components/ActionForm";
 import { today } from "@alankara/shared/utilities/dates";
-import { day, Documents, Facts, Head, kinds, money, Section, Status, Table, Trail, usd, words } from "@/components/ui";
+import {
+  day,
+  Documents,
+  Facts,
+  Head,
+  kinds,
+  money,
+  Section,
+  Status,
+  Table,
+  Trail,
+  usd,
+  words,
+  Steps,
+} from "@/components/ui";
 import Upload from "@/components/Upload";
 import { api } from "@/client/api";
 import { staffPage } from "@/client/session";
@@ -17,6 +31,10 @@ export default async function Bill({ params }: { params: Promise<{ id: string }>
   return (
     <div className="stack wide">
       <Head title={b.number} back={["/admin/bills", "Supplier bills"]} status={b.status} />
+      <Steps
+        all={["submitted", "matched", "approved", "paid"]}
+        at={{ on_hold: "submitted", partially_paid: "approved" }[b.status] ?? b.status}
+      />
       {b.status === "submitted" && (
         <p>This bill is waiting for the goods to be counted. It is matched by itself when they arrive.</p>
       )}
@@ -244,6 +262,7 @@ export default async function Bill({ params }: { params: Promise<{ id: string }>
                   once
                   path="/supplier-payments"
                   label="Record a payment you made"
+                  tone="main"
                   submit="Record payment"
                   done="Recorded. No money was moved by Alankara."
                   body={{ bill_id: id, purchase_order_id: null }}

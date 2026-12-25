@@ -81,6 +81,8 @@ Zoho's files describe requests and answers. They do not contain the logic behind
 
 Each phase ends with something you can open and check.
 
+On 25 December 2026 phase 1 is built and tested on the branch `design-system`, and so is the speed part of phase 0 (Home from 1.9 s to 0.7 s with a database 40 ms away, measured locally). Going online waits for the owner.
+
 | Phase | Result                                                                                            |
 | ----- | ------------------------------------------------------------------------------------------------- |
 | 0     | Both apps online; Home opens fast                                                                 |

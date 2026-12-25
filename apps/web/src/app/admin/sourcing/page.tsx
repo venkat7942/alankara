@@ -4,7 +4,7 @@ import { choices } from "@/components/options";
 import { day, Head, pageOf, Pages, Section, Status, Table, type Search } from "@/components/ui";
 import { api } from "@/client/api";
 import { staffPage } from "@/client/session";
-export const metadata = { title: "Sourcing" };
+export const metadata = { title: "Quotes" };
 export default async function Sourcing({ searchParams }: { searchParams: Promise<Search> }) {
   await staffPage();
   const s = await searchParams,
@@ -15,7 +15,7 @@ export default async function Sourcing({ searchParams }: { searchParams: Promise
     ]);
   return (
     <div className="stack wide">
-      <Head title="Sourcing" />
+      <Head title="Quotes" />
       <Section title="Requests for quotes">
         <ActionForm
           path="/sourcing-requests"

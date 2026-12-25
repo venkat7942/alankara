@@ -4,7 +4,7 @@ import { choices } from "@/components/options";
 import { Find, Head, one, pageOf, Pages, Section, Table, Tabs, time, words, type Search } from "@/components/ui";
 import { api } from "@/client/api";
 import { staffPage } from "@/client/session";
-export const metadata = { title: "Inventory" };
+export const metadata = { title: "Stock" };
 export default async function Inventory({ searchParams }: { searchParams: Promise<Search> }) {
   await staffPage();
   const s = await searchParams,
@@ -19,7 +19,7 @@ export default async function Inventory({ searchParams }: { searchParams: Promis
     ]);
   return (
     <div className="stack">
-      <Head title="Inventory" />
+      <Head title="Stock" />
       <div className="row">
         <ActionForm
           once
@@ -168,7 +168,7 @@ export default async function Inventory({ searchParams }: { searchParams: Promis
                       path="/requisitions"
                       label={`Request ${n}`}
                       tone="plain"
-                      done="Requested. See Sourcing."
+                      done="Requested. See Suppliers, Ideas and quotes."
                       body={{
                         variant_id: r.variant_id,
                         quantity: n,

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import ActionForm from "@/components/ActionForm";
 import { Negotiation, ProposalFacts } from "@/components/ProposalView";
-import { Documents, Head, money, Photos, Section, Status, Table, Trail, usd } from "@/components/ui";
+import { Documents, Head, money, Photos, Section, Status, Table, Trail, usd, Steps } from "@/components/ui";
 import { api } from "@/client/api";
 import { staffPage } from "@/client/session";
 export default async function Proposal({ params }: { params: Promise<{ id: string }> }) {
@@ -13,7 +13,8 @@ export default async function Proposal({ params }: { params: Promise<{ id: strin
     open = ["submitted", "negotiating"].includes(p.status);
   return (
     <div className="stack wide">
-      <Head title={p.name} back={["/admin/proposals", "Product proposals"]} status={p.status} />
+      <Head title={p.name} back={["/admin/proposals", "Supplier proposals"]} status={p.status} />
+      <Steps all={["draft", "submitted", "approved"]} at={p.status === "negotiating" ? "submitted" : p.status} />
       <p>
         From <Link href={`/admin/suppliers/${p.supplier_id}`}>{d.supplier?.name}</Link>
         {p.product_id && (

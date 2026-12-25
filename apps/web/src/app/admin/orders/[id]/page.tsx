@@ -135,6 +135,7 @@ export default async function Order({ params }: { params: Promise<{ id: string }
                   open
                   path={`/orders/${id}/parcels`}
                   label="Pack a parcel"
+                  tone="main"
                   submit="Parcel is packed"
                   fields={[
                     {
@@ -190,6 +191,7 @@ export default async function Order({ params }: { params: Promise<{ id: string }
                     <ActionForm
                       path={`/parcels/${p.id}/ship`}
                       label="Ship this parcel"
+                      tone="main"
                       submit="Mark as shipped"
                       done="Shipped. Stock is updated."
                       fields={[
@@ -220,6 +222,7 @@ export default async function Order({ params }: { params: Promise<{ id: string }
           </Section>
           <Section title="Returns">
             <>
+              {!d.returns.length && <p className="soft">No returns.</p>}
               {d.returns.map((r) => (
                 <div key={r.id} className="box stack">
                   <h3>
@@ -272,6 +275,7 @@ export default async function Order({ params }: { params: Promise<{ id: string }
                       <ActionForm
                         path={`/returns/${r.id}/inspection`}
                         label="Inspect"
+                        tone="main"
                         submit="Save inspection"
                         fields={[
                           {

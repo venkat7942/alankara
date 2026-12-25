@@ -268,7 +268,7 @@ export const staffAnswers = {
     }),
   ),
   "/inventory/movements": list(movement),
-  "/orders": list(rows.orders.extend({ customer: s, units: n })),
+  "/orders": list(rows.orders.extend({ customer: s, units: n, tracking: s })),
   "/orders/:id": rows.orders.extend({
     customer: rows.customers.nullable(),
     lines: many(rows.order_lines.extend({ product_id: sn, held: nn, wanted: nn })),

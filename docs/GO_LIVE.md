@@ -70,16 +70,16 @@ If Vercel asks for a login, its Deployment Protection covers the address. Suppli
 
    Expect one row with `admin`. No row means the email does not match the user from step 1.
 
-3. Sign in at https://alankara-app.vercel.app. Expect the Home page with the full menu.
+3. Sign in at https://alankara-app.vercel.app. Expect the Dashboard with eight modules on the left.
 
 ### D. Settings and three products
 
-1. **Settings**: save the business name and legal name. Add a warehouse with its address and tick "Use for new orders". A bin named `MAIN` is made with it.
-2. **Products**, "Add a product yourself". Enter name, category, country of origin and description. Set Import compliance to **Cleared** only if you really checked it, and write what you checked. Save product.
+1. **Settings**: save the business name and legal name. On the **Warehouses** tab, add a warehouse with its address and tick "Use for new orders". A bin named `MAIN` is made with it.
+2. **Inventory, Catalog**, "Add a product yourself". Enter name, category, country of origin and description. Set Import compliance to **Cleared** only if you really checked it, and write what you checked. Save product.
 3. On the product page, "Add variant": SKU, variant name (for example `Standard`), weight in grams, "For sale" ticked. Save variant.
 4. On the same page, upload one to five photos (JPEG or PNG). Expect each photo to appear.
-5. **Inventory**, "Correct a count": the product, bin `MAIN`, units `10`, cost per unit in USD, reason `Opening stock`. Expect On hand 10 and Free 10.
-6. **Pricing**: choose the product, type a price, "Work it out", then "Set price to ...".
+5. **Inventory, Stock**, "Correct a count": the product, bin `MAIN`, units `10`, cost per unit in USD, reason `Opening stock`. Expect On hand 10 and Free 10.
+6. **Inventory, Pricing**: choose the product, type a price, "Work it out", then "Set price to ...".
 7. Repeat 2 to 6 for two more products.
 
 This is the short way, for stock you already hold. The full way, from a supplier's proposal to a purchase order, is steps 1 to 17 of `DEFINITION_OF_DONE.md`.
@@ -91,16 +91,16 @@ Use a **development store**, never the live one.
 1. Shopify Dev Dashboard (https://dev.shopify.com/dashboard): Stores, Create store, type Dev.
 2. Same dashboard: Apps, Create app, Start from Dev Dashboard. Release a version with the scopes listed in `SHOPIFY.md`, request the protected customer data named there, and install the app on the dev store.
 3. **Owner only.** Vercel, `alankara-api`, Environment Variables, Production: `SHOPIFY_SHOP` (`your-store.myshopify.com`), `SHOPIFY_CLIENT_ID`, and `SHOPIFY_CLIENT_SECRET` as Sensitive. Then re-run the CI run as in B1, so the new values are used.
-4. Alankara, **Shopify**. Expect "Connected to ...". Link the warehouse to a Shopify location, then "Turn on order messages".
-5. Same page, Products: "Publish" on each of the three. Expect "Published" with a time after a page refresh.
+4. Alankara, **Shopify, Setup**. Expect "Connected to ...". Link the warehouse to a Shopify location, then "Turn on order messages".
+5. **Shopify, Products**: "Publish" on each of the three. Expect "Published" with a time after a page refresh.
 6. Shopify admin, Online Store: open the store. A dev store always asks visitors for its password, shown under Online Store, Preferences. Expect each product with the same photo, price and description.
 
 ### F. Checkout to delivery
 
 1. Shopify admin, Settings, Payments: turn on Shopify's **test payment gateway**. Settings, Shipping: make sure there is a rate for the United States.
 2. In the store, add **2** of one product to the cart and check out with a made-up name, a real US address format and an email you own. Pay with the test card details Shopify shows for the gateway. Expect the order confirmation page.
-3. Alankara, **Orders**. Expect exactly **one** new order for 2 units, paid. If it is missing after a minute: Shopify page, "Import orders from the last 3 days".
-4. **Inventory**. Expect Free 8 for that product. The Shopify stock for it is 8 too.
+3. Alankara, **Orders**. Expect exactly **one** new order for 2 units, paid. If it is missing after a minute: **Shopify, Setup**, "Import orders from the last 3 days".
+4. **Inventory, Stock**. Expect Free 8 for that product. The Shopify stock for it is 8 too.
 5. Open the order: "Start picking", "Picked, start packing", "Pack a parcel", "Parcel is packed".
 6. "Ship this parcel": carrier `USPS`, tracking number `TEST-0001`, label cost `5`, "Mark as shipped".
 7. Shopify admin, the same order. Expect it fulfilled with tracking `TEST-0001`.
