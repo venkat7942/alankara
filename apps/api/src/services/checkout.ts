@@ -23,6 +23,16 @@ type Wanted = { variant_id: string; quantity: number };
 type Kept = { variant_id: string; quantity: number; unit_price_minor: number; sku: string; title: string };
 
 /** Stops one visitor from asking too often. The address is kept only as a fingerprint, for two days. */
+/** `name` is what our own website says about the visitor. `from` is the address the request really came from. */
+export type Visitor = { name: string; from: string };
+/**
+ * Anyone can call the API directly and make up a name, so the real address has a limit of its own. It is wider,
+ * because all visitors of the website arrive through a few of its servers.
+ */
+export async function limitVisitor(what: string, who: Visitor, most: number) {
+  await limit(what, who.name, most);
+  await limit(`${what}-from`, who.from, most * 25);
+}
 export async function limit(what: string, who: string, most: number) {
   const bucket = `${what}:${createHash("sha256").update(who).digest("hex").slice(0, 24)}`;
   if ((await write(SYSTEM, (tx) => sales.countVisit(tx, bucket))) > most)
@@ -33,7 +43,7 @@ function priced(c: Catalog, wanted: Wanted[]) {
   const lines: SiteLine[] = [],
     gone: string[] = [];
   for (const w of wanted) {
-    const item = c.items.find((i) => i.variants.some((v) => v.id === w.variant_id)),
+    const item = c.every.find((i) => i.variants.some((v) => v.id === w.variant_id)),
       v = item?.variants.find((x) => x.id === w.variant_id);
     if (!item || !v) {
       gone.push(w.variant_id);
@@ -89,10 +99,10 @@ const changed = (messages: string[]) =>
 const answer = (row: base.Row<"checkouts">) => ({ id: row.id, url: row.url, status: row.status });
 
 /** Opens a payment page. The same key again gives the same checkout, so a double click makes one. */
-export async function start(input: CheckoutInput, visitor: string) {
+export async function start(input: CheckoutInput, visitor: Visitor) {
   const known = await read(SYSTEM, (tx) => base.find(tx, "checkouts", { idempotency_key: input.key }));
   if (known?.url) return answer(known);
-  await limit("checkout", visitor, 60);
+  await limitVisitor("checkout", visitor, 60);
   const c = await readPublic(load),
     now = priced(c, input.lines);
   if (!now.checkout) throw new AppError(409, "no_checkout", "This shop cannot take payments yet.");
@@ -127,7 +137,7 @@ export async function start(input: CheckoutInput, visitor: string) {
     ),
   );
 }
-async function open(row: base.Row<"checkouts">, kept: Kept[], visitor: string) {
+async function open(row: base.Row<"checkouts">, kept: Kept[], visitor: Visitor) {
   const links = await read(SYSTEM, (tx) =>
     base.list(tx, "integration_mappings", {
       provider: "shopify",
@@ -138,7 +148,7 @@ async function open(row: base.Row<"checkouts">, kept: Kept[], visitor: string) {
   const request = {
     checkoutId: row.id,
     currency: row.currency,
-    visitor: visitor === "unknown" ? "" : visitor,
+    visitor: visitor.name === "unknown" ? "" : visitor.name,
     lines: kept.map((l) => ({
       variantId: l.variant_id,
       externalId: links.find((m) => m.internal_id === l.variant_id)?.external_id ?? null,
@@ -188,8 +198,8 @@ export const status = (id: string) =>
   });
 
 /** "Pays" in the practice checkout. It checks the shelf, then sends itself the message a payment company would send. */
-export async function practicePay(id: string, input: PracticePayment, visitor: string) {
-  await limit("practice", visitor, 60);
+export async function practicePay(id: string, input: PracticePayment, visitor: Visitor) {
+  await limitVisitor("practice", visitor, 60);
   return write(SYSTEM, async (tx) => {
     if (connected.shopify() || !(await business(tx)).is_demo) throw notFound("That checkout");
     await base.advisoryLock(tx, `checkout:${id}`);

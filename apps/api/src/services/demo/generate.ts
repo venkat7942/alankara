@@ -151,7 +151,7 @@ export function preview(o: DemoOptions) {
       { label: "Customer returns", count: n("sale", (u: { end: End }) => u.end === "returned") },
       { label: "Declined payments", count: n("declined") },
     ].filter((c) => c.count),
-    products: list.slice(0, 12).map((p) => ({ name: p.name, price_minor: p.price, stock: p.stock })),
+    products: list.map((p) => ({ name: p.name, price_minor: p.price, stock: p.stock })),
     notes: [
       ...(list.length < o.products ? [`Only ${list.length} products fit the categories and prices you chose.`] : []),
       ...(noSales
@@ -384,7 +384,7 @@ async function work(u: Unit, o: DemoOptions, batch: string, s: State, c: acts.Cr
       const [name, place] = [PEOPLE[u.n + 20]!, PLACES[u.n]!],
         opened = await checkout.start(
           { key: crypto.randomUUID(), lines: [{ variant_id: v.id, quantity: 1, price_minor: v.price }] } as never,
-          "sample",
+          acts.VISITOR,
         );
       await checkout.practicePay(
         opened.id,
@@ -400,7 +400,7 @@ async function work(u: Unit, o: DemoOptions, batch: string, s: State, c: acts.Cr
           },
           result: "declined",
         } as never,
-        "sample",
+        acts.VISITOR,
       );
     }
   }

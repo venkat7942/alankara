@@ -7,6 +7,8 @@ Buying from Indian suppliers, US warehouse, landed cost, Shopify sales and hand-
 - API: `/api/v1`, described in `docs/API_CONTRACTS.md` and `docs/openapi.json`
 - Connecting another system: `docs/CONNECTING.md`
 
+Can the shop open? `docs/readiness/go-live-readiness.md`. Your day in the app: `docs/readiness/daily-operations.md`.
+
 To finish the setup with Claude Code, use `docs/CLAUDE_CODE_PROMPT.md`. To check the result, use `docs/DEFINITION_OF_DONE.md`.
 
 ## Run it on your computer

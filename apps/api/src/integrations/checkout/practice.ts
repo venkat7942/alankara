@@ -79,7 +79,10 @@ export function paidOrder(p: {
 /** The same order after some or all of its money went back. */
 export function refundedOrder(o: ChannelOrder, refund: { id: string; amount: number }, cancel: boolean): ChannelOrder {
   const now = new Date().toISOString(),
-    refunds = [...o.refunds, { externalId: refund.id, amount: refund.amount, createdAt: now }],
+    // Cancelling an order that was already refunded in full gives nothing back.
+    refunds = refund.amount
+      ? [...o.refunds, { externalId: refund.id, amount: refund.amount, createdAt: now }]
+      : o.refunds,
     back = refunds.reduce((n, r) => n + r.amount, 0);
   return {
     ...o,
@@ -87,18 +90,20 @@ export function refundedOrder(o: ChannelOrder, refund: { id: string; amount: num
     cancelledAt: cancel ? now : o.cancelledAt,
     financialStatus: back >= o.paid ? "refunded" : "partially_refunded",
     refunds,
-    payments: [
-      ...o.payments,
-      {
-        externalId: refund.id,
-        kind: "refund",
-        status: "success",
-        amount: refund.amount,
-        method: "Practice card",
-        message: "",
-        processedAt: now,
-      },
-    ],
+    payments: refund.amount
+      ? [
+          ...o.payments,
+          {
+            externalId: refund.id,
+            kind: "refund",
+            status: "success",
+            amount: refund.amount,
+            method: "Practice card",
+            message: "",
+            processedAt: now,
+          },
+        ]
+      : o.payments,
     lines: cancel ? o.lines.map((l) => ({ ...l, currentQuantity: 0 })) : o.lines,
   };
 }

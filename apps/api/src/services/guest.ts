@@ -6,7 +6,7 @@ import { read, write, type Tx } from "@/repositories/db";
 import * as sales from "@/repositories/sales";
 import * as views from "@/repositories/views";
 import { AppError, conflict, notFound } from "@/utilities/errors";
-import { limit } from "./checkout";
+import { limit, limitVisitor, type Visitor } from "./checkout";
 import { audit, business, email, requireRole } from "./common";
 import { openReturn, type ReturnInput } from "./orders";
 
@@ -45,8 +45,8 @@ export const linkOfCheckout = (id: string) =>
     return { token: await newLink(tx, c.order_id) };
   });
 /** Never says whether the order exists. A link goes to the email address that is on the order, to nobody else. */
-export async function find(input: { number: string; email: string }, visitor: string) {
-  await limit("find", visitor, 20);
+export async function find(input: { number: string; email: string }, visitor: Visitor) {
+  await limitVisitor("find", visitor, 20);
   await limit("find-email", input.email.toLowerCase(), 5);
   await write(SYSTEM, async (tx) => {
     const o = await sales.orderOf(tx, input.number, input.email);

@@ -401,6 +401,7 @@ describe("every other action that changes something", () => {
     await act("set_sale_price", { product: "Priced saree", discount_percent: 10, to: "2030-01-31" });
     const [v] = await w.sql`select price_minor, sale_price_minor, sale_to from variants where id = ${p.green}`;
     expect(v!.sale_price_minor).toBe(Math.round(v!.price_minor * 0.9));
+    expect(v!.sale_to.toISOString(), "the end of that day in Phoenix").toBe("2030-02-01T06:59:59.000Z");
     await act("publish_products", { products: ["Priced saree"] });
     await act("unpublish_products", { products: ["Priced saree"], why: "Photo shoot" });
     expect(await one(w.sql`select web_status from products where id = ${p.id}`)).toEqual({ web_status: "unpublished" });

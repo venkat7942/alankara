@@ -165,11 +165,12 @@ export async function redirect(tx: Tx, from: string, to: string) {
   await tx`update url_redirects set new_path = ${to} where new_path = ${from}`;
   await tx`insert into url_redirects (old_path, new_path) values (${from}, ${to}) on conflict (old_path) do update set new_path = excluded.new_path`;
 }
-/** A web address that nothing else uses: silk-saree, then silk-saree-2. */
+/** A web address that nothing else uses, in a draft or on the website: silk-saree, then silk-saree-2. */
 export async function freeSlug(tx: Tx, table: "products" | "categories" | "collections", wanted: string, id?: string) {
   const rows = await tx<
     { slug: string }[]
-  >`select slug from ${tx(table)} where slug like ${`${wanted}%`} ${id ? tx`and id <> ${id}` : tx``}`;
+  >`select slug from ${tx(table)} where slug like ${`${wanted}%`} ${id ? tx`and id <> ${id}` : tx``}
+    ${table === "products" ? tx`union select b.data ->> 'slug' from publications b join products p on p.id::text = b.entity_id where b.entity_type = 'product' and b.live and p.web_status = 'published' and b.data ->> 'slug' like ${`${wanted}%`} ${id ? tx`and p.id <> ${id}` : tx``}` : tx``}`;
   const used = new Set(rows.map((r) => r.slug));
   if (!used.has(wanted)) return wanted;
   for (let n = 2; ; n++) if (!used.has(`${wanted}-${n}`)) return `${wanted}-${n}`;

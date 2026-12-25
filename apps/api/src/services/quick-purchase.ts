@@ -112,15 +112,20 @@ export function create(actor: Actor, input: QuickPurchaseInput) {
     for (const step of ["accepted", "in_procurement", "ready_to_ship"])
       await base.setStatus(tx, "purchase_orders", po.id, step, "Bought in the shop");
     const poLines = await base.list(tx, "po_lines", { purchase_order_id: po.id });
-    const bill = await submitIn(tx, actor, {
-      purchase_order_id: po.id,
-      supplier_invoice_number: input.invoice_number || po.number,
-      invoice_date: input.invoice_date,
-      due_date: input.invoice_date,
-      other_charges_minor: input.tax_cost_minor + input.tax_recoverable_minor,
-      note: "",
-      lines: poLines.map((l) => ({ po_line_id: l.id, quantity: l.quantity, unit_cost_minor: l.unit_cost_minor })),
-    });
+    const bill = await submitIn(
+      tx,
+      actor,
+      {
+        purchase_order_id: po.id,
+        supplier_invoice_number: input.invoice_number || po.number,
+        invoice_date: input.invoice_date,
+        due_date: input.invoice_date,
+        other_charges_minor: input.tax_cost_minor + input.tax_recoverable_minor,
+        note: "",
+        lines: poLines.map((l) => ({ po_line_id: l.id, quantity: l.quantity, unit_cost_minor: l.unit_cost_minor })),
+      },
+      fx,
+    );
     // Recorded on the order. It pays the bill as soon as the goods are counted and the bill is approved.
     if (input.payment)
       await recordPaymentIn(tx, actor, {

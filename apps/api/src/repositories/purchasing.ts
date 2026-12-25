@@ -32,7 +32,7 @@ export async function shrinkToShipped(tx: Tx, poId: string) {
   await tx`delete from po_lines where purchase_order_id = ${poId} and shipped = 0 and billed = 0`;
   await tx`update po_lines set quantity = shipped where purchase_order_id = ${poId} and shipped > 0`;
   // Tax shrinks in the same proportion as the goods.
-  await tx`update purchase_orders o set tax_cost_minor = n.cost, tax_recoverable_minor = n.back, total_minor = n.goods + n.cost + n.back
+  await tx`update purchase_orders o set tax_cost_minor = n.cost, tax_recoverable_minor = n.back, total_minor = case when o.kind = 'replacement' then 0 else n.goods + n.cost + n.back end
     from (select g.goods, round(p.tax_cost_minor * g.goods / greatest(p.total_minor - p.tax_cost_minor - p.tax_recoverable_minor, 1)::numeric)::int8 as cost,
         round(p.tax_recoverable_minor * g.goods / greatest(p.total_minor - p.tax_cost_minor - p.tax_recoverable_minor, 1)::numeric)::int8 as back
       from purchase_orders p, (select coalesce(sum(quantity * unit_cost_minor), 0)::int8 as goods from po_lines where purchase_order_id = ${poId}) g where p.id = ${poId}) n
@@ -146,8 +146,8 @@ export async function replacedUnits(tx: Tx, poLineId: string) {
 export async function billsFor(tx: Tx, poLineId: string) {
   return [
     ...(await tx<
-      { id: string; quantity: number }[]
-    >`select b.id, l.quantity from supplier_bill_lines l join supplier_bills b on b.id = l.bill_id where l.po_line_id = ${poLineId} and b.status <> 'rejected' order by b.created_at desc, b.id`),
+      { id: string; quantity: number; unit_cost_minor: number }[]
+    >`select b.id, l.quantity, l.unit_cost_minor from supplier_bill_lines l join supplier_bills b on b.id = l.bill_id where l.po_line_id = ${poLineId} and b.status <> 'rejected' order by b.created_at desc, b.id`),
   ];
 }
 /** Other charges that live bills of the order already claim. */

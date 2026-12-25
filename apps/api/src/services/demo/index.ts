@@ -1,6 +1,6 @@
 import { removeFiles, removePublic } from "@/integrations/supabase-admin";
 import * as base from "@/repositories/base";
-import { ask, write } from "@/repositories/db";
+import { ask, write, type Tx } from "@/repositories/db";
 import * as repo from "@/repositories/demo";
 import { conflict, notFound } from "@/utilities/errors";
 import type { DemoOptions } from "@/validators/demo";
@@ -91,19 +91,23 @@ export async function records(id: string) {
   return { ...shown(b), groups: await ask((tx) => repo.records(tx, id)) };
 }
 /** Records that are not part of the batch but need one that is, such as an order you placed for a sample product. */
-const inTheWay = async (id: string, also: string[]) =>
-  ask(async (tx) => {
-    const found = await repo.blockers(tx, id, also);
-    const all = await Promise.all(
-      found.map(async (f) => ({
-        key: `${f.table_name}:${f.record_id}`,
-        ...(await repo.named(tx, f.table_name, f.record_id)),
-      })),
-    );
-    // The reservation of your order is only a part of it. When the order goes, that goes too.
-    const records = all.filter((x) => x.own);
-    return records.length ? records : all.slice(0, 1);
-  });
+async function inTheWay(tx: Tx, id: string, also: string[]) {
+  const found = await repo.blockers(tx, id, also);
+  const all = await Promise.all(
+    found.map(async (f) => ({
+      key: `${f.table_name}:${f.record_id}`,
+      ...(await repo.named(tx, f.table_name, f.record_id)),
+    })),
+  );
+  // The reservation of your order is only a part of it. When the order goes, that goes too.
+  const records = all.filter((x) => x.own);
+  return records.length ? records : all.slice(0, 1);
+}
+class Blocked extends Error {
+  constructor(readonly records: Awaited<ReturnType<typeof inTheWay>>) {
+    super("Something is in the way");
+  }
+}
 /**
  * Removes the records this batch made and nothing else. When a record of yours leans on one of them, nothing is removed
  * and the answer names it. You can then choose to remove that record too.
@@ -115,15 +119,20 @@ export async function reset(actor: Actor, id: string, also: string[]) {
   if (b.status === "reset") return { removed: true, in_the_way: [] };
   if (b.locked_until && b.locked_until > new Date())
     throw conflict("The sample data is still being made. Wait a moment, then try again.");
-  const way = await inTheWay(id, also);
-  if (way.length) return { removed: false, in_the_way: way };
+  // The check adds your records to the batch, so it is undone together with the removal when something is in the way.
   const files = await write(actor, async (tx) => {
+    const way = await inTheWay(tx, id, also);
+    if (way.length) throw new Blocked(way);
     const kept = await repo.files(tx, id);
     await repo.remove(tx, id);
     await base.update(tx, "demo_batches", id, { status: "reset", reset_at: new Date(), locked_until: null, state: {} });
     await audit(tx, actor, "demo.removed", "demo_batch", id, { counts: b.counts, also });
     return kept;
+  }).catch((e: unknown) => {
+    if (e instanceof Blocked) return e;
+    throw e;
   });
+  if (files instanceof Blocked) return { removed: false, in_the_way: files.records };
   await removeFiles(files.files);
   await removePublic(files.pictures.flatMap(copies));
   return { removed: true, in_the_way: [] };

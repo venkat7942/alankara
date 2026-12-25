@@ -15,6 +15,10 @@ Read in this order. The first and the last take about ten minutes together and a
 | 6   | [Screen changes](06-ui-changes.md)                       | Pictures of the proposed screens                                                  |
 | 7   | [Assistant](07-ai-assistant.md)                          | What it may do, how you confirm, keys and privacy                                 |
 
+## How it was tested
+
+The reports are in [`docs/readiness`](../readiness/go-live-readiness.md): the verdict, every test, the defects, the flow from Admin to the website with pictures, sample data, and your daily guide.
+
 ## Smaller choices I made
 
 The reasons are in the documents.

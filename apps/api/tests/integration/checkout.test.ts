@@ -126,6 +126,27 @@ it("two people want the last piece: one gets it, the other is told before paying
   expect(paid.find((r) => r.status === 409)!.error.message).toBe("Last saree is sold out. Nothing was charged.");
   expect(await stockOf(p.green)).toMatchObject({ on_hand: 10, reserved: 1 });
 });
+it("an order refunded in full before it ships can still be cancelled, and nothing is refunded twice", async () => {
+  const p = await sold("Refunded saree"),
+    { order } = await buy(p.green, 1);
+  await boss("POST", `/orders/${order.id}/refunds`, {
+    amount_minor: order.paid_minor,
+    reason: "Asked for it",
+    idempotency_key: crypto.randomUUID(),
+  });
+  await boss("POST", `/orders/${order.id}/cancel`, { note: "Not sent" });
+  const [now] = await w.sql`select status, refunded_minor from orders where id = ${order.id}`;
+  expect(now).toMatchObject({ status: "cancelled", refunded_minor: order.paid_minor });
+  expect(await w.sql`select 1 from refunds where order_id = ${order.id}`).toHaveLength(1);
+  expect(await stockOf(p.green)).toMatchObject({ on_hand: 10, reserved: 0 });
+});
+it("a made-up visitor name does not lift the limit of the address it comes from", async () => {
+  const { limitVisitor } = await import("@/services/checkout"),
+    from = "203.0.113.9";
+  for (let i = 0; i < 50; i++) await limitVisitor("trial", { name: `made up ${i}`, from }, 2);
+  await expect(limitVisitor("trial", { name: "one more", from }, 2)).rejects.toThrow("too many");
+  await expect(limitVisitor("trial", { name: "one more", from: "203.0.113.10" }, 2)).resolves.toBeUndefined();
+});
 it("a declined payment makes no order, and the same checkout can be paid after it", async () => {
   const p = await sold("Declined saree"),
     c = await open(p.green, 1);
@@ -308,4 +329,18 @@ it("with Shopify connected the customer pays there, at our price, and the order 
     { method: "Visa", status: "success" },
   ]);
   Object.assign(env(), { SHOPIFY_SHOP: undefined });
+});
+it("an archived product keeps its orders and leaves the website", async () => {
+  const p = await sold("Archived saree"),
+    { order, checkout } = await buy(p.green, 1),
+    slug = (await w.sql`select slug from products where id = ${p.id}`)[0]!.slug;
+  expect((await guest("GET", `/products/${slug}`)).status).toBe(200);
+  await deliver(order.id);
+  await boss("POST", `/products/${p.id}/archive`, { note: "Not made any more" });
+  expect((await guest("GET", `/products/${slug}`)).status).toBe(404);
+  expect((await guest("GET", "/catalog?q=Archived")).data.total).toBe(0);
+  expect((await open(p.green, 1)).status).toBe(409);
+  const d = await boss("GET", `/orders/${order.id}`);
+  expect(d.lines[0]).toMatchObject({ quantity: 1, title: expect.stringContaining("Archived saree") });
+  expect((await guest("GET", `/checkouts/${checkout}`)).data.status).toBe("paid");
 });

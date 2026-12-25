@@ -147,7 +147,7 @@ erDiagram
   purchase_orders ||--o{ supplier_disputes : "purchase_order_id"
   receipt_lines |o--o{ supplier_disputes : "receipt_line_id"
   purchase_orders |o--o{ supplier_disputes : "replacement_order_id"
-  supplier_credits |o--o| supplier_disputes : "credit_id"
+  supplier_credits |o--o{ supplier_disputes : "credit_id"
   supplier_credits ||--o{ supplier_credit_uses : "credit_id"
   supplier_bills |o--o{ supplier_credit_uses : "bill_id"
   po_lines ||--o{ supplier_disputes : "po_line_id"
@@ -460,25 +460,25 @@ erDiagram
 
 The tree of categories and subcategories. A category also decides which details a product form asks for.
 
-| Column                | Type        | Rule                  | Meaning                                        | Standard or source                |
-| --------------------- | ----------- | --------------------- | ---------------------------------------------- | --------------------------------- |
-| `id`                  | uuid        | key                   | Internal ID                                    |                                   |
-| `parent_id`           | uuid        | links to `categories` | Empty for a main category                      | Zoho `parent_category_id`         |
-| `name`                | text        | required              | Name in English                                | Zoho `name`                       |
-| `name_local`          | text        |                       | Telugu name shown under it on the website      |                                   |
-| `slug`                | text        | required, unique      | Last part of the web address, such as `sarees` | Zoho `url`; Shopify `handle`      |
-| `description`         | text        |                       | Text on the category page                      | Zoho `description`                |
-| `image_document_id`   | uuid        | links to `documents`  | Category photo                                 |                                   |
-| `image_path`          | text        |                       | Address of the public, resized copy            |                                   |
-| `sku_prefix`          | text        |                       | Start of the automatic SKU, such as `SAR`      |                                   |
-| `hs_code`             | text        |                       | Suggested customs code for new products        | HS code (WCO), 6 to 10 digits     |
-| `shopify_category_id` | text        |                       | Same category in Shopify's list                | Shopify Standard Product Taxonomy |
-| `google_category`     | text        |                       | Same category in Google's list                 | Google `google_product_category`  |
-| `sort`                | int         | starts as `0`         | Order on the website                           | Zoho `sibling_order`              |
-| `show_on_site`        | boolean     | starts as `true`      | Shown to customers                             | Zoho `visibility`, `show_in_menu` |
-| `featured`            | boolean     | starts as `false`     | Shown on the home page                         |                                   |
-| `active`              | boolean     | starts as `true`      | Can be chosen for new products                 |                                   |
-| `created_at`          | timestamptz |                       | When it was added                              |                                   |
+| Column                | Type        | Rule                  | Meaning                                             | Standard or source                |
+| --------------------- | ----------- | --------------------- | --------------------------------------------------- | --------------------------------- |
+| `id`                  | uuid        | key                   | Internal ID                                         |                                   |
+| `parent_id`           | uuid        | links to `categories` | Empty for a main category                           | Zoho `parent_category_id`         |
+| `name`                | text        | required              | Name in English                                     | Zoho `name`                       |
+| `name_local`          | text        |                       | Telugu name shown under it on the website           |                                   |
+| `slug`                | text        | required, unique      | Last part of the web address, such as `sarees`      | Zoho `url`; Shopify `handle`      |
+| `description`         | text        |                       | Text on the category page                           | Zoho `description`                |
+| `image_document_id`   | uuid        | links to `documents`  | Category photo                                      |                                   |
+| `image_path`          | text        |                       | Address of the public, resized copy                 |                                   |
+| `sku_prefix`          | text        |                       | Start of the automatic SKU, such as `SAR`           |                                   |
+| `hs_code`             | text        |                       | Suggested customs code for new products             | HS code (WCO), 6 to 10 digits     |
+| `shopify_category_id` | text        |                       | Same category in Shopify's list                     | Shopify Standard Product Taxonomy |
+| `google_category`     | text        |                       | Same category in Google's list                      | Google `google_product_category`  |
+| `sort`                | int         | starts as `0`         | Order on the website. Part of the published version | Zoho `sibling_order`              |
+| `show_on_site`        | boolean     | starts as `true`      | Shown to customers                                  | Zoho `visibility`, `show_in_menu` |
+| `featured`            | boolean     | starts as `false`     | Shown on the home page                              |                                   |
+| `active`              | boolean     | starts as `true`      | Can be chosen for new products                      |                                   |
+| `created_at`          | timestamptz |                       | When it was added                                   |                                   |
 
 #### `collections`
 
@@ -876,7 +876,7 @@ A problem raised with a supplier: damaged, missing or wrong goods.
 | `amount_minor`         | bigint      | starts as `0`                                                           | Value claimed                                                              |                       |
 | `currency`             | text        | required, links to `currencies`                                         | Currency                                                                   | ISO 4217              |
 | `outcome`              | text        | one of empty, `credit`, `replacement`, `not_billed`                     | How it was settled                                                         |                       |
-| `match_exception_id`   | uuid        | unique, links to `match_exceptions`                                     | The bill difference about the same units, so they are never credited twice |                       |
+| `match_exception_id`   | uuid        | links to `match_exceptions`                                             | The bill difference about the same units, so they are never credited twice |                       |
 | `replacement_order_id` | uuid        | unique, links to `purchase_orders`                                      | The free order that brings the replacement                                 |                       |
 | `credit_id`            | uuid        | links to `supplier_credits`                                             | Credit note that settled it                                                | Zoho `vendor_credits` |
 | `note`                 | text        |                                                                         | Details                                                                    |                       |
@@ -922,18 +922,23 @@ Also: `unique (list, value)`.
 
 #### `demo_batches`
 
-One run of the demo generator.
+One run of the demo generator, or the records of one simulation.
 
-| Column       | Type        | Rule                                                   | Meaning                           | Standard or source |
-| ------------ | ----------- | ------------------------------------------------------ | --------------------------------- | ------------------ |
-| `id`         | uuid        | key                                                    | Internal ID                       |                    |
-| `label`      | text        | required                                               | Name of the batch                 |                    |
-| `options`    | jsonb       |                                                        | What was asked for                |                    |
-| `status`     | text        | required, one of `running`, `ready`, `failed`, `reset` | State                             |                    |
-| `counts`     | jsonb       |                                                        | How many of each record were made |                    |
-| `created_by` | uuid        |                                                        | Who                               |                    |
-| `created_at` | timestamptz |                                                        | When it was added                 |                    |
-| `reset_at`   | timestamptz |                                                        | When it was removed               |                    |
+| Column          | Type        | Rule                                                   | Meaning                                                             | Standard or source |
+| --------------- | ----------- | ------------------------------------------------------ | ------------------------------------------------------------------- | ------------------ |
+| `id`            | uuid        | key                                                    | Internal ID. The page chooses it, so a double click makes one batch |                    |
+| `kind`          | text        | required, one of `catalog`, `simulation`               | What made it                                                        |                    |
+| `label`         | text        | required                                               | Name of the batch                                                   |                    |
+| `options`       | jsonb       |                                                        | What was asked for                                                  |                    |
+| `status`        | text        | required, one of `running`, `ready`, `failed`, `reset` | State                                                               |                    |
+| `done`, `total` | int         | start as `0`                                           | Progress. The work is done in short pieces                          |                    |
+| `state`         | jsonb       |                                                        | What later pieces need from earlier ones                            |                    |
+| `error`         | text        |                                                        | Why it stopped                                                      |                    |
+| `locked_until`  | timestamptz |                                                        | One request at a time works on it                                   |                    |
+| `counts`        | jsonb       |                                                        | How many of each record were made                                   |                    |
+| `created_by`    | uuid        |                                                        | Who                                                                 |                    |
+| `created_at`    | timestamptz |                                                        | When it was added                                                   |                    |
+| `reset_at`      | timestamptz |                                                        | When it was removed                                                 |                    |
 
 #### `demo_records`
 
@@ -951,31 +956,37 @@ Also: `primary key (table_name, record_id)`.
 
 One run of the readiness check or a business simulation.
 
-| Column        | Type        | Rule                                                                              | Meaning          | Standard or source |
-| ------------- | ----------- | --------------------------------------------------------------------------------- | ---------------- | ------------------ |
-| `id`          | uuid        | key                                                                               | Internal ID      |                    |
-| `kind`        | text        | required, one of `all`, `website`, `inventory`, `orders`, `finance`, `simulation` | What was checked |                    |
-| `started_at`  | timestamptz |                                                                                   | Start            |                    |
-| `finished_at` | timestamptz |                                                                                   | End              |                    |
-| `created_by`  | uuid        |                                                                                   | Who              |                    |
+| Column        | Type        | Rule                                                                              | Meaning                                                                        | Standard or source |
+| ------------- | ----------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ | ------------------ |
+| `id`          | uuid        | key                                                                               | Internal ID                                                                    |                    |
+| `kind`        | text        | required, one of `all`, `website`, `inventory`, `orders`, `finance`, `simulation` | What was checked                                                               |                    |
+| `batch_id`    | uuid        | links to `demo_batches`                                                           | The sample records a simulation made. Empty for a check, which changes nothing |                    |
+| `started_at`  | timestamptz |                                                                                   | Start                                                                          |                    |
+| `finished_at` | timestamptz |                                                                                   | End                                                                            |                    |
+| `created_by`  | uuid        |                                                                                   | Who                                                                            |                    |
 
 #### `readiness_results`
 
 One line for each check in a run.
 
-| Column        | Type | Rule                                                         | Meaning                                                        | Standard or source |
-| ------------- | ---- | ------------------------------------------------------------ | -------------------------------------------------------------- | ------------------ |
-| `run_id`      | uuid | required, links to `readiness_runs`                          | Run                                                            |                    |
-| `check_key`   | text | required                                                     | Fixed name of the check, so a rerun compares with the last one |                    |
-| `module`      | text | required                                                     | Area, such as Checkout                                         |                    |
-| `severity`    | text | required, one of `blocker`, `warning`, `info`                | How serious                                                    |                    |
-| `outcome`     | text | required, one of `passed`, `failed`, `blocked`, `not_tested` | Result                                                         |                    |
-| `entity_type` | text |                                                              | Kind of record affected                                        |                    |
-| `entity_id`   | text |                                                              | Which record                                                   |                    |
-| `message`     | text | required                                                     | What is wrong and how to fix it                                |                    |
-| `fix_path`    | text |                                                              | Page the Fix now button opens                                  |                    |
+| Column        | Type  | Rule                                                         | Meaning                                                          | Standard or source |
+| ------------- | ----- | ------------------------------------------------------------ | ---------------------------------------------------------------- | ------------------ |
+| `run_id`      | uuid  | required, links to `readiness_runs`                          | Run                                                              |                    |
+| `check_key`   | text  | required                                                     | Fixed name of the check, so a rerun compares with the last one   |                    |
+| `module`      | text  | required                                                     | Area, such as Checkout                                           |                    |
+| `title`       | text  | required                                                     | What was checked, in words                                       |                    |
+| `severity`    | text  | required, one of `blocker`, `warning`, `info`                | How serious                                                      |                    |
+| `outcome`     | text  | required, one of `passed`, `failed`, `blocked`, `not_tested` | Result                                                           |                    |
+| `entity_type` | text  |                                                              | Kind of record affected                                          |                    |
+| `entity_id`   | text  |                                                              | Which record                                                     |                    |
+| `entity_name` | text  |                                                              | Its name, such as the size of a product                          |                    |
+| `message`     | text  | required                                                     | What is wrong                                                    |                    |
+| `resolution`  | text  |                                                              | How to fix it                                                    |                    |
+| `role`        | text  |                                                              | Who can fix it                                                   |                    |
+| `fix_path`    | text  |                                                              | Page the Fix now button opens                                    |                    |
+| `evidence`    | jsonb |                                                              | For a scenario: who, where, what was entered, expected and found |                    |
 
-Also: `primary key (run_id, check_key, entity_type, entity_id)`.
+Also: `primary key (run_id, check_key, entity_type, entity_id, entity_name)`.
 
 ## New columns on tables you have today
 
@@ -991,35 +1002,35 @@ Your company: name, address, currency and settings. One row.
 
 Products.
 
-| Column                | Type        | Rule                                                          | Meaning                                                                             | Standard or source                                  |
-| --------------------- | ----------- | ------------------------------------------------------------- | ----------------------------------------------------------------------------------- | --------------------------------------------------- |
-| `code`                | text        | unique                                                        | Our own product number, such as SAR-00001. The start of its SKUs                    |                                                     |
-| `category_id`         | uuid        | links to `categories`                                         | Category. The old text field stays and is filled from it, so the API does not break | Zoho `category_id`; GS1 product category            |
-| `slug`                | text        | unique                                                        | Web address                                                                         | Shopify `handle`                                    |
-| `display_name`        | text        |                                                               | Name on the website, if different                                                   | GS1 product description                             |
-| `short_description`   | text        |                                                               | One or two lines for lists                                                          |                                                     |
-| `details`             | jsonb       |                                                               | Answers to the configured fields: fabric, occasion, fiber content                   | Google `material`, `pattern`, `gender`, `age_group` |
-| `care_instructions`   | text        |                                                               | How to wash or keep it                                                              | FTC care labeling                                   |
-| `tags`                | text[]      |                                                               | Free words for your own use                                                         | Shopify `tags`                                      |
-| `search_keywords`     | text[]      |                                                               | Extra words customers may type                                                      |                                                     |
-| `unit`                | text        | starts as `piece`                                             | Sold by: piece, pair, set                                                           | Zoho `unit`; UN/ECE Rec. 20                         |
-| `length_mm`           | int         | starts as `0`                                                 | Packed length                                                                       |                                                     |
-| `width_mm`            | int         | starts as `0`                                                 | Packed width                                                                        |                                                     |
-| `height_mm`           | int         | starts as `0`                                                 | Packed height                                                                       |                                                     |
-| `video_url`           | text        |                                                               | Product video link                                                                  |                                                     |
-| `web_status`          | text        | one of `draft`, `published`, `unpublished`, starts as `draft` | Website state. Archived stays in the existing `status`                              | Shopify product `status` and publication            |
-| `site_mode`           | text        | one of `sell`, `coming_soon`, starts as `sell`                | Sell it, or show it as Coming Soon because you chose that                           |                                                     |
-| `publish_at`          | timestamptz |                                                               | Planned publishing time                                                             | Shopify `publishDate`                               |
-| `published_at`        | timestamptz |                                                               | First published. Drives New Arrivals                                                |                                                     |
-| `approved_by`         | uuid        |                                                               | Who approved it                                                                     |                                                     |
-| `approved_at`         | timestamptz |                                                               | When                                                                                |                                                     |
-| `featured`            | boolean     | starts as `false`                                             | Shown first                                                                         |                                                     |
-| `badge`               | text        |                                                               | Short label, such as "Festive"                                                      |                                                     |
-| `web_sort`            | int         | starts as `0`                                                 | Order on the website                                                                |                                                     |
-| `meta_title`          | text        |                                                               | Title for search engines                                                            | Shopify `seo.title`                                 |
-| `meta_description`    | text        |                                                               | Text for search engines                                                             | Shopify `seo.description`                           |
-| `sold_out`            | text        | one of `default`, `show`, `hide`, starts as `default`         | Keep it visible as Sold out, hide it, or follow Settings                            |                                                     |
-| `default_supplier_id` | uuid        | links to `suppliers`                                          | Preferred supplier for reordering                                                   | Zoho `vendor_id`                                    |
+| Column                | Type        | Rule                                                          | Meaning                                                                                                                         | Standard or source                                  |
+| --------------------- | ----------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| `code`                | text        | unique                                                        | Our own product number, such as SAR-00001. The start of its SKUs                                                                |                                                     |
+| `category_id`         | uuid        | links to `categories`                                         | Category. The old text field stays and is filled from it, so the API does not break                                             | Zoho `category_id`; GS1 product category            |
+| `slug`                | text        | unique                                                        | Web address                                                                                                                     | Shopify `handle`                                    |
+| `display_name`        | text        |                                                               | Name on the website, if different                                                                                               | GS1 product description                             |
+| `short_description`   | text        |                                                               | One or two lines for lists                                                                                                      |                                                     |
+| `details`             | jsonb       |                                                               | Answers to the configured fields: fabric, occasion, fiber content                                                               | Google `material`, `pattern`, `gender`, `age_group` |
+| `care_instructions`   | text        |                                                               | How to wash or keep it                                                                                                          | FTC care labeling                                   |
+| `tags`                | text[]      |                                                               | Free words for your own use                                                                                                     | Shopify `tags`                                      |
+| `search_keywords`     | text[]      |                                                               | Extra words customers may type                                                                                                  |                                                     |
+| `unit`                | text        | starts as `piece`                                             | Sold by: piece, pair, set                                                                                                       | Zoho `unit`; UN/ECE Rec. 20                         |
+| `length_mm`           | int         | starts as `0`                                                 | Packed length                                                                                                                   |                                                     |
+| `width_mm`            | int         | starts as `0`                                                 | Packed width                                                                                                                    |                                                     |
+| `height_mm`           | int         | starts as `0`                                                 | Packed height                                                                                                                   |                                                     |
+| `video_url`           | text        |                                                               | Product video link                                                                                                              |                                                     |
+| `web_status`          | text        | one of `draft`, `published`, `unpublished`, starts as `draft` | Website state. Archived stays in the existing `status`                                                                          | Shopify product `status` and publication            |
+| `site_mode`           | text        | one of `sell`, `coming_soon`, starts as `sell`                | Sell it, or show it as Coming Soon because you chose that                                                                       |                                                     |
+| `publish_at`          | timestamptz |                                                               | Hidden from customers until then. Part of the published version                                                                 | Shopify `publishDate`                               |
+| `published_at`        | timestamptz |                                                               | First published. Drives New Arrivals                                                                                            |                                                     |
+| `approved_by`         | uuid        |                                                               | Who approved it                                                                                                                 |                                                     |
+| `approved_at`         | timestamptz |                                                               | When                                                                                                                            |                                                     |
+| `featured`            | boolean     | starts as `false`                                             | Shown first                                                                                                                     |                                                     |
+| `badge`               | text        |                                                               | Short label, such as "Festive"                                                                                                  |                                                     |
+| `web_sort`            | int         | starts as `0`                                                 | Order on the website. Part of the published version                                                                             |                                                     |
+| `meta_title`          | text        |                                                               | Title for search engines                                                                                                        | Shopify `seo.title`                                 |
+| `meta_description`    | text        |                                                               | Text for search engines                                                                                                         | Shopify `seo.description`                           |
+| `sold_out`            | text        | one of `default`, `show`, `hide`, starts as `default`         | Keep it in the lists as Sold out, hide it there, or follow Settings. Its own page always answers. Part of the published version |                                                     |
+| `default_supplier_id` | uuid        | links to `suppliers`                                          | Preferred supplier for reordering                                                                                               | Zoho `vendor_id`                                    |
 
 #### `variants`
 

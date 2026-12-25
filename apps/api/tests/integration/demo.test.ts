@@ -130,6 +130,10 @@ describe("sample data", () => {
     expect(stopped.removed).toBe(false);
     expect(stopped.in_the_way).toEqual([expect.objectContaining({ key: `orders:${o.id}`, can_go: true })]);
     expect((await w.sql`select count(*) n from products where name like 'Sample %'`)[0]!.n).toBeGreaterThan(50);
+    expect(
+      await w.sql`select 1 from demo_records where record_id = ${o.id}`,
+      "a refused reset leaves my order mine",
+    ).toHaveLength(0);
     const gone = await boss("POST", `/demo/batches/${id}/reset`, {
       with: stopped.in_the_way.map((x: { key: string }) => x.key),
     });

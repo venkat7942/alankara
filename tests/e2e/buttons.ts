@@ -141,7 +141,11 @@ export async function buttons(p: Page, app: string, check: Check) {
     const press = async (path: string, i: number, name: string, fresh: boolean) => {
       if (fresh) await open(path);
       const b = t.locator("button, summary").nth(i),
-        text = (await b.count()) ? (await b.getAttribute("aria-label")) || (await b.innerText()) : "";
+        // Read in one go: a page that redraws can take the button away between two questions.
+        text = await t.evaluate((at) => {
+          const e = document.querySelectorAll<HTMLElement>("button, summary")[at];
+          return e ? e.getAttribute("aria-label") || e.innerText : "";
+        }, i);
       // An earlier press may have used the button up, such as the step of an order.
       if (text.trim().replace(/\s+/g, " ") !== name) return "";
       await t.evaluate(() => {

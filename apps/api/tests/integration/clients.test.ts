@@ -85,6 +85,10 @@ it("money, people and settings refuse every key", async () => {
   for (const must of [
     "POST /orders/:id/refunds",
     "POST /supplier-payments",
+    "POST /quick-purchases",
+    "POST /supplier-credits/:id/returned",
+    "POST /supplier-disputes/:id/answer",
+    "PUT /purchase-orders/:id/payment-terms",
     "POST /supplier-bills/:id/approve",
     "POST /parcels/:id/label",
     "POST /suppliers/invitations",

@@ -172,7 +172,7 @@ export async function assistant(p: Page, app: string, check: Check, script: (rep
   await guest.getByPlaceholder("What are you looking for?").fill("What do you have?");
   await guest.keyboard.press("Enter");
   await guest.getByText("These are our pieces.").waitFor();
-  const found = guest.locator(".s-found a");
+  const found = guest.locator(".s-offers a");
   check("the website's helper shows real products", (await found.count()) > 0);
   await script([does("order_help"), { text: "You can follow it here." }]);
   await guest.getByPlaceholder("What are you looking for?").fill("Where is my order?");

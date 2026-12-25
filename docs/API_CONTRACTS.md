@@ -220,7 +220,7 @@ Access: Signed in, staff role or own records. Key: scope `purchase-orders:read`.
 
 Replace the payment schedule. The parts add up to 100%.
 
-Access: admin, procurement, finance. Key: scope `purchase-orders:write`.
+Access: admin, procurement, finance.
 
 Body: `{ terms: list of { label?: string, due_when: "confirmed" or "dispatched" or "delivered" or "inspected" or "date", due_on?: date or null, percent_bp: integer } }`
 
@@ -228,7 +228,7 @@ Body: `{ terms: list of { label?: string, due_when: "confirmed" or "dispatched" 
 
 Record something already bought in a shop: order, bill, payment and, if you carry it, the shipment.
 
-Access: admin, procurement. Key: scope `quick-purchases:write`.
+Access: admin, procurement.
 
 Body: `{ draft_id?: uuid or null, supplier_id?: uuid or null, shop?: { name: string, phone?: string, place?: string } or null, warehouse_id: uuid, currency?: string, fx_rate?: string or null, invoice_number?: string, invoice_date: date, lines: list of { variant_id?: uuid or null, name?: string, category_id?: uuid or null, quantity: integer, unit_cost_minor: integer }, tax_cost_minor?: integer, tax_recoverable_minor?: integer, total_minor: integer, payment?: { amount_minor: integer, method: string, reference: string, paid_on: date } or null, carried_by?: string, notes?: string, details?: object }`
 
@@ -244,7 +244,7 @@ Body: `{ po_line_id: uuid, receipt_line_id?: uuid or null, reason: "damaged" or 
 
 End a dispute: credit note, free replacement, not billed or refused.
 
-Access: admin, procurement, finance. Key: scope `supplier-disputes:write`.
+Access: admin, procurement, finance.
 
 Body: `{ outcome: "credit" or "replacement" or "not_billed" or "refused" or "reopened", amount_minor?: integer or null, note?: string }`
 
@@ -282,7 +282,7 @@ Body: `{ packages: list of { kind?: "carton" or "pallet" or "container" or "bag"
 
 Write down money a supplier paid back. This moves no money.
 
-Access: admin, finance. Key: scope `supplier-credits:write`.
+Access: admin, finance.
 
 Body: `{ idempotency_key: string, amount_minor: integer, reference: string, used_on: date }`
 

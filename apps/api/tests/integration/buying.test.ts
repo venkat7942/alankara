@@ -98,6 +98,20 @@ describe("quick purchase", () => {
       await w.sql`select lines from financial_events where source_id = ${made.bill_id!} and type = 'supplier.bill.created'`;
     expect(event!.lines).toContainEqual({ description: "Tax to claim back", amount_minor: 20000 });
   });
+  it("books the bill at the rate you typed, also when Settings has none", async () => {
+    await w.sql`insert into currencies (code, name) values ('AED', 'Dirham') on conflict do nothing`;
+    const made = await quickPurchase(
+      w.boss,
+      shop({
+        currency: "AED",
+        fx_rate: "0.2723",
+        invoice_number: "A-AED",
+        shop: { name: "Deira Gold", phone: "", place: "Dubai" },
+      }),
+    );
+    const [bill] = await w.sql`select currency, fx_rate from supplier_bills where id = ${made.bill_id!}`;
+    expect([bill!.currency, Number(bill!.fx_rate)]).toEqual(["AED", 0.2723]);
+  });
   it("saves nothing when the bill does not add up", async () => {
     const before = await w.sql`select count(*)::int as n from suppliers`;
     await expect(quickPurchase(w.boss, shop({ total_minor: 2000000 }))).rejects.toThrow("come to");
@@ -266,6 +280,93 @@ describe("disputes", () => {
     const [done] = await w.sql`select status from supplier_disputes where id = ${d.id}`;
     expect(done!.status).toBe("closed");
     expect((await orders.staffMove(w.boss, po.id, "closed", "")).status).toBe("closed");
+  });
+  it("credit only their own units, and leave the rest of the bill's difference open", async () => {
+    const { line, charge } = await bought(10, { damaged: 2, missing: 1 }),
+      broken = await claim(line, 2),
+      bill = await charge();
+    const [late] = await w.sql`select id from receipt_lines where po_line_id = ${line} and missing = 1`;
+    const first = await settle(broken.id, "credit");
+    await bills.decideCredit(w.boss, first.credit_id!, true);
+    expect(await reads.bill(w.boss, bill.id)).toMatchObject({ status: "on_hold", credited_minor: 20000 });
+    const lost = await claim(line, 1, { reason: "missing", receipt_line_id: late!.id }),
+      second = await settle(lost.id, "credit");
+    await bills.decideCredit(w.boss, second.credit_id!, true);
+    expect(await reads.bill(w.boss, bill.id)).toMatchObject({ status: "matched", credited_minor: 30000 });
+  });
+  it("replace what no credit covers, and never what one does", async () => {
+    const a = await bought(10, { damaged: 2, missing: 1 }),
+      broken = await claim(a.line, 2),
+      bill = await a.charge(),
+      lost = await claim(a.line, 1, { reason: "missing" });
+    const credit = await settle(broken.id, "credit");
+    await bills.decideCredit(w.boss, credit.credit_id!, true);
+    await settle(lost.id, "replacement");
+    expect((await reads.bill(w.boss, bill.id)).status).toBe("matched");
+
+    const b = await bought(),
+      whole = await b.charge(),
+      [e] = await w.sql`select id from match_exceptions where bill_id = ${whole.id} and status = 'open'`,
+      r = await bills.resolve(w.boss, e!.id, { resolution: "credit", note: "Two broken" });
+    await bills.decideCredit(w.boss, r.credit_id!, true);
+    const twice = await claim(b.line);
+    await expect(settle(twice.id, "replacement")).rejects.toThrow("already covers");
+  });
+  it("all end with one credit for the whole difference", async () => {
+    const { line, charge } = await bought(10, { damaged: 2, missing: 1 }),
+      two = [await claim(line, 2), await claim(line, 1, { reason: "missing" })].map((d) => d.id),
+      bill = await charge(),
+      [e] = await w.sql`select id from match_exceptions where bill_id = ${bill.id} and status = 'open'`,
+      r = await bills.resolve(w.boss, e!.id, { resolution: "credit", note: "All three" });
+    await bills.decideCredit(w.boss, r.credit_id!, true);
+    const ends = await w.sql`select status from supplier_disputes where id = any(${two})`;
+    expect(ends.map((d) => d.status)).toEqual(["closed", "closed"]);
+  });
+  it("use a credit once when two bills are approved at the same moment", async () => {
+    const own = await w.supplier("credit@supplier.test", "Credit Crafts"),
+      make = async () => {
+        const v = await w.product(own, `C-${crypto.randomUUID().slice(0, 6)}`, 10000),
+          { po, shipment } = await w.delivered(own, [{ variant_id: v.id, quantity: 10, unit_cost_minor: 10000 }]);
+        await count(shipment.id);
+        const [line] = await w.sql`select id from po_lines where purchase_order_id = ${po.id}`;
+        return bills.submit(
+          w.boss,
+          pv.bill.parse({
+            purchase_order_id: po.id,
+            supplier_invoice_number: crypto.randomUUID().slice(0, 8),
+            invoice_date: "2026-02-01",
+            lines: [{ po_line_id: line!.id, quantity: 10, unit_cost_minor: 10000 }],
+          }),
+        );
+      };
+    const paid = await make();
+    await bills.approve(w.boss, paid.id);
+    await bills.recordPayment(
+      w.boss,
+      pv.payment.parse({
+        idempotency_key: crypto.randomUUID(),
+        bill_id: paid.id,
+        amount_minor: 100000,
+        method: "Wire",
+        reference: "W2",
+        paid_on: "2026-02-05",
+      }),
+    );
+    const c = await bills.addCredit(w.boss, paid.id, { amount_minor: 15000, reason: "Goodwill", return_id: null });
+    await bills.decideCredit(w.boss, c.id, true);
+    const next = [await make(), await make(), await make(), await make()];
+    await Promise.all(next.map((b) => bills.approve(w.boss, b.id)));
+    const [used] = await w.sql`select sum(amount_minor)::int as n from supplier_credit_uses where credit_id = ${c.id}`;
+    expect(used!.n).toBe(15000);
+  });
+  it("keep a replacement free when only part of it ships", async () => {
+    const { line } = await bought(),
+      r = await settle((await claim(line)).id, "replacement"),
+      id = r.replacement_order_id!;
+    for (const step of ["in_procurement", "ready_to_ship"] as const) await orders.supplierMove(s, id, step, "");
+    await w.sendShipment(s, id, 1);
+    await orders.cancelRemaining(w.boss, id, "They have no more");
+    expect(await reads.purchaseOrder(w.boss, id)).toMatchObject({ total_minor: 0, lines: [{ quantity: 1 }] });
   });
   it("open again when the replacement is cancelled", async () => {
     const { line } = await bought(),

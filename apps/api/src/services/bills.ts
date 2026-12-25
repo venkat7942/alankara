@@ -9,7 +9,8 @@ import { addDays } from "@alankara/shared/utilities/dates";
 import { audit, business, rateFor, recordFinancial, requireOwnerOr, requireRole, today } from "./common";
 
 export const submit = (actor: Actor, input: BillInput) => write(actor, (tx) => submitIn(tx, actor, input));
-export async function submitIn(tx: Tx, actor: Actor, input: BillInput) {
+/** `paidAt` is the rate of a purchase that was already paid. Without it the rate of the day from Settings counts. */
+export async function submitIn(tx: Tx, actor: Actor, input: BillInput, paidAt?: { rate: string; date: string }) {
   const { lines, ...header } = input;
   const po = await base.lock(tx, "purchase_orders", input.purchase_order_id);
   requireOwnerOr(actor, po.supplier_id, "finance", "procurement");
@@ -27,7 +28,7 @@ export async function submitIn(tx: Tx, actor: Actor, input: BillInput) {
   if (lines.some((l) => !poLines.some((p) => p.id === l.po_line_id)))
     throw invalid("Every bill line must belong to this purchase order.");
   const supplier = (await base.find(tx, "suppliers", { id: po.supplier_id }))!;
-  const fx = await rateFor(tx, po.currency, input.invoice_date);
+  const fx = paidAt ?? (await rateFor(tx, po.currency, input.invoice_date));
   const due = input.due_date ?? addDays(input.invoice_date, supplier.payment_terms_days);
   const bill = await base.insert(tx, "supplier_bills", {
     ...header,
@@ -108,13 +109,12 @@ export async function matchBill(tx: Tx, billId: string, force: boolean) {
     });
   if (waiting && !force && bill.status === "submitted") return bill;
   await purchasing.supersedeOpen(tx, billId);
-  const real = found.filter(
-    (f) =>
-      f.difference_minor > settings.matchAmountToleranceMinor &&
-      !settled.some(
-        (s) => s.type === f.type && s.po_line_id === f.po_line_id && s.difference_minor === f.difference_minor,
-      ),
-  );
+  // What was credited or accepted before is settled. Only the rest is a new difference.
+  for (const f of found)
+    f.difference_minor -= settled
+      .filter((s) => s.type === f.type && s.po_line_id === f.po_line_id)
+      .reduce((n, s) => n + s.difference_minor, 0);
+  const real = found.filter((f) => f.difference_minor > settings.matchAmountToleranceMinor);
   for (const f of real) await base.insert(tx, "match_exceptions", { ...f, bill_id: billId });
   return settleHold(tx, billId);
 }
@@ -168,11 +168,11 @@ export function resolve(actor: Actor, exceptionId: string, input: { resolution: 
         resolution: "credit",
         resolution_note: input.note,
       });
-      // A dispute about the same units ends with this credit too.
-      const dispute = (
-        await base.list(tx, "supplier_disputes", { po_line_id: e.po_line_id, status: "open" }, "created_at")
-      ).find((d) => (d.reason === "price") === (e.type === "price"));
-      if (e.po_line_id && dispute)
+      // Every dispute about these units ends with this credit too.
+      const about = e.po_line_id
+        ? await base.list(tx, "supplier_disputes", { po_line_id: e.po_line_id, status: "open" }, "created_at")
+        : [];
+      for (const dispute of about.filter((d) => (d.reason === "price") === (e.type === "price")))
         await base.setStatus(tx, "supplier_disputes", dispute.id, "agreed", credit.number, {
           outcome: "credit",
           credit_id: credit.id,
@@ -241,8 +241,7 @@ export function decideCredit(actor: Actor, id: string, approve: boolean) {
         await settlePaid(tx, updated);
       }
     }
-    const dispute = await base.find(tx, "supplier_disputes", { credit_id: id });
-    if (dispute)
+    for (const dispute of await base.list(tx, "supplier_disputes", { credit_id: id }))
       await base.setStatus(
         tx,
         "supplier_disputes",
@@ -260,7 +259,7 @@ export function decideCredit(actor: Actor, id: string, approve: boolean) {
           ? { status: "resolved", resolved_by: actor.userId, resolved_at: new Date() }
           : { credit_id: null, resolution: null },
       );
-      if (bill.status === "on_hold") await settleHold(tx, bill.id);
+      if (bill.status === "on_hold") await (approve ? settleHold(tx, bill.id) : matchBill(tx, bill.id, true));
     }
     return { id, bill_id: bill.id, left_minor: approve ? c.amount_minor - here : 0 };
   });
@@ -448,6 +447,8 @@ export function approve(actor: Actor, id: string) {
       const amount = Math.min(a.free, owed(bill));
       if (amount > 0) bill = await allocate(tx, bill, a.id, amount, a.fx_rate);
     }
+    // Two bills approved at the same moment must not both use the same credit.
+    await base.lockAll(tx, "supplier_credits", { supplier_id: bill.supplier_id, status: "approved" });
     for (const c of await purchasing.freeCredits(tx, { supplier: bill.supplier_id, currency: bill.currency })) {
       const amount = Math.min(c.free, owed(bill));
       if (amount <= 0) continue;

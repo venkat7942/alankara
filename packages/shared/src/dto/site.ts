@@ -24,6 +24,9 @@ export const siteVersion = z.object({
   badge: s,
   featured: b,
   mode: z.enum(["sell", "coming_soon"]),
+  show_from: s.nullable(),
+  sold_out: z.enum(["default", "show", "hide"]),
+  sort: n,
   images: z.array(siteImage),
   variants: z.array(
     z.object({

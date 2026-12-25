@@ -56,9 +56,9 @@ create table public.supplier_disputes (
   amount_minor bigint not null check (amount_minor > 0),
   currency text not null references public.currencies(code),
   outcome text not null default '' check (outcome in ('','credit','replacement','not_billed')),
-  match_exception_id uuid unique references public.match_exceptions(id),
+  match_exception_id uuid references public.match_exceptions(id),
   replacement_order_id uuid unique references public.purchase_orders(id),
-  credit_id uuid unique references public.supplier_credits(id),
+  credit_id uuid references public.supplier_credits(id),
   note text not null default '',
   answer text not null default '',
   created_by uuid,
@@ -66,6 +66,8 @@ create table public.supplier_disputes (
   created_at timestamptz not null default now()
 );
 create index on public.supplier_disputes (purchase_order_id);
+create index on public.supplier_disputes (match_exception_id);
+create index on public.supplier_disputes (credit_id); -- one credit can end several disputes
 create index on public.supplier_disputes (supplier_id, status);
 insert into app.state_transitions (entity, from_status, to_status) values
   ('supplier_dispute', null, 'open'), ('supplier_dispute', 'open', 'agreed'), ('supplier_dispute', 'open', 'refused'),

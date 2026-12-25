@@ -127,8 +127,8 @@ type Bag = { id: string; quantity: number; price: number }[];
 const cart = (lines: Bag) => lines.map((l) => ({ variant_id: l.id, quantity: l.quantity, price_minor: l.price }));
 /** Through the cart, the checkout and the practice payment, as a customer who is not signed in. */
 async function buy(who: acts.Buyer, lines: Bag) {
-  const opened = await checkout.start({ key: crypto.randomUUID(), lines: cart(lines) }, "sample visitor"),
-    paid = await checkout.practicePay(opened.id, payment(who), "sample visitor"),
+  const opened = await checkout.start({ key: crypto.randomUUID(), lines: cart(lines) }, acts.VISITOR),
+    paid = await checkout.practicePay(opened.id, payment(who), acts.VISITOR),
     done = await acts.need(acts.row("checkouts", { id: opened.id }), "The checkout");
   return { checkout: done, paid, order: await acts.need(acts.row("orders", { id: done.order_id! }), "The order") };
 }
@@ -881,12 +881,12 @@ export const SCENARIOS: Scenario[] = [
           people.map(() =>
             checkout.start(
               { key: crypto.randomUUID(), lines: cart([{ id: v.id, quantity: 1, price: 4999 }]) },
-              "sample visitor",
+              acts.VISITOR,
             ),
           ),
         ),
         paid = await Promise.allSettled(
-          open.map((o, i) => checkout.practicePay(o.id, payment(people[i]!), "sample visitor")),
+          open.map((o, i) => checkout.practicePay(o.id, payment(people[i]!), acts.VISITOR)),
         ),
         no = paid.find((r) => r.status === "rejected") as PromiseRejectedResult | undefined;
       t.check("Payments that went through", paid.filter((r) => r.status === "fulfilled").length, 1);
@@ -900,7 +900,7 @@ export const SCENARIOS: Scenario[] = [
       t.link("The order", `/admin/orders/${lines[0]?.order_id ?? ""}`);
       t.check("Shelf", await stockOf(v.id, t.at.warehouse), { on_hand: 1, reserved: 1, free: 0 });
       const winner = open[paid.findIndex((r) => r.status === "fulfilled")]!;
-      await checkout.practicePay(winner.id, payment(people[0]!), "sample visitor");
+      await checkout.practicePay(winner.id, payment(people[0]!), acts.VISITOR);
       t.check(
         "Pressing Pay again makes no second payment",
         (await acts.rows("order_payments", { order_id: lines[0]!.order_id })).length,

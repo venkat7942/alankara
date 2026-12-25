@@ -1,6 +1,7 @@
 /** Demo data, the business simulation and the readiness check, through their own buttons. */
 import type { Page } from "playwright";
 import type { Check } from "./catalog";
+import { filters } from "./filters";
 
 export async function readiness(p: Page, app: string, check: Check) {
   const fits = async (what: string) => {
@@ -10,7 +11,7 @@ export async function readiness(p: Page, app: string, check: Check) {
     set = p.getByRole("row", { name: /Sample data/i });
   await p.goto(`${app}/admin/settings/demo`);
   const few = {
-    Products: "6",
+    Products: "30",
     "Most sizes and colors": "2",
     Suppliers: "2",
     "Purchase orders": "2",
@@ -29,13 +30,14 @@ export async function readiness(p: Page, app: string, check: Check) {
   await p.getByRole("heading", { name: "This would make" }).waitFor();
   check(
     "the preview lists the products and makes nothing",
-    (await p.getByText("The products (6)").count()) === 1 && !(await set.count()),
+    (await p.getByText("The products (30)").count()) === 1 && !(await set.count()),
   );
   await p.getByRole("button", { name: "Generate demo data" }).click();
-  await p.getByRole("button", { name: /^Remove / }).waitFor({ timeout: 90_000 });
+  await p.getByRole("button", { name: /^Remove / }).waitFor({ timeout: 120_000 });
   check("the demo data is complete", await p.getByRole("cell", { name: "Complete" }).isVisible());
+  await filters(p, app, check);
   await p.getByRole("link", { name: /^View records of/ }).click();
-  await p.getByText("Products (6)").click();
+  await p.getByText("Products (30)").click();
   const product = p.locator("details[open] li a").first(),
     name = await product.innerText();
   await product.click();

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { KINDS, showValue, type Value } from "@alankara/shared/utilities/fields";
-import { today } from "@alankara/shared/utilities/dates";
+import { addDays, dayStart, today } from "@alankara/shared/utilities/dates";
 import * as base from "@/repositories/base";
 import { write } from "@/repositories/db";
 import { saveBusiness } from "@/services/admin";
@@ -472,8 +472,8 @@ const catalog: Action[] = [
         variants: onSale(variants, e).map((l) => ({
           id: l.v.id,
           sale_price_minor: l.sale,
-          sale_from: e.from ? `${e.from}T00:00:00Z` : null,
-          sale_to: e.to ? `${e.to}T23:59:59Z` : null,
+          sale_from: e.from ? dayStart(e.from).toISOString() : null,
+          sale_to: e.to ? new Date(dayStart(addDays(e.to, 1)).getTime() - 1000).toISOString() : null,
         })),
       });
       return {

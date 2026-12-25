@@ -101,11 +101,13 @@ async function credit(tx: Tx, actor: Actor, d: Dispute, amount: number, note: st
       (e) => e.status !== "superseded" && (e.type === "price") === (d.reason === "price"),
     ),
     settled = differences.find((e) => e.credit_id),
-    difference = differences.find((e) => e.status === "open");
-  if (settled) {
+    difference = differences.find((e) => e.status === "open" && !e.credit_id);
+  if (settled && !difference) {
     const c = await base.find(tx, "supplier_credits", { id: settled.credit_id! });
     throw conflict(`${c!.number} already credits the difference on these units. It is not credited twice.`);
   }
+  if (settled && difference && amount > difference.difference_minor)
+    throw conflict(`Only ${difference.difference_minor / 100} ${d.currency} of the difference is not credited yet.`);
   const c = await base.insert(tx, "supplier_credits", {
     number: await base.nextNumber(tx, "SCN"),
     supplier_id: d.supplier_id,
@@ -115,12 +117,27 @@ async function credit(tx: Tx, actor: Actor, d: Dispute, amount: number, note: st
     reason: note || `${d.number}: ${d.quantity} ${d.reason.replace("_", " ")}`,
     created_by: actor.userId,
   });
-  if (difference)
+  if (difference) {
+    // The credit settles the units of this dispute. Other units on the same line stay an open difference.
+    const mine = d.reason === "price" ? difference.difference_minor : d.quantity * charged.unit_cost_minor,
+      settles = Math.min(difference.difference_minor, Math.max(amount, mine)),
+      rest = difference.difference_minor - settles;
     await base.update(tx, "match_exceptions", difference.id, {
+      difference_minor: settles,
       credit_id: c.id,
       resolution: "credit",
       resolution_note: c.reason,
     });
+    if (rest > 0)
+      await base.insert(tx, "match_exceptions", {
+        bill_id: bill.id,
+        po_line_id: difference.po_line_id,
+        type: difference.type,
+        expected: difference.expected,
+        actual: difference.actual,
+        difference_minor: rest,
+      });
+  }
   return { outcome: "credit", credit_id: c.id, match_exception_id: difference?.id ?? null };
 }
 /** A free order for the same units. They come into stock at the cost you already paid. */
@@ -135,6 +152,14 @@ async function replacement(tx: Tx, actor: Actor, d: Dispute): Promise<Partial<Di
     throw conflict(
       "The cost of these units is already spread over the good ones, so a replacement would be counted twice. Ask for a credit note.",
     );
+  for (const b of await purchasing.billsFor(tx, d.po_line_id)) {
+    const all = (await base.list(tx, "match_exceptions", { bill_id: b.id, po_line_id: d.po_line_id })).filter(
+        (e) => e.status !== "superseded" && e.type !== "price",
+      ),
+      left = all.filter((e) => !e.credit_id).reduce((n, e) => n + e.difference_minor, 0);
+    if (all.some((e) => e.credit_id) && left < d.quantity * b.unit_cost_minor)
+      throw conflict("A credit note already covers these units. They cannot be replaced for free as well.");
+  }
   const goods = from.total_minor - from.tax_cost_minor - from.tax_recoverable_minor;
   const po = await base.insert(tx, "purchase_orders", {
     number: await base.nextNumber(tx, "RPL"),

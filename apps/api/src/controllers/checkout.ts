@@ -5,8 +5,11 @@ import * as checkout from "@/services/checkout";
 import * as guest from "@/services/guest";
 import * as v from "@/validators/checkout";
 
-export const visitor = (r: Request) =>
-  r.headers.get("x-visitor") || r.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+export const visitor = (r: Request): checkout.Visitor => {
+  // Vercel writes this header itself, so a caller cannot choose it.
+  const from = r.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  return { name: r.headers.get("x-visitor") || from, from };
+};
 const f = { flush: true };
 /** Cart, checkout and the customer's own order. No sign-in: an order opens only with its private link. */
 const list = [

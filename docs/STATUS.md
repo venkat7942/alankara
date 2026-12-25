@@ -2,7 +2,9 @@
 
 ## Implemented and tested locally
 
-All ten phases in `REQUIREMENTS.md`, except the items under "Not built". Tested on Postgres 17 with the real migrations: 120 tests and 56 browser checks passed on 25 December 2026. Shopify, Books, Resend, Shippo, Supabase Auth and Supabase Storage were played by a local test server.
+All ten phases in `REQUIREMENTS.md`, and on the branch `design-system` everything in `commerce/`: the customer website with cart and guest checkout, products in eight steps, quick purchase, payment schedules, disputes, next steps, the assistant, sample data and the readiness check. What is left out is under "Not built".
+
+Tested on Postgres 17 with the real database files on 25 December 2026: 286 automated tests and 183 browser checks passed. Shopify, Books, Resend, Shippo, Supabase Auth, Supabase Storage and the AI model were played by a local test server. The verdict, every check and the defects are in `readiness/`.
 
 The screens and the API are separate apps. The browser checks run them as two servers, with no secret and no database address given to the screens. Other systems can use the API with a key (`CONNECTING.md`); this was tested with our own requests, not with a real ServiceNow or any other outside system.
 
@@ -12,12 +14,15 @@ None. The one outside check: every Shopify request, variables included, is valid
 
 ## Waiting for credentials
 
-- Supabase: all six migrations are applied (24 December 2026, free plan) and match the files. 65 tables, all with row level security; anonymous visitors read nothing, browsers write nothing, file storage is private. Still to do: turn off public sign-up, set the minimum password length to 10, real sign-in and real file storage. The history in Supabase uses the time each file was applied, not the number in its name, so align it with `supabase migration repair` before anyone runs `supabase db push`
+- Supabase: the first six migrations are applied (24 December 2026, free plan) and match the files. **The five of 25 December are not applied. They wait for the owner's yes**, see `readiness/go-live-readiness.md`. 65 tables, all with row level security; anonymous visitors read nothing, browsers write nothing, file storage is private. Still to do: turn off public sign-up, set the minimum password length to 10, real sign-in and real file storage. The history in Supabase uses the time each file was applied, not the number in its name, so align it with `supabase migration repair` before anyone runs `supabase db push`
 - Shopify: a development store and app
 - Resend, for invitations and password emails. Until then, invitation links are shown on screen to copy
 - Shippo, for buying labels. Tracking numbers can be typed in without it
 - GitHub: the code is at `venkat7942/alankara` (24 December 2026, public by the owner's choice) and the checks run on every push. The steps to go online and test the whole flow are in `GO_LIVE.md`
 - Vercel: both projects exist with their root folders and public settings, for Production only: `alankara` (screens, https://alankara-app.vercel.app) and `alankara-api` (https://alankara-api.vercel.app). The three secrets of `alankara-api` are filled in. Still to do: the GitHub variable `DEPLOY_ENABLED` = `true` (the deploy steps were skipped on 25 December 2026 without it) and the first deployment. Nothing is deployed
+
+- The assistant: a key in `AI_API_KEY` with `AI_ENABLED=true`. The model it uses by default needs an account that allows 30 days of data retention (`commerce/07-ai-assistant.md`). Without a key its suggestions still work
+- Real product photos, and the text for shipping, returns, privacy and terms
 
 ## Waiting for external API contracts
 
@@ -25,7 +30,7 @@ None. The one outside check: every Shopify request, variables included, is valid
 
 ## Ready for production
 
-Nothing is declared production-ready yet.
+No. `readiness/go-live-readiness.md` says NOT READY for real customers until the checks with a Shopify development store pass.
 
 ## Before production
 
@@ -49,6 +54,8 @@ Nothing is declared production-ready yet.
 ## Not built
 
 - Sending our events to other systems. They have to ask the API
-- Direct storefront, Stripe checkout, loyalty points, customer chat, sales opportunities (see `REQUIREMENTS.md`)
+- Import and export of products, and a screen to change many at once
+- Stock-count sessions, a board of orders, a map of shipments, Outlook: agreed for later
+- Customer accounts, Stripe checkout, loyalty points, customer chat, sales opportunities (see `REQUIREMENTS.md`)
 - Carrier tracking updates. Delivery is marked by hand
 - Camera barcode scanning. A USB or Bluetooth scanner works in the search box

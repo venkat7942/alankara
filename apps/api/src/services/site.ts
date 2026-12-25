@@ -34,14 +34,17 @@ type Catalog = Awaited<ReturnType<typeof load>>;
 export async function load(tx: Tx) {
   const shop = await site.shop(tx),
     all = await site.everything(tx);
-  return { shop, ...all, items: itemsOf(shop, all) };
+  const every = itemsOf(shop, all);
+  // `items` fills the lists. `every` also has the sold-out products that are kept out of them, so shared links,
+  // wishlists and carts still know them.
+  return { shop, ...all, every, items: every.filter((i) => !i.unlisted) };
 }
 type Parts = Awaited<ReturnType<typeof site.everything>>;
-function itemsOf(shop: Shop, all: Parts): Item[] {
+function itemsOf(shop: Shop, all: Parts): (Item & { unlisted: boolean })[] {
   const free = new Map(all.stock.map((s) => [s.variant_id, s])),
     synced = new Set(all.sellable.map((s) => s.variant_id)),
     checkout = checkoutOf(shop);
-  const items = all.products.map((p): Item & { sold_out: string } => {
+  const items = all.products.map((p) => {
     const line = lineage(all.categories, p.data.category_id),
       mine = all.members.filter((m) => m.product_id === p.id).map((m) => m.collection_id),
       collections = all.collections.filter((c) => c.kind === "manual" && mine.includes(c.id));
@@ -71,9 +74,12 @@ function itemsOf(shop: Shop, all: Parts): Item[] {
   });
   for (const c of all.collections.filter((x) => x.kind === "rule"))
     for (const i of items) if (followsRule(i, c.rule)) i.collections.push(c.slug);
-  return items.filter((i) => {
+  return items.map((i) => {
     const rule = i.sold_out === "default" ? (shop.sold_out ?? "show") : i.sold_out;
-    return rule === "show" || i.data.mode === "coming_soon" || i.variants.some((v) => v.free > 0);
+    return {
+      ...i,
+      unlisted: rule === "hide" && i.data.mode !== "coming_soon" && !i.variants.some((v) => v.free > 0),
+    };
   });
 }
 const picture = (i: SiteVersion["images"][number], url: (path: string) => string = publicUrl) => {
@@ -325,7 +331,7 @@ const optionOf = (f: FieldDef, i: Item) => {
 export const product = (slug: string) =>
   readPublic(async (tx) => {
     const c = await load(tx),
-      i = c.items.find((x) => x.data.slug === slug);
+      i = c.every.find((x) => x.data.slug === slug);
     if (i) return pageOf(c, i);
     // A sold-out product that is hidden from lists still answers at its own address, so shared links do not break.
     const moved = await site.movedTo(tx, `/products/${slug}`);
@@ -337,7 +343,7 @@ export const cards = (ids: string[]) =>
   readPublic(async (tx) => {
     const c = await load(tx);
     return ids.flatMap((id) => {
-      const i = c.items.find((x) => x.id === id);
+      const i = c.every.find((x) => x.id === id);
       return i ? [cardOf(c, i)] : [];
     });
   });

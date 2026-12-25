@@ -124,6 +124,10 @@ it("a changed web address keeps working, and two products cannot share one", asy
   await boss("POST", `/products/${p.id}/publish-changes`, { note: "" });
   expect((await call(null, "GET", "/site/products/old-name")).data).toEqual({ moved_to: "/products/new-name" });
   expect((await call(w.boss, "PUT", `/products/${p.id}/draft`, { slug: "emerald-silk-saree" })).status).toBe(422);
+  // The live address stays taken while a new one waits in the draft.
+  await boss("PUT", `/products/${p.id}/draft`, { slug: "newer-name" });
+  const q = await ready("Second");
+  expect((await call(w.boss, "PUT", `/products/${q.id}/draft`, { slug: "new-name" })).status).toBe(422);
 });
 it("a price below the lowest needs a reason, and a sale must be lower", async () => {
   const p = await ready("Lowest");
@@ -211,7 +215,27 @@ it("safety stock is not for sale, and sold out follows the setting", async () =>
   await boss("PUT", `/products/${p.id}/variants`, { variants: [{ id: p.green, safety_stock: 10 }] });
   expect((await slugs()).at(-1)).toBe("kept-back");
   await boss("PUT", `/products/${p.id}/draft`, { sold_out: "hide" });
+  expect(await slugs(), "a draft changes nothing on the website").toContain("kept-back");
+  await boss("POST", `/products/${p.id}/publish-changes`, { note: "" });
   expect(await slugs()).not.toContain("kept-back");
+  // A shared link, a wishlist and a cart still know it.
+  expect((await call(null, "GET", "/site/products/kept-back")).data.variants[0].buy).toBe("sold_out");
+  expect((await call(null, "GET", `/site/cards?ids=${p.id}`)).data).toHaveLength(1);
+  const cart = await call(null, "POST", "/site/cart", { lines: [{ variant_id: p.green, quantity: 1 }] });
+  expect(cart.data).toMatchObject({ ready: false, gone: [], lines: [{ buy: "sold_out" }] });
+});
+it("a later date in Show from hides a live product only after Publish Changes", async () => {
+  const p = await ready("Later saree");
+  await publish(p.id);
+  await boss("PUT", `/products/${p.id}/draft`, { publish_at: "2099-01-01T00:00:00Z", web_sort: 5 });
+  expect(await slugs()).toContain("later-saree");
+  const d = await boss("GET", `/products/${p.id}/draft`);
+  expect(d.changes.map((c: { label: string }) => c.label)).toEqual(["Show from", "Place in lists"]);
+  await boss("POST", `/products/${p.id}/publish-changes`, { note: "" });
+  expect(await slugs()).not.toContain("later-saree");
+  await boss("POST", `/products/${p.id}/versions/1/restore`);
+  await boss("POST", `/products/${p.id}/publish-changes`, { note: "" });
+  expect(await slugs()).toContain("later-saree");
 });
 it("a new field appears for its category, and a used choice survives being switched off", async () => {
   const saree = await category("sarees");

@@ -7,7 +7,7 @@ import { ai, AiError, type Said, type Turn, type Usage } from "@/integrations/ai
 import * as store from "@/repositories/assistant";
 import * as base from "@/repositories/base";
 import { read, write } from "@/repositories/db";
-import { limit } from "@/services/checkout";
+import { limitVisitor, type Visitor } from "@/services/checkout";
 import { business } from "@/services/common";
 import * as site from "@/services/site";
 import { AppError, notFound } from "@/utilities/errors";
@@ -156,14 +156,15 @@ const TEXT = `You help customers on the website of a small shop for handmade Ind
 - To suggest something that goes with a product, use goes_well_with or search for it.`;
 
 export type HelperQuestion = { messages: { role: "user" | "assistant"; text: string }[] };
-export async function help(q: HelperQuestion, visitor: string, signal: AbortSignal): Promise<HelperAnswer> {
+export async function help(q: HelperQuestion, visitor: Visitor, signal: AbortSignal): Promise<HelperAnswer> {
   if (!connected.ai()) throw new AppError(503, "not_connected", "The helper is not available right now.");
-  await limit("helper", visitor, 40);
+  await limitVisitor("helper", visitor, 40);
   const { most, spent } = await read(SYSTEM, async (tx) => ({
     most: (await business(tx)).settings.assistantMonthlyTokens,
     spent: await store.monthTokens(tx),
   }));
-  if (most && spent >= most) throw new AppError(503, "limit", "The helper is not available right now.");
+  // Visitors may use half of the month's tokens. The other half stays for the administrator's own assistant.
+  if (most && spent >= most / 2) throw new AppError(503, "limit", "The helper is not available right now.");
   const started = Date.now(),
     used: Usage = { input: 0, output: 0 },
     answer: HelperAnswer = { text: "", products: [], add: [], links: [] },

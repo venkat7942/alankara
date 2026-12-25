@@ -6,7 +6,7 @@ alter table public.businesses
 create table public.categories (
   id uuid primary key default gen_random_uuid(),
   parent_id uuid references public.categories(id),
-  name text not null check (length(name) between 1 and 80),
+  name text not null check (length(name) between 1 and 100), -- as long as the old category text could be
   name_local text not null default '',
   slug text not null unique,
   description text not null default '',
@@ -259,10 +259,12 @@ do $$ begin
 end $$;
 grant storefront to current_user;
 create schema site;
+-- Everything comes from the published version, so a change in the draft never reaches customers by itself.
 create view site.products as
-  select p.id, p.slug, b.data, b.version, p.published_at, p.created_at, p.featured, p.web_sort, p.sold_out
+  select p.id, b.data ->> 'slug' as slug, b.data, b.version, p.published_at, p.created_at, (b.data ->> 'featured')::boolean as featured,
+    coalesce((b.data ->> 'sort')::int, 0) as web_sort, coalesce(b.data ->> 'sold_out', 'default') as sold_out
   from public.products p join public.publications b on b.entity_type = 'product' and b.entity_id = p.id::text and b.live
-  where p.web_status = 'published' and p.status = 'active' and (p.publish_at is null or p.publish_at <= now());
+  where p.web_status = 'published' and p.status = 'active' and coalesce((b.data ->> 'show_from')::timestamptz <= now(), true);
 create view site.stock as
   select v.id as variant_id, v.product_id, v.active, greatest(0, coalesce(s.available, 0) - v.safety_stock)::int as free
   from public.variants v join site.products p on p.id = v.product_id

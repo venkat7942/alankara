@@ -1,6 +1,6 @@
 # Screen changes
 
-The pictures are drawings made with the app's own colors, fonts and components. They show the direction you approved. Working screens replace them, and [Decisions](00-decisions.md) lists what changed since. The product pictures are placeholders until you add photos.
+The pictures of parts 1 to 5 are drawings of the direction you approved. The screens are built now: see the [dashboard](../readiness/img/01-dashboard.png) and an [order](../readiness/img/02-order-arrives.png). [Decisions](00-decisions.md) lists what changed since. The pictures of the website show the working app. The product pictures are placeholders until you add photos.
 
 **What stays:** the colors, the two fonts, the temple border, the eight items in the menu, and all screens you have.
 

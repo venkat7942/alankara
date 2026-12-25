@@ -30,6 +30,7 @@ import { draw } from "./drawings";
  * The steps of the business, made by the same services as the buttons. The generator and the scenarios are built from
  * these, so sample records follow every rule real ones do. Two people take part: one enters, the owner approves.
  */
+export const VISITOR = { name: "sample visitor", from: "sample visitor" };
 export type Crew = { owner: Actor; helper: Actor };
 export const crew = (actor: Actor): Crew => ({
   owner: { ...SYSTEM, userId: actor.userId, label: "Sample data" },
