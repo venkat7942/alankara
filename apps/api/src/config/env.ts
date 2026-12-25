@@ -6,6 +6,8 @@ const optional = z
   .optional()
   .transform((v) => v || undefined);
 const url = z.string().trim().url();
+export const isLocal = (address: string) =>
+  URL.canParse(address) && ["localhost", "127.0.0.1", "[::1]"].includes(new URL(address).hostname);
 const schema = z
   .object({
     NEXT_PUBLIC_SUPABASE_URL: url,
@@ -31,10 +33,18 @@ const schema = z
     BUSINESS_TIMEZONE: optional.transform((v) => v ?? "America/Phoenix"),
     /** Only the automated tests set this: a local server that plays the providers. Refused in production. */
     TEST_PROVIDER_URL: optional,
+    /** Set by `npm run dev:hosted` only. Without it, development refuses a database that is not on this computer. */
+    USE_HOSTED_DATABASE: optional,
   })
   .superRefine((v, ctx) => {
     if (v.TEST_PROVIDER_URL && process.env.VERCEL)
       ctx.addIssue({ code: "custom", path: ["TEST_PROVIDER_URL"], message: "must not be set on Vercel" });
+    if (process.env.NODE_ENV === "development" && !v.USE_HOSTED_DATABASE && !isLocal(v.DATABASE_URL))
+      ctx.addIssue({
+        code: "custom",
+        path: ["DATABASE_URL"],
+        message: "is not on this computer. Use npm run dev for a private database, or npm run dev:hosted on purpose",
+      });
   });
 export type Env = z.infer<typeof schema>;
 

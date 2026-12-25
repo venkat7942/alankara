@@ -526,9 +526,22 @@ export class Providers {
           s.writeHead(200, { "content-type": f.type, ...cors });
           return s.end(f.body);
         }
-        if (path === "/storage/v1/object/documents" && q.method === "DELETE") {
-          json().prefixes.forEach((p: string) => this.files.delete(p));
+        const bucket = /^\/storage\/v1\/object\/(documents|media)$/.exec(path)?.[1];
+        if (bucket && q.method === "DELETE") {
+          json().prefixes.forEach((p: string) => this.files.delete(bucket === "media" ? `media/${p}` : p));
           return send([]);
+        }
+        // Public photo copies are kept beside the private files, under their own folder.
+        if (path.startsWith("/storage/v1/object/media/") && ["POST", "PUT"].includes(q.method!)) {
+          this.files.set(key("/storage/v1/object/"), { body, type: String(q.headers["content-type"] ?? "") });
+          return send({ Id: "1", Key: key("/storage/v1/object/") });
+        }
+        const read = /^\/storage\/v1\/object\/(?:public\/(media\/.+)|(?:authenticated\/)?documents\/(.+))$/.exec(path);
+        if (read && q.method === "GET") {
+          const f = this.files.get(decodeURIComponent(read[1] ?? read[2]!));
+          if (!f) return send({ statusCode: "404", error: "not_found", message: "no" }, 404);
+          s.writeHead(200, { "content-type": f.type, ...cors });
+          return s.end(f.body);
         }
         send({ error: `no test answer for ${q.method} ${path}` }, 404);
       } catch (e) {

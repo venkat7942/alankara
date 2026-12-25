@@ -7,7 +7,8 @@
     "node": "22.x"
   },
   "scripts": {
-    "dev": "node dev.mjs",
+    "dev": "npm run dev:local -w @alankara/api --",
+    "dev:hosted": "node dev.mjs",
     "build": "npm run build --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present && tsc --noEmit -p tests",
     "lint": "eslint . --max-warnings 0",
@@ -27,6 +28,7 @@
     "@types/node": "^22.20.8",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
+    "embedded-postgres": "^17.12.0-beta.19",
     "eslint": "^9.39.5",
     "eslint-config-next": "^16.5.3",
     "graphql": "^17.1.0",

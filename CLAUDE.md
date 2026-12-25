@@ -13,6 +13,7 @@ Read first: `docs/STATUS.md` (what is proven and what is not), `docs/ARCHITECTUR
 - Show a supplier another supplier's data, or any margin, selling price or customer detail.
 - Say "production-ready" before the real provider checks have passed.
 - Run the tests or `seed:dev` against the hosted database. `TEST_DATABASE_URL` is always a local Postgres.
+- Point local work at the hosted database. `npm run dev` has its own; `npm run dev:hosted` is the owner's to run.
 
 ## Ask the owner first
 

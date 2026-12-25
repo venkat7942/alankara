@@ -50,6 +50,61 @@ export interface Tables {
     base_currency: string;
     settings: Json;
     updated_at: Date;
+    is_demo: boolean;
+  };
+  categories: {
+    id: string;
+    parent_id: string | null;
+    name: string;
+    name_local: string;
+    slug: string;
+    description: string;
+    image_document_id: string | null;
+    image_path: string;
+    sku_prefix: string;
+    hs_code: string;
+    shopify_category_id: string;
+    google_category: string;
+    sort: number;
+    show_on_site: boolean;
+    featured: boolean;
+    active: boolean;
+    created_at: Date;
+  };
+  category_fields: {
+    category_id: string;
+    field_id: string;
+    required: boolean;
+    sort: number;
+  };
+  choice_lists: {
+    id: string;
+    list: string;
+    value: string;
+    label: string;
+    sort: number;
+    active: boolean;
+  };
+  collection_products: {
+    collection_id: string;
+    product_id: string;
+    sort: number;
+  };
+  collections: {
+    id: string;
+    name: string;
+    slug: string;
+    description: string;
+    image_document_id: string | null;
+    image_path: string;
+    kind: string;
+    rule: Json;
+    visible_from: Date | null;
+    visible_to: Date | null;
+    sort: number;
+    show_on_site: boolean;
+    featured: boolean;
+    created_at: Date;
   };
   currencies: {
     code: string;
@@ -98,6 +153,17 @@ export interface Tables {
     uploaded_by: string | null;
     created_at: Date;
   };
+  drafts: {
+    id: string;
+    user_id: string;
+    kind: string;
+    title: string;
+    step: number;
+    data: Json;
+    result_id: string | null;
+    created_at: Date;
+    updated_at: Date;
+  };
   exchange_rates: {
     id: string;
     currency: string;
@@ -105,6 +171,37 @@ export interface Tables {
     usd_per_unit: string;
     source: string;
     created_by: string | null;
+    created_at: Date;
+  };
+  field_choices: {
+    id: string;
+    field_id: string;
+    value: string;
+    label: string;
+    group_value: string;
+    swatch: string;
+    sort: number;
+    active: boolean;
+  };
+  fields: {
+    id: string;
+    entity: string;
+    key: string;
+    label: string;
+    help: string;
+    kind: string;
+    unit: string;
+    required: boolean;
+    default_value: Json | null;
+    makes_variants: boolean;
+    all_categories: boolean;
+    show_if: Json;
+    show_as_filter: boolean;
+    show_on_site: boolean;
+    show_in_list: boolean;
+    section: string;
+    sort: number;
+    active: boolean;
     created_at: Date;
   };
   financial_events: {
@@ -210,6 +307,12 @@ export interface Tables {
     snapshot: Json;
     created_by: string | null;
     created_at: Date;
+  };
+  layouts: {
+    entity: string;
+    kind: string;
+    config: Json;
+    updated_at: Date;
   };
   lot_stock: {
     lot_id: string;
@@ -358,6 +461,19 @@ export interface Tables {
     inputs: Json;
     set_by: string | null;
     created_at: Date;
+    reason: string;
+  };
+  product_images: {
+    id: string;
+    product_id: string;
+    variant_id: string | null;
+    document_id: string;
+    alt: string;
+    sort: number;
+    public_path: string;
+    width: number;
+    height: number;
+    created_at: Date;
   };
   products: {
     id: string;
@@ -372,6 +488,32 @@ export interface Tables {
     compliance_notes: string;
     created_at: Date;
     updated_at: Date;
+    category_id: string | null;
+    slug: string | null;
+    display_name: string;
+    short_description: string;
+    details: Json;
+    care_instructions: string;
+    tags: string[];
+    search_keywords: string[];
+    unit: string;
+    length_mm: number;
+    width_mm: number;
+    height_mm: number;
+    video_url: string;
+    web_status: string;
+    site_mode: string;
+    publish_at: Date | null;
+    published_at: Date | null;
+    approved_by: string | null;
+    approved_at: Date | null;
+    featured: boolean;
+    badge: string;
+    web_sort: number;
+    meta_title: string;
+    meta_description: string;
+    sold_out: string;
+    default_supplier_id: string | null;
   };
   profiles: {
     user_id: string;
@@ -418,6 +560,17 @@ export interface Tables {
     product_id: string | null;
     created_at: Date;
     updated_at: Date;
+  };
+  publications: {
+    id: string;
+    entity_type: string;
+    entity_id: string;
+    version: number;
+    data: Json;
+    live: boolean;
+    note: string;
+    published_by: string | null;
+    published_at: Date;
   };
   purchase_orders: {
     id: string;
@@ -492,6 +645,12 @@ export interface Tables {
     completed_at: Date | null;
     created_at: Date;
   };
+  related_products: {
+    product_id: string;
+    related_id: string;
+    kind: string;
+    sort: number;
+  };
   requisitions: {
     id: string;
     number: string;
@@ -565,6 +724,16 @@ export interface Tables {
     exception_note: string;
     created_by: string | null;
     created_at: Date;
+    details: Json;
+    carried_by: string;
+  };
+  site_content: {
+    key: string;
+    kind: string;
+    title: string;
+    draft: Json;
+    sort: number;
+    updated_at: Date;
   };
   sourcing_request_suppliers: {
     request_id: string;
@@ -598,6 +767,12 @@ export interface Tables {
     actor_label: string;
     note: string;
     created_at: Date;
+  };
+  status_labels: {
+    entity: string;
+    status: string;
+    label: string;
+    tone: string;
   };
   supplier_bill_lines: {
     id: string;
@@ -728,6 +903,7 @@ export interface Tables {
     default_currency: string;
     created_at: Date;
     updated_at: Date;
+    details: Json;
   };
   sync_runs: {
     id: string;
@@ -737,6 +913,11 @@ export interface Tables {
     summary: Json;
     started_at: Date;
     finished_at: Date | null;
+  };
+  url_redirects: {
+    old_path: string;
+    new_path: string;
+    created_at: Date;
   };
   variant_stock: {
     variant_id: string;
@@ -759,6 +940,12 @@ export interface Tables {
     reorder_quantity: number;
     active: boolean;
     created_at: Date;
+    sale_price_minor: number | null;
+    sale_from: Date | null;
+    sale_to: Date | null;
+    min_price_minor: number | null;
+    packaging_cost_minor: number;
+    safety_stock: number;
   };
   warehouses: {
     id: string;

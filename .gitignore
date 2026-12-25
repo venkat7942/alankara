@@ -9,5 +9,7 @@ test-results
 supabase/.temp
 supabase/.branches
 __pycache__
+# The private practice database and files of npm run dev
+.local
 # Written by next dev
 apps/*/AGENTS.md

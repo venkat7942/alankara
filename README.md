@@ -11,20 +11,32 @@ To finish the setup with Claude Code, use `docs/CLAUDE_CODE_PROMPT.md`. To check
 
 ## Run it on your computer
 
-Needs Node.js 22 or newer and a Supabase project (or Docker with `npx supabase start`).
+Needs Node.js 22 and nothing else.
 
 ```
 npm install
+npm run dev
+```
+
+It prints the address and a practice login. Database, sign-in and files are private to this folder (`.local`), so nothing you do here touches your real records, and no Supabase project, key or Docker is needed. Emails are not sent: their links appear in the terminal. To start again from nothing: `npm run dev -- --reset`.
+
+The optional assistant key is the only thing read from `apps/api/.env.local` here.
+
+### Working on the real database from your computer
+
+Rarely needed. `npm run dev:hosted` uses the Supabase project named in `apps/api/.env.local` and `apps/web/.env.local`, and says so. The API refuses to start in development on any other remote address.
+
+```
 cp apps/api/.env.example apps/api/.env.local   # fill in the Supabase values
 cp apps/web/.env.example apps/web/.env.local   # fill in the two public Supabase values
 npx supabase login
 npx supabase link --project-ref YOUR-PROJECT-REF
 npx supabase db push              # creates every table and rule
 npm run admin:create -- you@example.com "Your name"
-npm run dev                       # screens on port 3000, API on port 4000
+npm run dev:hosted
 ```
 
-`admin:create` prints a link to choose your password. Both scripts read `apps/api/.env.local`. For sample suppliers and products on a development database: `npm run seed:dev -- --yes`.
+`admin:create` prints a link to choose your password.
 
 ## Put it online
 
