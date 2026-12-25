@@ -33,7 +33,13 @@ export async function catalog(p: Page, app: string, check: Check, tag = String(D
     .nth(1)
     .getByRole("button", { name: /^Move up/ })
     .click();
-  await p.locator(".arrange li").first().filter({ hasText: "Ikat" }).waitFor();
+  // The new order shows at once. The buttons work again when it is saved, and only then is a reload fair.
+  await p
+    .locator(".arrange li")
+    .first()
+    .filter({ hasText: "Ikat" })
+    .getByRole("button", { name: /^Move down/, disabled: false })
+    .waitFor();
   await p.reload();
   check("a choice can be added and moved", await p.locator(".arrange li").first().filter({ hasText: "Ikat" }).count());
 
