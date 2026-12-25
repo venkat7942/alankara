@@ -273,6 +273,12 @@ export async function interactions(p: Page, app: string, check: Check, tag = Str
   await focus("checkout", at("^Go to checkout"));
   await keys.keyboard.press("Enter");
   await keys.waitForURL(/checkout\/practice\//);
+  // The picture of a product fills its card on every page that lists products.
+  await keys.goto(`${app}/shop`);
+  const small = await keys
+    .locator(".s-card")
+    .evaluateAll((a) => a.filter((c) => c.querySelector(".s-photo")!.clientWidth < c.clientWidth - 2).length);
+  check("S: every product card shows its picture at full width", small === 0, small);
   check("S: a customer reaches the checkout with the keyboard alone, and sees where the focus is", ring);
   await guest.close();
   for (const g of [first, seven, ...two]) await g.context().close();

@@ -111,7 +111,7 @@ export default function Helper() {
             {m.role === "assistant" && (
               <>
                 {m.products.length > 0 && (
-                  <ul className="s-found">
+                  <ul className="s-offers">
                     {m.products.map((p) => (
                       <li key={p.id}>
                         <Link href={`/products/${p.slug}`}>

@@ -74,6 +74,25 @@ export async function buttons(p: Page, app: string, check: Check) {
   }
   const shop = await (await p.request.get(`${app}/api/v1/site/catalog`)).json();
   if (shop.data.products[0]) pages.push(`/products/${shop.data.products[0].slug}`);
+  // S: every page at the width of a phone and a tablet.
+  const wide: string[] = [];
+  await Promise.all(
+    [390, 768].flatMap((width) =>
+      [0, 1].map(async (half) => {
+        const t = await p.context().newPage();
+        await t.setViewportSize({ width, height: 844 });
+        for (const path of pages.filter((_, n) => n % 2 === half)) {
+          await t.goto(app + path);
+          await t.waitForTimeout(150);
+          const by = await t.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+          if (by > 0) wide.push(`${path} at ${width}: ${by} too wide`);
+        }
+        await t.close();
+      }),
+    ),
+  );
+  check(`S: each of the ${pages.length} pages fits a phone and a tablet`, !wide.length, wide);
+
   const list = () => {
     const seen = new Set<string>();
     return [...document.querySelectorAll<HTMLElement>("button, summary")].flatMap((e, i) => {

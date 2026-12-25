@@ -60,6 +60,7 @@ describe("the readiness check", () => {
     expect(r.results.filter((x: Result) => x.message.startsWith("The check itself stopped"))).toEqual([]);
     expect(by("checkout").outcome).toBe("blocked");
     expect(by("books").outcome).toBe("blocked");
+    expect(by("pages").message).toBe("Not published yet: home, navigation, shipping, returns, privacy, terms.");
     expect(by("mobile").outcome).toBe("not_tested");
     expect(by("open_tables").outcome).toBe("passed");
     expect(by("visitor_rights").outcome).toBe("passed");

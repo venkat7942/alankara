@@ -918,19 +918,19 @@
   border-radius: 8px;
   background: #ece6ee;
 }
-.s-found {
+.s-offers {
   list-style: none;
   margin: 0;
   padding: 0;
 }
-.s-found a {
+.s-offers a {
   display: flex;
   gap: 0.8rem;
   align-items: center;
   padding: 0.5rem 0;
   border-bottom: 1px solid var(--line);
 }
-.s-found img {
+.s-offers img {
   width: 72px;
   height: 72px;
   object-fit: cover;

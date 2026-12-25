@@ -359,6 +359,8 @@ nav:has(> .stepper) {
   }
 }
 .device {
+  /* Hidden labels inside are placed from here, so they scroll with the box and never widen the page. */
+  position: relative;
   overflow-x: auto;
   padding: 1rem;
   background: var(--wash);

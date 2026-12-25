@@ -238,19 +238,20 @@ const CHECKS: Check[] = [
     key: "pages",
     module: "Website publication",
     kinds: ["website"],
-    title: "The shipping, returns, privacy and terms pages are written",
+    title: "The home page, the menu and the four policy pages are published",
     severity: "blocker",
-    resolution: "Write the pages in Website, or ask your lawyer for the text.",
+    resolution: "Publish them in Website. Ask your lawyer for the text of the policies.",
     role: "Administrator",
     fix: at("/admin/website"),
     run: async (tx) => {
       const live = await siteRepo.content(tx),
-        missing = ["shipping", "returns", "privacy", "terms"].filter(
-          (k) => !(live.get(k)?.data as { body?: string } | undefined)?.body,
-        );
-      return missing.length
-        ? failed(`Not published yet: ${missing.join(", ")}.`)
-        : passed("All four pages are published.");
+        missing = [
+          ...["home", "navigation"].filter((k) => !live.has(k)),
+          ...["shipping", "returns", "privacy", "terms"].filter(
+            (k) => !(live.get(k)?.data as { body?: string } | undefined)?.body,
+          ),
+        ];
+      return missing.length ? failed(`Not published yet: ${missing.join(", ")}.`) : passed("All are published.");
     },
   },
   {
