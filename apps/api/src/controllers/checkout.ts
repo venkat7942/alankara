@@ -5,7 +5,7 @@ import * as checkout from "@/services/checkout";
 import * as guest from "@/services/guest";
 import * as v from "@/validators/checkout";
 
-const visitor = (r: Request) =>
+export const visitor = (r: Request) =>
   r.headers.get("x-visitor") || r.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
 const f = { flush: true };
 /** Cart, checkout and the customer's own order. No sign-in: an order opens only with its private link. */

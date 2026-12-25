@@ -10,6 +10,7 @@ const PATHS: Record<string, string> = {
   reports: "M4 20h16M7 17v-6M12 17V5M17 17v-9",
   settings:
     "M4 7h9M17 7h3M4 17h3M11 17h9M15 9.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM9 19.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z",
+  ask: "M4 5h16v11h-9l-5 4v-4H4zM8 9h8M8 12h5",
   sales: "M4 16l5-5 4 4 7-8M15 7h5v5",
   bills: "M4 6h16v12H4zM4 10h16M8 14h3",
   low: "M12 4l9 16H3zM12 10v4M12 17v.5",

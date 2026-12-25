@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { origin, shop } from "@/client/site";
 import Frame from "@/components/shop/Frame";
+import Helper from "@/components/shop/Helper";
 
 export async function generateMetadata(): Promise<Metadata> {
   const s = await shop(),
@@ -15,5 +16,11 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 export default async function ShopLayout({ children }: { children: React.ReactNode }) {
-  return <Frame shop={await shop()}>{children}</Frame>;
+  const s = await shop();
+  return (
+    <>
+      <Frame shop={s}>{children}</Frame>
+      {s.assistant && <Helper />}
+    </>
+  );
 }

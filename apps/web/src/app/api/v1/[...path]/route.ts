@@ -1,7 +1,7 @@
 import { apiUrl } from "@/client/api";
 import { fromElsewhere, token } from "@/client/session";
 export const runtime = "nodejs";
-export const maxDuration = 60;
+export const maxDuration = 300;
 
 const problem = (status: number, code: string, message: string) =>
   Response.json({ error: { code, message } }, { status, headers: { "Cache-Control": "no-store" } });
@@ -29,7 +29,10 @@ async function pass(request: Request, { params }: { params: Promise<{ path: stri
       body: request.method === "GET" ? undefined : await request.arrayBuffer(),
       redirect: "manual",
       cache: "no-store",
-      signal: AbortSignal.timeout(55_000),
+      // An answer of the assistant can take minutes, and stops when the person leaves or presses Stop.
+      signal: pathname.endsWith("/assistant/messages")
+        ? AbortSignal.any([request.signal, AbortSignal.timeout(290_000)])
+        : AbortSignal.timeout(55_000),
     });
   } catch (error) {
     console.error(JSON.stringify({ path: pathname, error: (error as Error).message }));

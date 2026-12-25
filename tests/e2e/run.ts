@@ -13,6 +13,7 @@ import { freshDatabase } from "../../apps/api/tests/support/database";
 import { Providers, SECRET, SHOP } from "../../apps/api/tests/support/providers";
 import { buying } from "./buying";
 import { catalog } from "./catalog";
+import { assistant } from "./assistant";
 import { guiding } from "./guiding";
 import { reveal } from "./menu";
 import { purchasing } from "./purchasing";
@@ -59,6 +60,8 @@ const ENV = {
     EMAIL_FROM: "a@b.co",
     CRON_SECRET: "cron-secret-for-tests",
     TEST_PROVIDER_URL: providers.url,
+    AI_ENABLED: "true",
+    AI_API_KEY: "sk-ai-test",
   },
 } as unknown as Record<"web" | "api", NodeJS.ProcessEnv>;
 const { SHOPIFY_SHOP, SHOPIFY_CLIENT_ID, SHOPIFY_CLIENT_SECRET, ...noShopify } = ENV.api;
@@ -222,6 +225,7 @@ const shop = async () => {
       purchasing(await p.context().newPage(), APP2, check),
     ]);
     await guiding(p, APP2, check);
+    await assistant(p, APP2, check, (replies) => (providers.ai.script = replies));
   } catch (e) {
     problems.push(`Practice shop: ${(e as Error).stack}`);
     await p.screenshot({ path: `${OUT}/error-shop.png`, fullPage: true });

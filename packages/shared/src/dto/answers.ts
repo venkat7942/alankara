@@ -1,4 +1,5 @@
 import type { z } from "zod";
+import { assistantAnswers } from "./assistant";
 import { catalogAnswers } from "./catalog";
 import { buyerAnswers, siteAnswers, websiteAnswers } from "./site";
 import { rows } from "./rows";
@@ -15,6 +16,7 @@ export const answers = {
   "/site/checkouts/:id": buyerAnswers["/site/checkouts/:id"],
   "/site/orders/:token": buyerAnswers["/site/orders/:token"],
   ...websiteAnswers,
+  ...assistantAnswers,
 };
 export type ReadPath = keyof typeof answers;
 export type Answer<P extends ReadPath> = z.output<(typeof answers)[P]>;

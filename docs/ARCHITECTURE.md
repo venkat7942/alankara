@@ -13,7 +13,7 @@ Browser (admin, supplier portal)
         v
   controllers  ->  services  ->  repositories  ->  Postgres (Supabase)
                       |
-                      +-> integrations: shopify, books, shipping, email, supabase (sign-in, files)
+                      +-> integrations: shopify, books, shipping, email, ai, supabase (sign-in, files)
 ```
 
 | Folder                      | Job                                                                                                                          |

@@ -155,6 +155,8 @@ const url = (port: number) => `http://localhost:${port}`,
     RESEND_API_KEY: "practice",
     EMAIL_FROM: "practice@alankara.test",
     TEST_PROVIDER_URL: stand.url,
+    // A key in .env.local is for the real service, not for the stand-in.
+    AI_URL: process.env.AI_URL || "https://api.anthropic.com",
     USE_HOSTED_DATABASE: "",
     SHOPIFY_SHOP: "",
     SHOPIFY_CLIENT_ID: "",

@@ -287,6 +287,7 @@ it("every API route that is not public or for suppliers names who may use it", (
     "POST /site/orders/:token/cancel",
     "POST /site/orders/:token/returns",
     "POST /webhooks/practice",
+    "POST /site/assistant",
   ]);
   expect(new Set(routes.map((r) => `${r.method} ${r.path}`)).size).toBe(routes.length);
 });

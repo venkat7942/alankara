@@ -6,6 +6,7 @@ import { createHmac, randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import http from "node:http";
 import { gunzipSync } from "node:zlib";
+import { Ai } from "./ai";
 import { ROOT } from "./database";
 import { buildClientSchema, getVariableValues, parse, validate, type OperationDefinitionNode } from "graphql";
 
@@ -33,6 +34,7 @@ const jwt = (claims: object) => {
 };
 
 export class Providers {
+  ai = new Ai();
   available = new Map<string, number>();
   products = new Map<string, Any>();
   orders = new Map<string, Any>();
@@ -445,6 +447,7 @@ export class Providers {
           s.writeHead(204, cors);
           return s.end();
         }
+        if (path === "/ai/v1/messages") return await this.ai.answer(q, body, s);
         if (path === "/shopify/admin/oauth/access_token")
           return new URLSearchParams(body.toString()).get("client_secret") === SECRET
             ? send({ access_token: "shpat_test", scope: "", expires_in: 86399 })

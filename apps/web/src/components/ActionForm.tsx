@@ -41,6 +41,8 @@ export type ActionProps = {
   go?: string;
   show?: string;
   disabled?: boolean;
+  /** For screens that keep their own data: gets the answer, and the page is not loaded again. */
+  answered?: (data: unknown) => void;
 };
 
 const put = (target: Record<string, unknown>, name: string, value: unknown) => {
@@ -191,6 +193,7 @@ export default function ActionForm({
   go,
   show,
   disabled,
+  answered,
 }: ActionProps) {
   const router = useRouter(),
     id = useId();
@@ -317,7 +320,8 @@ export default function ActionForm({
     if (!open && !show) setExpanded(false);
     // The button stays locked, and the inputs change together with the page, so old values never come back.
     startRefresh(() => {
-      router.refresh();
+      if (answered) answered(data);
+      else router.refresh();
       setVersion((v) => v + 1);
       setTyped(false);
       setExtra({});

@@ -1,0 +1,270 @@
+/* The assistant: the box on the dashboard, the panel beside every other page, and what a conversation can show. */
+.composer {
+  display: grid;
+  gap: 0.5rem;
+}
+.composer > label {
+  font-weight: 600;
+}
+.paper {
+  display: grid;
+  gap: 0.4rem;
+  padding: 0.7rem 0.8rem 0.6rem;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  background: #fff;
+}
+.paper:has(textarea:focus-visible) {
+  border-color: var(--brinjal);
+  outline: 3px solid var(--brinjal);
+  outline-offset: 1px;
+}
+.paper textarea {
+  field-sizing: content;
+  min-height: 3.6rem;
+  max-height: 14rem;
+  padding: 0.1rem 0;
+  border: 0;
+  outline: 0;
+  resize: none;
+}
+.paper .chips {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+button.chip {
+  background: #fff;
+  text-align: left;
+}
+button.chip:hover {
+  background: var(--wash);
+}
+button.chip:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.topics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.1rem;
+}
+.topics button {
+  min-height: 44px;
+  padding: 0.2em 0 0;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: none;
+  color: var(--soft);
+  font-weight: 600;
+  cursor: pointer;
+}
+.topics button:hover {
+  color: var(--ink);
+}
+.topics [aria-expanded="true"] {
+  border-color: var(--brinjal);
+  color: var(--brinjal);
+}
+.home-chat {
+  display: grid;
+  gap: 1rem;
+  max-width: 56rem;
+}
+.home-chat .composer > label {
+  font: 400 1.35rem/1.25 var(--display);
+}
+.home-chat .paper textarea {
+  font-size: 1.1rem;
+}
+.thread {
+  container-type: inline-size;
+  display: grid;
+  gap: 1.1rem;
+}
+.thread > div {
+  display: grid;
+  gap: 0.8rem;
+  min-width: 0;
+  scroll-margin-top: 0.8rem;
+}
+.thread .mine {
+  justify-self: end;
+  gap: 0.2rem;
+  max-width: 85%;
+  padding: 0.55rem 0.8rem 0.4rem;
+  border-radius: 8px;
+  background: #ece6ee;
+}
+.card {
+  display: grid;
+  gap: 0.8rem;
+  min-width: 0;
+  padding: 1rem;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  background: #fff;
+}
+.card.done,
+.card.cancelled {
+  border-color: var(--line);
+}
+.card td,
+.card th {
+  padding-right: 0.8rem;
+}
+.warn {
+  padding: 0.5rem 0.7rem 0.35rem;
+  border-radius: 5px;
+  background: #fbe9c3;
+}
+.needs {
+  margin: 0;
+  padding-left: 1.2rem;
+}
+.told .alert td:first-of-type {
+  color: var(--kumkum);
+}
+/* In a narrow place each row is a small block: its name first, then the rest with their labels. */
+@container (max-width: 560px) {
+  .told,
+  .told tbody {
+    display: block;
+  }
+  .told thead {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+  .told tr {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.1rem 1rem;
+    padding: 0.55rem 0 0.4rem;
+    border-bottom: 1px solid var(--line);
+  }
+  .told td {
+    padding: 0;
+    border: 0;
+    text-align: left;
+  }
+  .told td::before {
+    content: attr(data-label) " ";
+    color: var(--soft);
+  }
+  .told td:first-of-type:not(.picture),
+  .told .picture + td {
+    flex: 1 1 100%;
+    font-weight: 600;
+  }
+  .told .picture + td {
+    flex: 1 1 calc(100% - 5rem);
+  }
+  .told td:first-of-type::before,
+  .told .picture + td::before,
+  .told td:empty {
+    display: none;
+  }
+}
+.bars {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.6rem;
+}
+.bars li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.1rem 1rem;
+}
+.bars i {
+  height: 8px;
+  min-width: 2px;
+  border-radius: 0 4px 4px 0;
+  background: var(--brinjal);
+}
+.bars i.minus {
+  background: var(--kumkum);
+}
+.launcher {
+  position: fixed;
+  right: 1rem;
+  bottom: 1rem;
+  z-index: 3;
+  gap: 0.5rem;
+  min-height: 48px;
+}
+.launcher .icon {
+  margin-top: -0.25em;
+}
+/* The buttons of a form with steps stay free. */
+.shell:has(.stepbar) .launcher {
+  bottom: 5.5rem;
+}
+.assistant {
+  position: fixed;
+  inset: 0;
+  z-index: 6;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  background: #fff;
+}
+.assistant > header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0 1rem;
+  padding: 0.6rem 1rem 0.3rem;
+  border-bottom: 1px solid var(--line);
+}
+.assistant .inside {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 1rem;
+}
+.assistant .foot {
+  max-height: 60dvh;
+  overflow-y: auto;
+  padding: 0.5rem 1rem 1rem;
+  border-top: 1px solid var(--line);
+}
+.wide-only {
+  display: none;
+}
+@media (min-width: 640px) {
+  .assistant.docked {
+    left: auto;
+    width: 25rem;
+    border-left: 1px solid var(--edge);
+  }
+  .wide-only {
+    display: inline;
+  }
+  .assistant.large > * {
+    padding-inline: max(1.5rem, calc(50% - 28rem));
+  }
+}
+@media (min-width: 1000px) {
+  .assistant.large {
+    left: 218px;
+  }
+}
+/* With enough room the page moves over instead of being covered. */
+@media (min-width: 1180px) {
+  .shell:has(> .assistant.docked) {
+    grid-template-columns: 218px minmax(0, 1fr) 25rem;
+  }
+  .assistant.docked {
+    position: sticky;
+    inset: 0 auto auto auto;
+    height: 100vh;
+  }
+}
+@media print {
+  .assistant,
+  .launcher,
+  .home-chat {
+    display: none;
+  }
+}

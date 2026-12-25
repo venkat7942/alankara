@@ -32,6 +32,8 @@ export async function world(name: string) {
     RESEND_API_KEY: "re_test",
     EMAIL_FROM: "a@b.co",
     CRON_SECRET: "cron-secret-for-tests",
+    AI_ENABLED: "true",
+    AI_API_KEY: "sk-ai-test",
     TEST_PROVIDER_URL: providers.url,
   });
   const sql = postgres(url, {

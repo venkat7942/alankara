@@ -874,3 +874,92 @@
 .s-way [aria-current] {
   font-weight: 650;
 }
+/* The helper stands outside the shop's frame, so it stays in its corner. */
+.s-ask {
+  position: fixed;
+  right: 1rem;
+  bottom: 1rem;
+  z-index: 6;
+  min-height: 48px;
+}
+.s-helper {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  background: #fff;
+}
+.s-helper > header {
+  padding: 0.7rem 1.1rem 0.4rem;
+  border-bottom: 1px solid var(--line);
+}
+.s-talk {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: grid;
+  align-content: start;
+  gap: 1rem;
+  padding: 1.1rem;
+}
+.s-ideas {
+  display: grid;
+  justify-items: start;
+  gap: 0.5rem;
+}
+.s-said {
+  display: grid;
+  gap: 0.7rem;
+}
+.s-mine-said {
+  justify-self: end;
+  max-width: 85%;
+  padding: 0.55rem 0.8rem 0.4rem;
+  border-radius: 8px;
+  background: #ece6ee;
+}
+.s-found {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.s-found a {
+  display: flex;
+  gap: 0.8rem;
+  align-items: center;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--line);
+}
+.s-found img {
+  width: 72px;
+  height: 72px;
+  object-fit: cover;
+}
+.s-helper form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.6rem;
+  align-items: end;
+  padding: 0.8rem 1.1rem 1.1rem;
+  border-top: 1px solid var(--line);
+}
+.s-helper textarea {
+  min-height: 3.6rem;
+  resize: none;
+}
+@media (min-width: 640px) {
+  .s-helper {
+    inset: auto 1rem 1rem auto;
+    width: 24rem;
+    height: min(40rem, calc(100dvh - 2rem));
+    border: 1px solid var(--edge);
+    border-radius: 6px;
+    overflow: hidden;
+  }
+}
+@media print {
+  .s-ask,
+  .s-helper {
+    display: none;
+  }
+}

@@ -430,7 +430,14 @@ erDiagram
     uuid conversation_id
     text role
     jsonb parts
+    jsonb turns
     jsonb context
+  }
+  assistant_requests {
+    bigint id
+    timestamptz at
+    text place
+    text outcome
     integer input_tokens
     integer output_tokens
   }
@@ -763,16 +770,16 @@ One conversation with the assistant.
 
 What was said.
 
-| Column            | Type        | Rule                                         | Meaning                                      | Standard or source |
-| ----------------- | ----------- | -------------------------------------------- | -------------------------------------------- | ------------------ |
-| `id`              | uuid        | key                                          | Internal ID                                  |                    |
-| `conversation_id` | uuid        | required, links to `assistant_conversations` | Conversation                                 |                    |
-| `role`            | text        | required, one of `user`, `assistant`         | Who spoke                                    |                    |
-| `parts`           | jsonb       | starts as `[]`                               | Text and the fixed kinds of card it may show |                    |
-| `context`         | jsonb       |                                              | Page and record open at that moment          |                    |
-| `input_tokens`    | int         | starts as `0`                                | For the usage page                           |                    |
-| `output_tokens`   | int         | starts as `0`                                | For the usage page                           |                    |
-| `created_at`      | timestamptz |                                              | When it was added                            |                    |
+| Column            | Type        | Rule                                         | Meaning                                                        | Standard or source |
+| ----------------- | ----------- | -------------------------------------------- | -------------------------------------------------------------- | ------------------ |
+| `id`              | uuid        | key                                          | Internal ID                                                    |                    |
+| `conversation_id` | uuid        | required, links to `assistant_conversations` | Conversation                                                   |                    |
+| `role`            | text        | required, one of `user`, `assistant`         | Who spoke                                                      |                    |
+| `parts`           | jsonb       | starts as `[]`                               | Text and the fixed kinds of card it may show                   |                    |
+| `seq`             | bigint      | counted up                                   | Order of the messages                                          |                    |
+| `turns`           | jsonb       | starts as `[]`                               | What the model is told about this message in the next question |                    |
+| `context`         | jsonb       |                                              | Page and record open at that moment                            |                    |
+| `created_at`      | timestamptz |                                              | When it was added                                              |                    |
 
 #### `assistant_actions`
 
@@ -785,7 +792,9 @@ Every action the assistant proposed or ran.
 | `user_id`         | uuid        | required                                                              | Who                                                                                 |                    |
 | `action`          | text        | required                                                              | Name in the action list                                                             |                    |
 | `level`           | text        | required, one of `read`, `draft`, `change`, `high`                    | How much confirmation it needs                                                      |                    |
-| `input`           | jsonb       |                                                                       | The exact values shown for confirmation                                             |                    |
+| `input`           | jsonb       |                                                                       | The exact values shown for confirmation. Emptied when the conversation is deleted   |                    |
+| `card`            | jsonb       |                                                                       | The card that showed them. Emptied when the conversation is deleted                 |                    |
+| `draft_id`        | uuid        |                                                                       | The unfinished form it came from                                                    |                    |
 | `fingerprint`     | text        |                                                                       | Of the values and the record version. If either changed, it must be confirmed again |                    |
 | `status`          | text        | required, one of `proposed`, `running`, `done`, `failed`, `cancelled` | State. It leaves `proposed` once, so it cannot run twice                            |                    |
 | `entity_type`     | text        |                                                                       | Record it touched                                                                   |                    |
@@ -794,6 +803,23 @@ Every action the assistant proposed or ran.
 | `created_at`      | timestamptz |                                                                       | When it was added                                                                   |                    |
 | `confirmed_at`    | timestamptz |                                                                       | When you confirmed                                                                  |                    |
 | `finished_at`     | timestamptz |                                                                       | End                                                                                 |                    |
+
+#### `assistant_requests`
+
+One question and what it cost, without a word of it.
+
+| Column           | Type        | Rule                                                                 | Meaning                                  | Standard or source |
+| ---------------- | ----------- | -------------------------------------------------------------------- | ---------------------------------------- | ------------------ |
+| `id`             | bigint      | key                                                                  | Internal ID                              |                    |
+| `at`             | timestamptz |                                                                      | When                                     |                    |
+| `user_id`        | uuid        |                                                                      | Who. Empty for a visitor of the website  |                    |
+| `place`          | text        | required, one of `admin`, `website`                                  | Which assistant                          |                    |
+| `outcome`        | text        | required, one of `answered`, `stopped`, `failed`, `refused`, `limit` | How it ended                             |                    |
+| `error_category` | text        |                                                                      | Kind of failure                          |                    |
+| `actions`        | int         | starts as `0`                                                        | How many actions ran                     |                    |
+| `input_tokens`   | int         | starts as `0`, never negative                                        | For the usage page and the monthly limit |                    |
+| `output_tokens`  | int         | starts as `0`, never negative                                        | For the usage page and the monthly limit |                    |
+| `ms`             | int         | starts as `0`                                                        | How long it took                         |                    |
 
 ### Buying
 

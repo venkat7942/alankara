@@ -31,6 +31,18 @@ export type Term = { label: string; due_when: Moment; due_on: string | null; per
 export const termsText = (terms: Term[]) =>
   terms.map((t) => `${t.percent_bp / 100}% ${t.due_when === "date" ? `on ${t.due_on}` : DUE[t.due_when]}`).join(", ");
 
+/** The cells of one line of a file or a spreadsheet. Text in quotes may hold the separator: "Bell, brass",5,"1,250" */
+function cellsOf(row: string) {
+  const by = ["\t", ";", "|", ","].find((x) => row.includes(x));
+  if (!by) return [row];
+  const cells = [""];
+  let quoted = false;
+  for (const c of row)
+    if (c === '"') quoted = !quoted;
+    else if (c === by && !quoted) cells.push("");
+    else cells[cells.length - 1] += c;
+  return cells.map((c) => c.trim());
+}
 export type BillLine = { name: string; quantity: number; unit_cost_minor: number };
 /**
  * Reads lines copied from a bill, a message or a spreadsheet: a name, a quantity and a price for one, separated by tabs,
@@ -39,13 +51,22 @@ export type BillLine = { name: string; quantity: number; unit_cost_minor: number
 export function readLines(text: string): { lines: BillLine[]; unread: string[] } {
   const lines: BillLine[] = [],
     unread: string[] = [];
-  for (const raw of text.split(/\r?\n/)) {
+  for (const [i, raw] of text
+    .replace(/^\uFEFF/, "")
+    .split(/\r?\n/)
+    .entries()) {
     const row = raw.trim();
-    if (!row) continue;
-    const m =
-        /^(.*?)[\s,;|x×:]+(\d{1,6})[\s,;|x×@]+(?:₹|rs\.?|inr|\$|usd)?\s*([\d,]*\d(?:\.\d{1,2})?)\s*(?:\/-)?$/i.exec(
-          row,
-        ),
+    // The headings of a spreadsheet are not a line of goods.
+    if (!row || (!i && !/\d/.test(row) && /\b(qty|quantity|units|price|rate|cost)\b/i.test(row))) continue;
+    // Three clear cells say it exactly. Otherwise "Bell 2024,5,250" would read as 2024 pieces for 5,250.
+    const cells = cellsOf(row),
+      each = /^(?:₹|rs\.?|inr|\$|usd)?\s*([\d,]*\d(?:\.\d{1,2})?)\s*(?:\/-)?$/i.exec(cells[2] ?? ""),
+      m =
+        cells.length === 3 && each && /^\d{1,6}$/.test(cells[1]!)
+          ? [row, cells[0]!, cells[1]!, each[1]!]
+          : /^(.*?)[\s,;|x×:]+(\d{1,6})[\s,;|x×@]+(?:₹|rs\.?|inr|\$|usd)?\s*([\d,]*\d(?:\.\d{1,2})?)\s*(?:\/-)?$/i.exec(
+              row,
+            ),
       name = m?.[1]?.replace(/^[\s\-*•\d.)]*(?=[A-Za-z\u0900-\u0d7f])/, "").replace(/[\s,;|:-]+$/, ""),
       price = m && Number(m[3]!.replaceAll(",", ""));
     if (m && name && price && Number(m[2]) > 0)

@@ -9,13 +9,17 @@ describe("lines copied from a bill", () => {
     ["Pearl necklace, 10, 1200.50", "Pearl necklace", 10, 120050],
     ["2. Brass lamp x 4 x ₹1,250/-", "Brass lamp", 4, 125000],
     ["Kondapalli set of 5 dolls   3   Rs. 850", "Kondapalli set of 5 dolls", 3, 85000],
+    ["Brass bell 2024,5,250", "Brass bell 2024", 5, 25000],
+    ['"Bell, brass",5,"Rs. 1,250.50"', "Bell, brass", 5, 125050],
+    ["name,quantity,price\nBrass bell,5,250", "Brass bell", 5, 25000],
+    ["Silk saree 20 1,500", "Silk saree", 20, 150000],
   ])("%s", (text, name, quantity, unit_cost_minor) =>
     expect(readLines(text)).toEqual({ lines: [{ name, quantity, unit_cost_minor }], unread: [] }),
   );
   it("gives back what it cannot read instead of guessing", () =>
-    expect(readLines("Thank you, visit again\n\nPearl necklace, ten, 1200")).toEqual({
+    expect(readLines("Thank you, visit again\n\nPearl necklace, ten, 1200\nRefund,1,-250")).toEqual({
       lines: [],
-      unread: ["Thank you, visit again", "Pearl necklace, ten, 1200"],
+      unread: ["Thank you, visit again", "Pearl necklace, ten, 1200", "Refund,1,-250"],
     }));
 });
 describe("payment schedule", () => {

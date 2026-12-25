@@ -1,8 +1,9 @@
 import Link from "next/link";
-import { daysAgo, today } from "@alankara/shared/utilities/dates";
+import { daysAgo, timezone, today } from "@alankara/shared/utilities/dates";
 import Icon from "@/components/Icon";
+import HomeChat, { AskAbout } from "@/components/assistant/HomeChat";
 import { choices } from "@/components/options";
-import { day, Head, one, Ring, Section, Table, usd, type Search } from "@/components/ui";
+import { day, one, Ring, Section, Table, usd, type Search } from "@/components/ui";
 import Unfinished from "@/components/Unfinished";
 import { api } from "@/client/api";
 import { staffPage } from "@/client/session";
@@ -21,6 +22,12 @@ const QUICK: [label: string, href: string, ...roles: string[]][] = [
   ["Fulfill orders", "/admin/orders?status=to_ship", "fulfillment"],
 ];
 
+function greeting(name: string) {
+  const hour = Number(new Date().toLocaleString("en-US", { timeZone: timezone(), hour: "numeric", hourCycle: "h23" })),
+    part = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+  // Without a name in the account there is only the email address, which is no way to greet someone.
+  return name && !name.includes("@") ? `${part}, ${name}` : part;
+}
 export default async function Home({ searchParams }: { searchParams: Promise<Search> }) {
   const actor = await staffPage(),
     s = await searchParams;
@@ -92,7 +99,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<Sea
     );
   return (
     <div className="stack wide">
-      <Head title="Dashboard" />
+      <h1>{greeting(actor.label)}</h1>
+      <HomeChat />
       <nav className="row" aria-label="Quick actions">
         {QUICK.filter(([, , ...roles]) => may(...roles)).map(([label, href]) => (
           <Link key={label} className="btn plain" href={href}>
@@ -110,7 +118,10 @@ export default async function Home({ searchParams }: { searchParams: Promise<Sea
               {steps.map((x, i) => (
                 <li key={x.key}>
                   <b>{x.count}</b>
-                  <span>{x.label}</span>
+                  <span>
+                    {x.label}{" "}
+                    <AskAbout what={x.label} text={`${x.count} ${x.label}. Which ones, and what should I do first?`} />
+                  </span>
                   <Link
                     className={`btn ${i ? "plain" : "main"}`}
                     href={x.href}

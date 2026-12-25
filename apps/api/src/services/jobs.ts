@@ -9,6 +9,7 @@ import { SYSTEM, type Actor } from "@alankara/shared/types/actor";
 import { conflict } from "@/utilities/errors";
 import { audit, requireRole } from "./common";
 import * as sales from "@/repositories/sales";
+import { forgetOld } from "./assistant/chat";
 import { expireHolds } from "./orders";
 import * as shopify from "./shopify";
 
@@ -146,7 +147,11 @@ const JOBS = {
   books_reconcile: { provider: "books", run: reconcileBooks },
   expire_holds: {
     provider: "alankara",
-    run: async () => ({ released: await expireHolds(), closed: await write(SYSTEM, sales.sweep) }),
+    run: async () => ({
+      released: await expireHolds(),
+      closed: await write(SYSTEM, sales.sweep),
+      forgotten: await forgetOld(),
+    }),
   },
 } as const;
 export type JobName = keyof typeof JOBS;

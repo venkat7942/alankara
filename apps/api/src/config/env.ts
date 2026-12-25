@@ -32,6 +32,11 @@ const schema = z
     SHIPPO_API_TOKEN: optional,
     RESEND_API_KEY: optional,
     EMAIL_FROM: optional,
+    AI_ENABLED: optional.transform((v) => v?.toLowerCase() === "true"),
+    AI_PROVIDER: optional.transform((v) => (v ?? "anthropic").toLowerCase()),
+    AI_MODEL: optional.transform((v) => v ?? "claude-opus-5-6"),
+    AI_API_KEY: optional,
+    AI_URL: optional.pipe(z.url().optional()),
     BUSINESS_TIMEZONE: optional.transform((v) => v ?? "America/Phoenix"),
     /** Only the automated tests set this: a local server that plays the providers. Refused in production. */
     TEST_PROVIDER_URL: optional,
@@ -62,13 +67,14 @@ export function env(): Env {
   return (cached = parsed.data);
 }
 
-export const connected: Record<"shopify" | "checkout" | "books" | "shipping" | "email", () => boolean> = {
+export const connected: Record<"shopify" | "checkout" | "books" | "shipping" | "email" | "ai", () => boolean> = {
   shopify: () => Boolean(env().SHOPIFY_SHOP && env().SHOPIFY_CLIENT_ID && env().SHOPIFY_CLIENT_SECRET),
   /** Customers can pay through Shopify from our own website. */
   checkout: () => Boolean(connected.shopify() && env().SHOPIFY_STOREFRONT_TOKEN),
   books: () => Boolean(env().BOOKS_EVENTS_URL && env().BOOKS_SIGNING_SECRET),
   shipping: () => Boolean(env().SHIPPO_API_TOKEN),
   email: () => Boolean(env().RESEND_API_KEY && env().EMAIL_FROM),
+  ai: () => Boolean(env().AI_ENABLED && env().AI_API_KEY),
 };
 /** Provider base address, replaced by the local test server in automated tests. */
 export const providerUrl = (name: string, real: string) =>

@@ -243,7 +243,7 @@ export const shipment = async (actor: Actor, id: string) =>
     }),
   );
 
-export const bills = (actor: Actor, p: Page) => read(actor, (tx) => views.bills(tx, p));
+export const bills = (actor: Actor, p: Page & { supplier?: string }) => read(actor, (tx) => views.bills(tx, p));
 const billFile = async (tx: Tx, id: string) => ({
   ...found(await base.find(tx, "supplier_bills", { id }), "Bill"),
   lines: await views.billLines(tx, id),

@@ -14194,7 +14194,8 @@
                       "order",
                       "receipt",
                       "site",
-                      "draft"
+                      "draft",
+                      "conversation"
                     ]
                   }
                 },

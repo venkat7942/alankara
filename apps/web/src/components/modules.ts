@@ -104,6 +104,7 @@ export const MODULES: Module[] = [
       },
       { href: "/admin/settings/warehouses", label: "Warehouses" },
       { href: "/admin/settings/connections", label: "Connections" },
+      { href: "/admin/settings/assistant", label: "Assistant" },
       {
         href: "/admin/api-clients",
         label: "API clients",

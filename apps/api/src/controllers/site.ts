@@ -1,5 +1,6 @@
 import { siteAnswers as a } from "@alankara/shared/dto/site";
 import { z } from "zod";
+import { connected } from "@/config/env";
 import { route } from "@/middleware/router";
 import * as site from "@/services/site";
 
@@ -11,7 +12,7 @@ const list = [
     "public",
     "Name, menu, announcement, categories and collections of the website.",
     null,
-    () => site.shop(false),
+    () => site.shop(connected.ai()),
     { response: a["/site/shop"] },
   ),
   route("GET", "/site/home", "public", "The sections of the home page.", null, () => site.home(), {

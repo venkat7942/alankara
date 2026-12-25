@@ -13,7 +13,7 @@ flowchart TB
   C -- Read --> R[Service reads your records] --> A[Answer with links]
   C -- Draft --> F[Card with the values,<br/>all editable]
   C -- Business change --> P[Card: exactly what will change]
-  C -- High impact --> H[Card, and you type or tick<br/>a second confirmation]
+  C -- High impact --> H[Card, and a second question<br/>before it happens]
   F --> S
   P -- You confirm --> S[Same service and rules<br/>as the screen]
   H -- You confirm --> S
@@ -46,9 +46,21 @@ Everything that does not need a model still works: suggestions, quick actions, t
 | `AI_MODEL`    | same                             | Which model of that service          |
 | `AI_API_KEY`  | same                             | Your key. You type it there yourself |
 
-Settings, AI Assistant shows whether it is on, the provider and model, Test connection, what it can do, how much was used against your monthly limit, and the last requests without their content. The key itself is never shown or sent to a browser.
+Settings, Assistant shows whether it is on, the provider and model, Test connection, what it can do, how much was used against your monthly limit, and the last requests without their content. The key itself is never shown or sent to a browser.
+
+`AI_URL` is only for tests on this computer: it points the assistant to a stand-in.
 
 Another provider needs one new adapter file. Nothing else knows which service answers.
+
+Two things to know about the default model. Anthropic keeps what is sent to it for 30 days. And when its safety check refuses a harmless question, the service answers with another of its models by itself.
+
+## On the screens
+
+- **First page.** A greeting, the box, ready questions by topic, then the pages' own parts as before. "Ask" beside a recommended step puts a question about it in the box.
+- **Every other page.** The button "Assistant" opens the panel beside the page. The conversation stays while you move through the pages and after a reload.
+- **A ready question only fills the box.** You send it.
+- **Pages open only when you ask for it** ("open the product list"). Otherwise you get a link.
+- **A card** shows the exact values. "Change values" corrects them on the card, "Put away" drops it.
 
 ## Two assistants
 
@@ -56,7 +68,7 @@ Another provider needs one new adapter file. Nothing else knows which service an
 | ---------------------------------------------- | -------------- | ---------------------------------------- |
 | Find products, suggest for an occasion         | Yes            | Yes, published products only             |
 | Add to cart                                    | No             | Yes                                      |
-| Follow an order, ask for a return              | Any order      | Only from the private link of that order |
+| Follow an order, ask for a return              | Any order      | Shows the way. The page checks the email |
 | Supplier costs, margins, profit, analytics     | Yes            | Never                                    |
 | Create, publish, count stock, record a payment | Yes, confirmed | Never                                    |
 
@@ -66,11 +78,8 @@ They have separate lists of actions, not one list with a filter. The customer's 
 
 Conversations are yours alone and you can delete them. The record of actions stays: who, which action, which record, when, the result, and the kind of error. Conversations are removed after the number of days you set, 90 at first.
 
-## Order of work
+## What was tested
 
-1. First page, suggestions, panel, opening screens, questions about your records, briefing, next actions.
-2. Products, suppliers, categories, quick purchase, reading a bill, prices.
-3. Shipments, receiving, stock, publishing, orders, returns.
-4. Insights, readiness and the language check.
+`apps/api/tests/integration/assistant.test.ts` runs your twenty sample conversations, tries every action that changes something, and runs the error cases. `tests/e2e/assistant.ts` does the same in a browser, on a computer and a phone. In both, a script plays the model, so they prove our side: choosing, checking, confirming, refusing.
 
-Your twenty sample conversations and the error cases are run after each phase. With a stand-in for the AI service I can prove our side: choosing, checking, confirming, refusing. How well a real model understands Telugu can only be tested with your key, and stays **Blocked** in the report until then.
+**Blocked** until your key is filled in: how well the real model understands English, Telugu and the mix, and how well it reads real bills.

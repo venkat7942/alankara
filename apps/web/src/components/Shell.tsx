@@ -16,12 +16,15 @@ export default function Shell({
   brand,
   modules,
   who,
+  beside,
   children,
 }: {
   home: string;
   brand: string;
   modules: Module[];
   who: string;
+  /** Stands next to the page, such as the assistant. */
+  beside?: React.ReactNode;
   children: React.ReactNode;
 }) {
   const path = usePathname(),
@@ -70,6 +73,7 @@ export default function Shell({
           {children}
         </div>
       </main>
+      {beside}
     </div>
   );
 }

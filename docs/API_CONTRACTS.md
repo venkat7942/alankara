@@ -500,7 +500,7 @@ Start a file upload. Returns a one-time upload address.
 
 Access: Signed in, staff role or own records. Key: scope `documents:write`.
 
-Body: `{ owner_id: uuid, kind: "photo" or "video" or "invoice" or "commercial_invoice" or "packing_list" or "airway_bill" or "customs" or "certificate" or "other", filename: string, mime: "image/jpeg" or "image/png" or "image/webp" or "application/pdf" or "video/mp4" or "video/quicktime" or "text/csv" or "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" or "application/vnd.openxmlformats-officedocument.wordprocessingml.document", size_bytes: integer, owner_type: "product" or "supplier" or "shipment" or "supplier_bill" or "proposal" or "purchase_order" or "order" or "receipt" or "site" or "draft" }`
+Body: `{ owner_id: uuid, kind: "photo" or "video" or "invoice" or "commercial_invoice" or "packing_list" or "airway_bill" or "customs" or "certificate" or "other", filename: string, mime: "image/jpeg" or "image/png" or "image/webp" or "application/pdf" or "video/mp4" or "video/quicktime" or "text/csv" or "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" or "application/vnd.openxmlformats-officedocument.wordprocessingml.document", size_bytes: integer, owner_type: "product" or "supplier" or "shipment" or "supplier_bill" or "proposal" or "purchase_order" or "order" or "receipt" or "site" or "draft" or "conversation" }`
 
 ## POST /documents/:id/complete
 
@@ -1571,3 +1571,77 @@ Access: admin, sales. Key: scope `website:write`.
 Put an earlier version into the draft.
 
 Access: admin, sales. Key: scope `website:write`.
+
+## GET /assistant
+
+What the assistant can do and what it used.
+
+Access: Any staff.
+
+## POST /assistant/test
+
+Check the connection to the AI service.
+
+Access: admin.
+
+## GET /assistant/conversations
+
+Your own conversations.
+
+Access: Any staff.
+
+## POST /assistant/conversations
+
+Start a conversation.
+
+Access: Any staff.
+
+## GET /assistant/conversations/:id
+
+One of your conversations.
+
+Access: Any staff.
+
+## DELETE /assistant/conversations/:id
+
+Clear a conversation.
+
+Access: Any staff.
+
+## POST /assistant/messages
+
+Ask something. Answers line by line while it is written.
+
+Access: Any staff.
+
+Body: `{ conversation?: uuid or null, text?: string, files?: list of uuid, page?: string, record?: { type: string, id: uuid } or null }`
+
+## PUT /assistant/actions/:id
+
+Change values on a card before it is confirmed.
+
+Access: Any staff.
+
+Body: `object`
+
+## POST /assistant/actions/:id/confirm
+
+Do what a card says, once.
+
+Access: Any staff.
+
+Body: `{ fingerprint: string, sure?: boolean }`
+
+## POST /assistant/actions/:id/cancel
+
+Put a card away.
+
+Access: Any staff.
+
+## POST /site/assistant
+
+The helper of the website. It knows published content only.
+
+Access: Anyone.
+
+Body: `{ messages: list of { role: "user" or "assistant", text: string } }`

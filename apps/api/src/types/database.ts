@@ -21,6 +21,53 @@ export interface Tables {
     minute: Date;
     requests: number;
   };
+  assistant_actions: {
+    id: string;
+    conversation_id: string | null;
+    user_id: string;
+    action: string;
+    level: string;
+    input: Json;
+    card: Json;
+    draft_id: string | null;
+    fingerprint: string;
+    status: string;
+    entity_type: string;
+    entity_id: string;
+    error_category: string;
+    created_at: Date;
+    confirmed_at: Date | null;
+    finished_at: Date | null;
+  };
+  assistant_conversations: {
+    id: string;
+    user_id: string;
+    title: string;
+    created_at: Date;
+    updated_at: Date;
+  };
+  assistant_messages: {
+    id: string;
+    conversation_id: string;
+    seq: number;
+    role: string;
+    parts: Json;
+    turns: Json;
+    context: Json;
+    created_at: Date;
+  };
+  assistant_requests: {
+    id: number;
+    at: Date;
+    user_id: string | null;
+    place: string;
+    outcome: string;
+    error_category: string;
+    actions: number;
+    input_tokens: number;
+    output_tokens: number;
+    ms: number;
+  };
   audit_events: {
     id: number;
     actor_id: string | null;
