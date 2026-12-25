@@ -8,9 +8,11 @@ export const metadata = { title: "Sourcing" };
 export default async function Sourcing({ searchParams }: { searchParams: Promise<Search> }) {
   await staffPage();
   const s = await searchParams,
-    { variants: products, buyable: suppliers } = await choices(),
-    list = await api.get("/sourcing-requests", { query: { page: pageOf(s) } }),
-    requisitions = await api.get("/requisitions");
+    [{ variants: products, buyable: suppliers }, list, requisitions] = await Promise.all([
+      choices(),
+      api.get("/sourcing-requests", { query: { page: pageOf(s) } }),
+      api.get("/requisitions"),
+    ]);
   return (
     <div className="stack wide">
       <Head title="Sourcing" />

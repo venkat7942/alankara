@@ -8,11 +8,12 @@ export const metadata = { title: "New purchase order" };
 export default async function NewOrder({ searchParams }: { searchParams: Promise<Search> }) {
   await staffPage();
   const s = await searchParams;
-  const o = await choices(),
-    requisition = (await api.get("/requisitions", { query: { status: "approved" } })).find(
-      (r) => r.id === one(s, "requisition"),
-    ),
-    costs = await api.get("/supplier-prices");
+  const [o, requisitions, costs] = await Promise.all([
+    choices(),
+    api.get("/requisitions", { query: { status: "approved" } }),
+    api.get("/supplier-prices"),
+  ]);
+  const requisition = requisitions.find((r) => r.id === one(s, "requisition"));
   const variant = requisition?.variant_id ?? one(s, "variant"),
     known = costs.find((c) => c.variant_id === variant),
     cost = Number(one(s, "cost")) || known?.unit_cost_minor;

@@ -32,15 +32,18 @@ async function withPhotos<T extends { photo: string | null }>(page: { rows: T[];
 }
 
 export const options = (actor: Actor) =>
-  read(actor, async (tx) => ({
-    suppliers: await base.list(tx, "suppliers", {}, "name"),
-    products: await base.list(tx, "products", {}, "name"),
-    variants: await views.variantOptions(tx),
-    currencies: await base.list(tx, "currencies", { active: true }, "code"),
-    warehouses: await base.list(tx, "warehouses", { active: true }, "name"),
-    bins: await views.binOptions(tx),
-    categories: await views.categories(tx),
-  }));
+  read(actor, async (tx) => {
+    const [suppliers, products, variants, currencies, warehouses, bins, categories] = await Promise.all([
+      base.list(tx, "suppliers", {}, "name"),
+      base.list(tx, "products", {}, "name"),
+      views.variantOptions(tx),
+      base.list(tx, "currencies", { active: true }, "code"),
+      base.list(tx, "warehouses", { active: true }, "name"),
+      views.binOptions(tx),
+      views.categories(tx),
+    ]);
+    return { suppliers, products, variants, currencies, warehouses, bins, categories };
+  });
 export const settings = (actor: Actor) =>
   read(actor, async (tx) => ({
     business: await business(tx),
@@ -54,8 +57,12 @@ type Filters = Omit<reports.Filters, "timezone">;
 const zoned = (f: Filters): reports.Filters => ({ ...f, timezone: env().BUSINESS_TIMEZONE });
 export const dashboard = (actor: Actor, f: Filters) =>
   read(actor, async (tx) => {
-    const figures = await reports.dashboard(tx, zoned(f)),
-      sales = reader(actor, "sales", "finance");
+    const sales = reader(actor, "sales", "finance");
+    const [figures, best, slow] = await Promise.all([
+      reports.dashboard(tx, zoned(f)),
+      sales ? reports.byProduct(tx, zoned(f), 5) : [],
+      reports.slowMovers(tx, zoned(f)),
+    ]);
     // A role without the rows would get a wrong zero, so it gets no figure at all.
     const hidden = [
       ...(sales ? [] : ["sales", "gross_profit", "contribution", "refunds", "purchases"]),
@@ -63,8 +70,8 @@ export const dashboard = (actor: Actor, f: Filters) =>
     ];
     return {
       figures: Object.fromEntries(Object.entries(figures).filter(([k]) => !hidden.includes(k))),
-      best: sales ? await reports.byProduct(tx, zoned(f), 5) : [],
-      slow: (await reports.slowMovers(tx, zoned(f))).slice(0, 5),
+      best,
+      slow: slow.slice(0, 5),
     };
   });
 export const report = (actor: Actor, f: Filters) =>

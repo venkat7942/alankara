@@ -3,7 +3,7 @@ import { createLogin, downloadUrls, passwordToken, removeFile, stored, uploadUrl
 import { settingsSchema } from "@alankara/shared/dto/settings";
 import * as base from "@/repositories/base";
 import * as common from "@/repositories/common";
-import { read, write } from "@/repositories/db";
+import { ask, read, write } from "@/repositories/db";
 import type { BusinessInput, ProductInput, VariantInput } from "@/validators/admin";
 import { ROLES, SYSTEM, type Actor, type Role } from "@alankara/shared/types/actor";
 import { conflict, forbidden, invalid, notFound } from "@/utilities/errors";
@@ -12,7 +12,7 @@ import { audit, business, email, queue, requireOwnerOr, requireRole, requireStaf
 /** API clients have a hidden user with an address that cannot exist. It is no person: nobody edits it as staff. */
 export const CLIENT_EMAILS = "@api.invalid";
 export async function loadActor(userId: string, emailAddress: string): Promise<Actor | null> {
-  const row = await read(SYSTEM, (tx) => common.actorRow(tx, userId));
+  const row = await ask((tx) => common.actorRow(tx, userId));
   if (!row?.active) return null;
   return {
     userId,

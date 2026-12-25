@@ -18,9 +18,11 @@ const NEXT: Record<string, [string, string][]> = {
 };
 export default async function Returns() {
   await staffPage();
-  const returns = await api.get("/returns"),
-    refunds = await api.get("/refunds"),
-    toSuppliers = await api.get("/supplier-returns");
+  const [returns, refunds, toSuppliers] = await Promise.all([
+    api.get("/returns"),
+    api.get("/refunds"),
+    api.get("/supplier-returns"),
+  ]);
   return (
     <div className="stack wide">
       <Head title="Returns and refunds" />

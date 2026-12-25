@@ -26,12 +26,13 @@ export function write<T>(actor: Actor, fn: (tx: Tx) => Promise<T>): Promise<T> {
     return fn(tx as Tx);
   }) as Promise<T>;
 }
+/** One question that no row level security needs to answer, without the extra trips of a transaction. */
+export const ask = <T>(fn: (tx: Tx) => Promise<T>): Promise<T> => fn(database() as unknown as Tx);
 /** Runs a read as the signed-in person, so the database's row level security decides what they see. */
 export function read<T>(actor: Actor, fn: (tx: Tx) => Promise<T>): Promise<T> {
   return database().begin("read only", async (tx) => {
     if (!actor.system) {
-      await tx`select set_config('request.jwt.claims', ${JSON.stringify({ sub: actor.userId, role: "authenticated" })}, true)`;
-      await tx`set local role authenticated`;
+      await tx`select set_config('request.jwt.claims', ${JSON.stringify({ sub: actor.userId, role: "authenticated" })}, true), set_config('role', 'authenticated', true)`;
     }
     return fn(tx as Tx);
   }) as Promise<T>;

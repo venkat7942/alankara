@@ -7,8 +7,7 @@ import { staffPage } from "@/client/session";
 export const metadata = { title: "New shipment" };
 export default async function NewShipment() {
   await staffPage();
-  const rows = await api.get("/shippable-lines"),
-    { suppliers } = await choices();
+  const [rows, { suppliers }] = await Promise.all([api.get("/shippable-lines"), choices()]);
   const groups = [...new Set(rows.map((r) => r.supplier_id))];
   return (
     <div className="stack wide">

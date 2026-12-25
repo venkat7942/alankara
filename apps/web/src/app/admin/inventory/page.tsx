@@ -12,9 +12,11 @@ export default async function Inventory({ searchParams }: { searchParams: Promis
     low = one(s, "low") === "1",
     moves = one(s, "low") === "moves";
   const query = { search: q, page: pageOf(s) },
-    list = await api.get("/inventory/stock", { query: { ...query, low: low ? 1 : "" } }),
-    log = moves ? await api.get("/inventory/movements", { query }) : null,
-    { variants: products, bins } = await choices();
+    [list, log, { variants: products, bins }] = await Promise.all([
+      api.get("/inventory/stock", { query: { ...query, low: low ? 1 : "" } }),
+      moves ? api.get("/inventory/movements", { query }) : null,
+      choices(),
+    ]);
   return (
     <div className="stack">
       <Head title="Inventory" />

@@ -24,9 +24,8 @@ const tracking = (p?: { carrier: string; tracking_number: string; tracking_url: 
 export default async function Order({ params }: { params: Promise<{ id: string }> }) {
   await staffPage();
   const { id } = await params;
-  const d = await api.get("/orders/:id", { id });
+  const [d, { connected }] = await Promise.all([api.get("/orders/:id", { id }), api.get("/settings")]);
   const o = d,
-    { connected } = await api.get("/settings"),
     m = (n: number) => money(n, o.currency);
   const step = (status: string, label: string, tone?: "plain") => (
     <ActionForm key={status} path={`/orders/${id}/status`} label={label} body={{ status }} tone={tone} />

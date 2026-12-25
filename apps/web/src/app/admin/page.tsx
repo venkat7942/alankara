@@ -19,8 +19,10 @@ export default async function Home({ searchParams }: { searchParams: Promise<Sea
     supplier: id(one(s, "supplier")),
     warehouse: id(one(s, "warehouse")),
   };
-  const { figures: d, best, slow } = await api.get("/dashboard", { query: f }),
-    { categories, products, suppliers, ...o } = await choices(),
+  const [{ figures: d, best, slow }, { categories, products, suppliers, ...o }] = await Promise.all([
+      api.get("/dashboard", { query: f }),
+      choices(),
+    ]),
     warehouses = o.warehouses.map((w) => ({ id: w.value, name: w.label }));
   const can = (...r: string[]) => actor.roles.some((x) => ["admin", "auditor", ...r].includes(x));
   const q = new URLSearchParams(Object.entries(f).filter((e): e is [string, string] => Boolean(e[1]))),

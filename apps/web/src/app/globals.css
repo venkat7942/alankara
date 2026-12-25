@@ -533,6 +533,25 @@ input[type="file"] {
   margin: 0 auto;
   padding: 3rem 1.1rem;
 }
+.waiting {
+  animation: appear 0s 300ms both;
+}
+@keyframes appear {
+  from {
+    visibility: hidden;
+  }
+}
+.blank {
+  height: 44px;
+  border-radius: 6px;
+  background: var(--wash);
+}
+.blank.title {
+  width: min(14rem, 60%);
+}
+.blank.tall {
+  height: 18rem;
+}
 @media print {
   .side,
   form,

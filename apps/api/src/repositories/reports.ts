@@ -33,21 +33,20 @@ const lineEconomics = (tx: Tx, f: Filters) => tx`
   eco as (select id, order_id, variant_id, title, sku, units, returned, warehouse_id, net + shipping_minor * part - refunded * part as sales, shipped_cost - returned_cost + expected_cost as cogs, fees_minor * part as fees, label * part as label, refunded * part as refunds from shared
     where true ${variantRule(tx, f, "variant_id")} ${f.warehouse ? tx`and warehouse_id = ${f.warehouse}` : tx``})`;
 
+/** One question to the database, so the home page waits for one answer. Each part gives exactly one row. */
 export async function dashboard(tx: Tx, f: Filters) {
-  const [sales] =
-    await tx`${lineEconomics(tx, f)} select coalesce(round(sum(sales)), 0)::int8 as sales, coalesce(round(sum(sales - cogs)), 0)::int8 as gross_profit, coalesce(round(sum(sales - cogs - fees - label)), 0)::int8 as contribution, coalesce(round(sum(refunds)), 0)::int8 as refunds, count(distinct order_id)::int as orders, coalesce(sum(units), 0)::int as units from eco`;
+  const sales = tx`${lineEconomics(tx, f)} select coalesce(round(sum(sales)), 0)::int8 as sales, coalesce(round(sum(sales - cogs)), 0)::int8 as gross_profit, coalesce(round(sum(sales - cogs - fees - label)), 0)::int8 as contribution, coalesce(round(sum(refunds)), 0)::int8 as refunds, count(distinct order_id)::int as orders, coalesce(sum(units), 0)::int as units from eco`;
   const wh = f.warehouse;
-  const [buying] = await tx`select
+  const buying = tx`select
     (select coalesce(sum(round(l.quantity * l.unit_cost_minor * p.fx_rate)), 0)::int8 from po_lines l join purchase_orders p on p.id = l.purchase_order_id where p.status not in ('draft','rejected','cancelled') and p.created_at::date between ${f.from}::date and ${f.to}::date ${f.supplier ? tx`and p.supplier_id = ${f.supplier}` : tx``} ${wh ? tx`and p.warehouse_id = ${wh}` : tx``} ${variantRule(tx, { ...f, supplier: null }, "variant_id")}) as purchases,
     (select count(*)::int from purchase_orders p where p.status in ('approved','sent','accepted','in_procurement','ready_to_ship') ${f.supplier ? tx`and p.supplier_id = ${f.supplier}` : tx``} ${wh ? tx`and p.warehouse_id = ${wh}` : tx``}) as pending_pos,
     (select count(*)::int from shipments s where s.status in ('dispatched','in_transit','customs_clearance','released') ${f.supplier ? tx`and s.supplier_id = ${f.supplier}` : tx``} ${wh ? tx`and s.warehouse_id = ${wh}` : tx``}) as in_transit`;
-  const [owed] = await tx`select
+  const owed = tx`select
     (select coalesce(sum(round((p.amount_minor - coalesce((select sum(a.amount_minor) from payment_allocations a where a.payment_id = p.id), 0)) * p.fx_rate)), 0)::int8 from supplier_payments p where p.kind = 'advance' ${f.supplier ? tx`and p.supplier_id = ${f.supplier}` : tx``}) as advances,
     (select coalesce(sum(round((b.total_minor - b.credited_minor - b.paid_minor) * b.fx_rate)), 0)::int8 from supplier_bills b where b.status in ('approved','partially_paid') ${f.supplier ? tx`and b.supplier_id = ${f.supplier}` : tx``}) as bills_owed,
     (select count(*)::int from supplier_bills b where b.status in ('submitted','matched','on_hold') ${f.supplier ? tx`and b.supplier_id = ${f.supplier}` : tx``}) as bills_waiting`;
-  const [shelf] =
-    await tx`select coalesce(sum(s.on_hand), 0)::int as on_hand, coalesce(round(sum(s.on_hand * l.unit_cost_minor)), 0)::int8 as value from lot_stock s join lots l on l.id = s.lot_id join bins b on b.id = s.bin_id where true ${wh ? tx`and b.warehouse_id = ${wh}` : tx``} ${variantRule(tx, f, "variant_id")}`;
-  const [work] = await tx`select
+  const shelf = tx`select coalesce(sum(s.on_hand), 0)::int as on_hand, coalesce(round(sum(s.on_hand * l.unit_cost_minor)), 0)::int8 as value from lot_stock s join lots l on l.id = s.lot_id join bins b on b.id = s.bin_id where true ${wh ? tx`and b.warehouse_id = ${wh}` : tx``} ${variantRule(tx, f, "variant_id")}`;
+  const work = tx`select
     (select count(*)::int from orders where (placed_at at time zone ${f.timezone})::date = (now() at time zone ${f.timezone})::date and status <> 'cancelled' ${wh ? tx`and warehouse_id = ${wh}` : tx``}) as orders_today,
     (select count(*)::int from orders where status in ('payment_confirmed','picking','packing','ready_to_ship') ${wh ? tx`and warehouse_id = ${wh}` : tx``}) as to_fulfill,
     (select count(*)::int from customer_returns where status in ('requested','approved','received','inspected')) as returns_open,
@@ -59,7 +58,8 @@ export async function dashboard(tx: Tx, f: Filters) {
     (select count(*)::int from proposals where status in ('submitted','negotiating')) as proposals_waiting,
     (select count(*)::int from suppliers where status = 'under_review') as suppliers_waiting,
     (select count(*)::int from orders where exception <> '' and status not in ('cancelled','closed')) as order_exceptions`;
-  return { ...sales, ...buying, ...owed, ...shelf, ...work } as Record<string, number>;
+  const [row] = await tx`select * from (${sales}) a, (${buying}) b, (${owed}) c, (${shelf}) d, (${work}) e`;
+  return { ...row } as Record<string, number>;
 }
 export type ProductProfit = {
   product_id: string | null;
