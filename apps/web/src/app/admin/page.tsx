@@ -2,9 +2,24 @@ import Link from "next/link";
 import { daysAgo, today } from "@alankara/shared/utilities/dates";
 import Icon from "@/components/Icon";
 import { choices } from "@/components/options";
-import { Head, one, Ring, Section, Table, usd, type Search } from "@/components/ui";
+import { day, Head, one, Ring, Section, Table, usd, type Search } from "@/components/ui";
+import Unfinished from "@/components/Unfinished";
 import { api } from "@/client/api";
 import { staffPage } from "@/client/session";
+import { productList } from "./products/list";
+
+export const metadata = { title: "Dashboard" };
+/** What you start most often, with the roles that may do it. */
+const QUICK: [label: string, href: string, ...roles: string[]][] = [
+  ["Add product", "/admin/products/new", "sales", "procurement"],
+  ["Quick purchase", "/admin/purchase-orders/quick", "procurement"],
+  ["Add supplier", "/admin/suppliers/new", "procurement"],
+  ["Create purchase order", "/admin/purchase-orders/new", "procurement"],
+  ["Add shipment", "/admin/shipments/new", "procurement"],
+  ["Receive goods", "/admin/shipments?needs=receive", "warehouse"],
+  ["Publish products", "/admin/products?needs=publish", "sales"],
+  ["Fulfill orders", "/admin/orders?status=to_ship", "fulfillment"],
+];
 
 export default async function Home({ searchParams }: { searchParams: Promise<Search> }) {
   const actor = await staffPage(),
@@ -13,18 +28,21 @@ export default async function Home({ searchParams }: { searchParams: Promise<Sea
     ok = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(d)),
     id = (v: string) => (/^[0-9a-f-]{36}$/i.test(v) ? v : null);
   const f = {
-    from: ok(one(s, "from")) ? one(s, "from") : daysAgo(29),
+    from: ok(one(s, "from")) ? one(s, "from") : now,
     to: ok(one(s, "to")) ? one(s, "to") : now,
     category: one(s, "category") || null,
     product: id(one(s, "product")),
     supplier: id(one(s, "supplier")),
     warehouse: id(one(s, "warehouse")),
   };
-  const [{ figures: d, best, slow }, { categories, products, suppliers, ...o }, reorder] = await Promise.all([
-      api.get("/dashboard", { query: f }),
-      choices(),
-      api.get("/inventory/stock", { query: { low: 1 } }),
-    ]),
+  const [{ figures: d, best, slow }, { categories, products, suppliers, ...o }, reorder, steps, drafts] =
+      await Promise.all([
+        api.get("/dashboard", { query: f }),
+        choices(),
+        api.get("/inventory/stock", { query: { low: 1 } }),
+        api.get("/next-steps"),
+        productList({ website: "draft", sort: "edited" }),
+      ]),
     warehouses = o.warehouses.map((w) => ({ id: w.value, name: w.label }));
   const can = (...r: string[]) => actor.roles.some((x) => ["admin", "auditor", ...r].includes(x));
   const q = new URLSearchParams(Object.entries(f).filter((e): e is [string, string] => Boolean(e[1]))),
@@ -42,6 +60,21 @@ export default async function Home({ searchParams }: { searchParams: Promise<Sea
       {label}
     </Link>
   );
+  const periods: [string, string, string][] = [
+      ["Today", now, now],
+      ["Yesterday", daysAgo(1), daysAgo(1)],
+      ["Last 7 days", daysAgo(6), now],
+      ["This month", `${now.slice(0, 7)}-01`, now],
+    ],
+    period = periods.find(([, from, to]) => from === f.from && to === f.to)?.[0] ?? "Custom",
+    at = (from: string, to: string) => {
+      const next = new URLSearchParams(q);
+      next.set("from", from);
+      next.set("to", to);
+      return `/admin?${next}`;
+    },
+    span = `&first=${f.from}&last=${f.to}`,
+    may = (...r: string[]) => actor.roles.some((x) => ["admin", ...r].includes(x));
   const low = d.stock_low! + d.stock_out!,
     seesOrders = can("sales", "fulfillment", "finance"),
     pick = (name: string, label: string, rows: { id: string; name: string }[], v: string | null) => (
@@ -60,31 +93,79 @@ export default async function Home({ searchParams }: { searchParams: Promise<Sea
   return (
     <div className="stack wide">
       <Head title="Dashboard" />
-      <form className="filters">
-        {pick("warehouse", "Warehouse", warehouses, f.warehouse)}
-        <label className="field">
-          From
-          <input type="date" name="from" defaultValue={f.from} />
-        </label>
-        <label className="field">
-          To
-          <input type="date" name="to" defaultValue={f.to} />
-        </label>
-        <button className="btn plain">Apply</button>
-        <details open={Boolean(f.category || f.product || f.supplier)}>
-          <summary className="link">More filters</summary>
-          <div className="fields">
-            {pick(
-              "category",
-              "Category",
-              categories.map((c) => ({ id: c, name: c })),
-              f.category,
-            )}
-            {pick("product", "Product", products, f.product)}
-            {pick("supplier", "Supplier", suppliers, f.supplier)}
-          </div>
+      <nav className="row" aria-label="Quick actions">
+        {QUICK.filter(([, , ...roles]) => may(...roles)).map(([label, href]) => (
+          <Link key={label} className="btn plain" href={href}>
+            {label}
+          </Link>
+        ))}
+        <a className="btn plain" href="/" target="_blank" rel="noopener">
+          View website
+        </a>
+      </nav>
+      <div className="halves">
+        <Section title="Recommended next steps">
+          {steps.length ? (
+            <ol className="steps-list">
+              {steps.map((x, i) => (
+                <li key={x.key}>
+                  <b>{x.count}</b>
+                  <span>{x.label}</span>
+                  <Link
+                    className={`btn ${i ? "plain" : "main"}`}
+                    href={x.href}
+                    aria-label={`${x.action}: ${x.count} ${x.label}`}
+                  >
+                    {x.action}
+                  </Link>
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <p className="soft">Nothing waits for you.</p>
+          )}
+        </Section>
+        <Unfinished
+          title="Continue where you left off"
+          products={may("sales", "procurement") ? drafts.rows.slice(0, 4) : []}
+          empty="Nothing is half done."
+        />
+      </div>
+      <div className="stack tight">
+        <h2>{period === "Custom" ? `${day(f.from)} to ${day(f.to)}` : period}</h2>
+        <nav className="tabs" aria-label="Dates">
+          {periods.map(([label, from, to]) => (
+            <Link key={label} href={at(from, to)} aria-current={label === period ? "page" : undefined} scroll={false}>
+              {label}
+            </Link>
+          ))}
+        </nav>
+        <details open={period === "Custom" || Boolean(f.warehouse || f.category || f.product || f.supplier)}>
+          <summary className="link">Other dates and filters</summary>
+          <form className="filters">
+            {pick("warehouse", "Warehouse", warehouses, f.warehouse)}
+            <label className="field">
+              From
+              <input type="date" name="from" defaultValue={f.from} />
+            </label>
+            <label className="field">
+              To
+              <input type="date" name="to" defaultValue={f.to} />
+            </label>
+            <button className="btn plain">Apply</button>
+            <div className="fields">
+              {pick(
+                "category",
+                "Category",
+                categories.map((c) => ({ id: c, name: c })),
+                f.category,
+              )}
+              {pick("product", "Product", products, f.product)}
+              {pick("supplier", "Supplier", suppliers, f.supplier)}
+            </div>
+          </form>
         </details>
-      </form>
+      </div>
       <div className="stats main-stats">
         {seesOrders && main("logistics", d.to_fulfill!, "orders to ship", "/admin/orders?status=to_ship")}
         {main("suppliers", d.in_transit!, "shipments on the way", "/admin/shipments?status=moving")}
@@ -103,10 +184,10 @@ export default async function Home({ searchParams }: { searchParams: Promise<Sea
             <Ring
               unit="orders"
               parts={[
-                ["Waiting for payment", d.orders_unpaid!, "quiet", "/admin/orders?status=payment"],
-                ["To ship", d.orders_to_ship!, "wait", "/admin/orders?status=to_ship"],
-                ["On the way", d.orders_moving!, "move", "/admin/orders?status=shipped"],
-                ["Delivered", d.orders_delivered!, "done", "/admin/orders?status=delivered"],
+                ["Waiting for payment", d.orders_unpaid!, "quiet", `/admin/orders?status=payment${span}`],
+                ["To ship", d.orders_to_ship!, "wait", `/admin/orders?status=to_ship${span}`],
+                ["On the way", d.orders_moving!, "move", `/admin/orders?status=shipped${span}`],
+                ["Delivered", d.orders_delivered!, "done", `/admin/orders?status=delivered${span}`],
               ]}
             />
           </Section>
@@ -115,9 +196,9 @@ export default async function Home({ searchParams }: { searchParams: Promise<Sea
           <Ring
             unit="products"
             parts={[
-              ["Enough", d.stock_ok!, "done", "/admin/inventory"],
-              ["Low", d.stock_low!, "wait", "/admin/inventory?low=1"],
-              ["Out of stock", d.stock_out!, "stop", "/admin/inventory?low=1"],
+              ["Enough", d.stock_ok!, "done", "/admin/inventory?level=ok"],
+              ["Low", d.stock_low!, "wait", "/admin/inventory?level=low"],
+              ["Out of stock", d.stock_out!, "stop", "/admin/inventory?level=out"],
             ]}
           />
         </Section>
@@ -156,22 +237,15 @@ export default async function Home({ searchParams }: { searchParams: Promise<Sea
           {reorder.rows.length > 5 && <Link href="/admin/inventory?low=1">See all low stock</Link>}
         </Section>
       </div>
-      <Section title="Needs action">
+      <Section title="Also going on">
         <div className="stats">
-          {can("procurement") && (
-            <>
-              {tile(d.suppliers_waiting!, "suppliers to review", "/admin/suppliers?status=under_review")}
-              {tile(d.proposals_waiting!, "proposals to review", "/admin/proposals")}
-            </>
-          )}
           {tile(d.pending_pos!, "purchase orders in progress", "/admin/purchase-orders?status=open")}
           {can("finance", "procurement") &&
             tile(d.bills_waiting!, "bills to match or approve", "/admin/bills?status=waiting")}
           {seesOrders && (
             <>
               {tile(d.orders_today!, "orders today", "/admin/orders?day=today")}
-              {tile(d.order_exceptions!, "orders with a problem", "/admin/orders?problem=1", true)}
-              {tile(d.returns_open!, "open returns", "/admin/returns")}
+              {tile(d.returns_open!, "open returns", "/admin/returns?open=1")}
             </>
           )}
           {can("sales") && tile(d.to_publish!, "products not in Shopify", "/admin/shopify")}

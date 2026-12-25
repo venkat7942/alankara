@@ -1,3 +1,4 @@
+import Waiting from "@/components/Waiting";
 import Link from "next/link";
 import type { Answer } from "@alankara/shared/dto/answers";
 import ActionForm from "@/components/ActionForm";
@@ -24,7 +25,7 @@ export default async function Suppliers({ searchParams }: { searchParams: Promis
       cell: (r) => (
         <>
           {r.contact_name}
-          <br />
+          {r.contact_name && <br />}
           <span className="soft">{r.email || r.phone}</span>
         </>
       ),
@@ -53,6 +54,7 @@ export default async function Suppliers({ searchParams }: { searchParams: Promis
         ]}
       />
       <Unfinished kinds={["supplier"]} />
+      <Waiting list="suppliers" s={s} />
       <Tabs
         path="/admin/suppliers"
         name="status"
@@ -66,7 +68,7 @@ export default async function Suppliers({ searchParams }: { searchParams: Promis
           ["suspended", "Suspended"],
         ]}
       />
-      <Find value={q} label="Name or email" keep={{ status }} />
+      <Find value={q} label="Name or email" keep={{ status, needs: one(s, "needs") }} />
       <Table
         rows={rows}
         id={(r) => r.id}

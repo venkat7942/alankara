@@ -1,27 +1,21 @@
+import Waiting from "@/components/Waiting";
 import OrderTable from "@/components/OrderTable";
-import { Find, Head, one, pageOf, Pages, Tabs, type Search } from "@/components/ui";
-import { api } from "@/client/api";
+import Link from "next/link";
+import { day, Find, Head, one, pageOf, Pages, Tabs, type Search } from "@/components/ui";
 import { staffPage } from "@/client/session";
+import KeepScroll from "@/components/KeepScroll";
+import { orderList } from "./list";
 export const metadata = { title: "Orders" };
-const SETS: Record<string, string[] | undefined> = {
-  "": undefined,
-  to_ship: ["payment_confirmed", "picking", "packing", "ready_to_ship"],
-  picking: ["picking"],
-  payment: ["received", "payment_pending"],
-  shipped: ["shipped"],
-  delivered: ["delivered", "closed"],
-  cancelled: ["cancelled"],
-};
 export default async function Orders({ searchParams }: { searchParams: Promise<Search> }) {
   await staffPage();
   const s = await searchParams,
     status = one(s, "status"),
     q = one(s, "q"),
-    { rows, more } = await api.get("/orders", {
-      query: { status: SETS[status], search: q, page: pageOf(s), problem: one(s, "problem"), day: one(s, "day") },
-    });
+    first = one(s, "first"),
+    { rows, more } = await orderList({ ...s, page: String(pageOf(s)) });
   return (
     <div className="stack">
+      <KeepScroll />
       <Head title="Orders">
         <a className="btn plain" href="/api/v1/orders/picking-list" target="_blank" rel="noopener">
           Picking list PDF
@@ -30,6 +24,19 @@ export default async function Orders({ searchParams }: { searchParams: Promise<S
           Download CSV
         </a>
       </Head>
+      <Waiting list="orders" s={s} />
+      {(first || one(s, "day") || one(s, "problem")) && (
+        <p role="status">
+          <span className="strong">
+            {one(s, "problem")
+              ? "Only orders with a problem"
+              : first
+                ? `Only orders from ${day(first)} to ${day(one(s, "last"))}`
+                : "Only orders from today"}
+          </span>{" "}
+          <Link href="/admin/orders">Show all</Link>
+        </p>
+      )}
       <Tabs
         path="/admin/orders"
         name="status"
@@ -44,8 +51,12 @@ export default async function Orders({ searchParams }: { searchParams: Promise<S
           ["cancelled", "Cancelled"],
         ]}
       />
-      <Find value={q} label="Order, customer or tracking number" keep={{ status }} />
-      <OrderTable rows={rows} empty="No orders here. Paid Shopify orders appear by themselves." />
+      <Find
+        value={q}
+        label="Order, customer or tracking number"
+        keep={{ status, needs: one(s, "needs"), first, last: one(s, "last") }}
+      />
+      <OrderTable rows={rows} from={s} empty="No orders here. Paid Shopify orders appear by themselves." />
       <Pages path="/admin/orders" search={s} more={more} />
     </div>
   );

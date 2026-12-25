@@ -2,6 +2,7 @@ import { z } from "zod";
 import { MOMENTS } from "@alankara/shared/utilities/buying";
 import { ROLES } from "@alankara/shared/types/actor";
 import { settingsSchema } from "./settings";
+import { guide, nextStep } from "./guide";
 import { list, shop } from "./responses";
 import { rows, stamp } from "./rows";
 
@@ -93,6 +94,7 @@ export const staffAnswers = {
     best: many(productProfit),
     slow: many(z.object({ product_id: s, name: s, on_hand: n, sold: n })),
   }),
+  "/next-steps": many(nextStep),
   "/reports": z.object({
     profit: many(productProfit),
     aging: many(
@@ -124,6 +126,7 @@ export const staffAnswers = {
   }),
   "/suppliers": list(supplier.extend({ orders: n })),
   "/suppliers/:id": supplier.extend({
+    guide,
     orders: many(purchaseOrder),
     products: many(supplierPrice),
     balance: many(z.object({ currency: s, billed: n, credited: n, paid: n, advances: n })),
@@ -139,6 +142,7 @@ export const staffAnswers = {
   }),
   "/proposals": list(proposal),
   "/proposals/:id": rows.proposals.extend({
+    guide,
     supplier: supplier.nullable(),
     documents: many(document),
     messages: many(rows.proposal_messages),
@@ -159,12 +163,14 @@ export const staffAnswers = {
   }),
   "/sourcing-requests": list(rows.sourcing_requests.extend({ quotes: n, invited: n })),
   "/sourcing-requests/:id": rows.sourcing_requests.extend({
+    guide,
     quotes: many(rows.quotations.extend({ supplier_name: s, usd: nn })),
   }),
   "/requisitions": many(rows.requisitions.extend({ sku: s, name: s })),
   "/supplier-prices": many(supplierPrice),
   "/purchase-orders": list(purchaseOrder),
   "/purchase-orders/:id": rows.purchase_orders.extend({
+    guide,
     supplier: supplier.nullable(),
     lines: many(rows.po_lines),
     milestones: many(rows.po_milestones),
@@ -179,6 +185,7 @@ export const staffAnswers = {
   }),
   "/shipments": list(rows.shipments.extend({ supplier_name: s, units: n, orders: sn })),
   "/shipments/:id": rows.shipments.extend({
+    guide,
     supplier: supplier.nullable(),
     run: rows.landed_cost_runs.nullable(),
     run_lines: many(landedLine),
@@ -208,6 +215,7 @@ export const staffAnswers = {
   ),
   "/supplier-bills": list(bill),
   "/supplier-bills/:id": rows.supplier_bills.extend({
+    guide,
     supplier: supplier.nullable(),
     order: rows.purchase_orders.nullable(),
     lines: many(rows.supplier_bill_lines.extend({ description: s, ordered: n, accepted: n, po_unit: n })),
@@ -311,6 +319,7 @@ export const staffAnswers = {
   "/inventory/movements": list(movement),
   "/orders": list(rows.orders.extend({ customer: s, units: n, tracking: s })),
   "/orders/:id": rows.orders.extend({
+    guide,
     customer: rows.customers.nullable(),
     lines: many(rows.order_lines.extend({ product_id: sn, held: nn, wanted: nn })),
     parcels: many(parcel),

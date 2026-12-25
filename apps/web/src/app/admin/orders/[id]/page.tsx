@@ -1,10 +1,28 @@
 import Link from "next/link";
 import ActionForm, { type Field } from "@/components/ActionForm";
+import GuidePanel from "@/components/GuidePanel";
+import RecordBar from "@/components/RecordBar";
 import Label from "@/components/Label";
 import { options } from "@/components/options";
-import { addressText, Facts, Head, money, Section, Status, Steps, Table, time, Trail, usd } from "@/components/ui";
+import {
+  addressText,
+  Facts,
+  money,
+  Section,
+  Status,
+  Steps,
+  Table,
+  time,
+  Trail,
+  usd,
+  type Search,
+} from "@/components/ui";
 import { api } from "@/client/api";
+import { beside } from "@/client/lists";
 import { staffPage } from "@/client/session";
+import { orderList } from "../list";
+
+export const metadata = { title: "Order" };
 const PATH = [
   "received",
   "payment_pending",
@@ -21,13 +39,23 @@ const tracking = (p?: { carrier: string; tracking_number: string; tracking_url: 
   { name: "tracking_number", label: "Tracking number", required: true, value: p?.tracking_number },
   { name: "tracking_url", label: "Tracking link (optional)", value: p?.tracking_url, placeholder: "https://" },
 ];
-export default async function Order({ params }: { params: Promise<{ id: string }> }) {
+export default async function Order({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<Search>;
+}) {
   await staffPage();
   const { id } = await params;
-  const [d, { connected }] = await Promise.all([api.get("/orders/:id", { id }), api.get("/settings")]);
+  const [d, { connected }, near] = await Promise.all([
+    api.get("/orders/:id", { id }),
+    api.get("/settings"),
+    beside("/admin/orders", id, await searchParams, orderList),
+  ]);
   const o = d,
     m = (n: number) => money(n, o.currency);
-  const step = (status: string, label: string, tone?: "plain") => (
+  const step = (status: string, label: string, tone?: "main" | "plain" | "danger") => (
     <ActionForm key={status} path={`/orders/${id}/status`} label={label} body={{ status }} tone={tone} />
   );
   const toPack = d.lines.filter((l) => l.quantity - l.cancelled - l.fulfilled > 0 && l.variant_id),
@@ -40,72 +68,71 @@ export default async function Order({ params }: { params: Promise<{ id: string }
     // Who took the money, and so who gives it back.
     payer = practice ? "The practice checkout" : "Shopify",
     online = practice || o.channel === "shopify";
+  const cancel = (tone: "plain" | "danger") => (
+    <ActionForm
+      path={`/orders/${id}/cancel`}
+      label="Cancel order"
+      tone={tone}
+      fields={[{ name: "note", label: "Reason", type: "textarea" }]}
+      confirm={{
+        title: `Cancel order ${o.external_name || o.number}?`,
+        text: online ? `${payer} cancels it and refunds the customer.` : "The units go back to the shelf.",
+        keep: "Keep order",
+      }}
+      done={
+        o.channel === "shopify"
+          ? "Sent to Shopify. The order changes when Shopify confirms."
+          : "The order is cancelled."
+      }
+    />
+  );
+  const more = [
+    o.status === "picking" && step("payment_confirmed", "Stop picking", "plain"),
+    d.guide.recommendedAction?.key !== "cancel_request" &&
+      !["shipped", "delivered", "closed", "cancelled"].includes(o.status) && <div key="cancel">{cancel("danger")}</div>,
+  ].filter(Boolean);
   return (
     <div className="stack wide">
-      <Head title={o.external_name || o.number} back={["/admin/orders", "Orders"]} status={o.status} entity="order">
+      <RecordBar
+        crumbs={[["/admin/orders", "Orders"]]}
+        title={o.external_name || o.number}
+        status={o.status}
+        entity="order"
+        beside={near}
+        more={more.length > 0 && more}
+      >
         {o.invoice_number && (
           <a className="btn plain" href={`/api/v1/orders/${id}/invoice`} target="_blank" rel="noopener">
             Invoice PDF
           </a>
         )}
-      </Head>
+      </RecordBar>
       <Steps all={PATH} at={o.status} />
-      {o.exception && (
-        <div className="row">
-          <p className="error">{o.exception}</p>
-          <ActionForm path={`/orders/${id}/recheck`} label="Check again" tone="plain" />
-        </div>
-      )}
-      {o.cancel_requested_at && o.status !== "cancelled" && (
-        <div className="box stack">
-          <h2>The customer asks to cancel</h2>
-          <p>
-            Asked {time(o.cancel_requested_at)}. {o.cancel_reason && `Reason: ${o.cancel_reason}`}
-          </p>
-          <p className="soft">Cancel the order below, or keep it and carry on.</p>
-          <ActionForm
-            path={`/orders/${id}/keep`}
-            label="Keep the order"
-            confirm={{
-              title: "Keep this order?",
-              text: "The customer sees that the order goes on. Write to them if they need a reason.",
-              action: "Keep the order",
-              keep: "Not now",
-            }}
-          />
-        </div>
-      )}
-      <div className="row">
-        {o.status === "payment_confirmed" && step("picking", "Start picking")}
-        {o.status === "picking" && (
-          <>
-            {step("packing", "Picked, start packing")}
-            {step("payment_confirmed", "Stop picking", "plain")}
-            <a className="btn plain" href={`/api/v1/orders/picking-list?id=${id}`} target="_blank" rel="noopener">
-              Picking list
-            </a>
-          </>
-        )}
-        {o.status === "delivered" && step("closed", "Close order")}
-        {!["shipped", "delivered", "closed", "cancelled"].includes(o.status) && (
-          <ActionForm
-            path={`/orders/${id}/cancel`}
-            label="Cancel order"
-            tone="danger"
-            fields={[{ name: "note", label: "Reason", type: "textarea" }]}
-            confirm={{
-              title: `Cancel order ${o.external_name || o.number}?`,
-              text: online ? `${payer} cancels it and refunds the customer.` : "The units go back to the shelf.",
-              keep: "Keep order",
-            }}
-            done={
-              o.channel === "shopify"
-                ? "Sent to Shopify. The order changes when Shopify confirms."
-                : "The order is cancelled."
-            }
-          />
-        )}
-      </div>
+      <GuidePanel
+        guide={d.guide}
+        actions={{
+          cancel_request: () => (
+            <div className="row">
+              {cancel("danger")}
+              <ActionForm
+                path={`/orders/${id}/keep`}
+                label="Keep the order"
+                tone="plain"
+                confirm={{
+                  title: "Keep this order?",
+                  text: "The customer sees that the order goes on. Write to them if they need a reason.",
+                  action: "Keep the order",
+                  keep: "Not now",
+                }}
+              />
+            </div>
+          ),
+          picking: (tone) => step("picking", "Start picking", tone),
+          packing: (tone) => step("packing", "Picked, start packing", tone),
+          close: (tone) => step("closed", "Close order", tone),
+        }}
+      />
+      {o.exception && <ActionForm path={`/orders/${id}/recheck`} label="Check again" tone="plain" />}
       <Facts
         items={[
           ["Our number", o.number],
@@ -162,7 +189,7 @@ export default async function Order({ params }: { params: Promise<{ id: string }
               ]}
             />
             {canPack && (
-              <div className="box">
+              <div className="box" id="pack">
                 <ActionForm
                   open
                   path={`/orders/${id}/parcels`}
@@ -186,7 +213,7 @@ export default async function Order({ params }: { params: Promise<{ id: string }
               </div>
             )}
           </Section>
-          <Section title="Parcels">
+          <Section title="Parcels" id="parcels">
             {!d.parcels.length && <p className="soft">Nothing packed yet.</p>}
             {d.parcels.map((p) => (
               <div key={p.id} className="box stack">
@@ -252,7 +279,7 @@ export default async function Order({ params }: { params: Promise<{ id: string }
               </div>
             ))}
           </Section>
-          <Section title="Returns">
+          <Section title="Returns" id="returns">
             <>
               {!d.returns.length && <p className="soft">No returns.</p>}
               {d.returns.map((r) => (
@@ -503,7 +530,7 @@ export default async function Order({ params }: { params: Promise<{ id: string }
             </Section>
           )}
           {d.payments.length > 0 && (
-            <Section title="Payments">
+            <Section title="Payments" id="payments">
               <Table
                 rows={d.payments}
                 id={(x) => x.id}

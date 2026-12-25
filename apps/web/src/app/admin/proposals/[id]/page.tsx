@@ -1,5 +1,6 @@
 import Link from "next/link";
 import ActionForm from "@/components/ActionForm";
+import GuidePanel from "@/components/GuidePanel";
 import { Negotiation, ProposalFacts } from "@/components/ProposalView";
 import { Documents, Head, money, Photos, Section, Status, Table, Trail, usd, Steps } from "@/components/ui";
 import { api } from "@/client/api";
@@ -9,8 +10,27 @@ export default async function Proposal({ params }: { params: Promise<{ id: strin
     { id } = await params;
   const d = await api.get("/proposals/:id", { id });
   const p = d,
-    photos = d.documents.filter((x) => x.kind === "photo"),
-    open = ["submitted", "negotiating"].includes(p.status);
+    photos = d.documents.filter((x) => x.kind === "photo");
+  const decide = (
+    <div className="row">
+      <ActionForm
+        path={`/proposals/${id}/decision`}
+        label="Approve product"
+        body={{ approve: true }}
+        fields={[
+          { name: "sku", label: "SKU for this product", required: true, help: "Variants get -1, -2 and so on." },
+          { name: "note", label: "Note to supplier (optional)", type: "textarea" },
+        ]}
+      />
+      <ActionForm
+        path={`/proposals/${id}/decision`}
+        label="Reject"
+        tone="danger"
+        body={{ approve: false }}
+        fields={[{ name: "note", label: "Reason, shown to the supplier", type: "textarea", required: true }]}
+      />
+    </div>
+  );
   return (
     <div className="stack wide">
       <Head title={p.name} back={["/admin/proposals", "Supplier proposals"]} status={p.status} entity="proposal" />
@@ -23,26 +43,7 @@ export default async function Proposal({ params }: { params: Promise<{ id: strin
           </>
         )}
       </p>
-      {open && (
-        <div className="row">
-          <ActionForm
-            path={`/proposals/${id}/decision`}
-            label="Approve product"
-            body={{ approve: true }}
-            fields={[
-              { name: "sku", label: "SKU for this product", required: true, help: "Variants get -1, -2 and so on." },
-              { name: "note", label: "Note to supplier (optional)", type: "textarea" },
-            ]}
-          />
-          <ActionForm
-            path={`/proposals/${id}/decision`}
-            label="Reject"
-            tone="danger"
-            body={{ approve: false }}
-            fields={[{ name: "note", label: "Reason, shown to the supplier", type: "textarea", required: true }]}
-          />
-        </div>
-      )}
+      <GuidePanel guide={d.guide} actions={{ approve: () => decide }} />
       <Photos rows={photos} />
       <div className="cols">
         <div className="stack wide">

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Menu from "./Menu";
 import type { ReactNode } from "react";
 import { Status } from "./ui";
 
@@ -51,12 +52,7 @@ export default function RecordBar({
         </div>
         <div className="row">
           {children}
-          {more && (
-            <details className="menu">
-              <summary className="btn plain">More actions</summary>
-              <div className="stack tight">{more}</div>
-            </details>
-          )}
+          {more && <Menu label="More actions">{more}</Menu>}
         </div>
       </div>
     </header>

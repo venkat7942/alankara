@@ -9,5 +9,5 @@ const SETS: Record<string, string[] | undefined> = {
 };
 export const shipmentList = (s: Search) =>
   api.get("/shipments", {
-    query: { status: SETS[one(s, "status")], search: one(s, "q"), page: one(s, "page") || "1" },
+    query: { status: SETS[one(s, "status")], search: one(s, "q"), needs: one(s, "needs"), page: one(s, "page") || "1" },
   });

@@ -2,6 +2,7 @@ import Link from "next/link";
 import ActionForm from "@/components/ActionForm";
 import { detailFacts } from "@/components/details";
 import Disputes from "@/components/Disputes";
+import GuidePanel from "@/components/GuidePanel";
 import RecordBar from "@/components/RecordBar";
 import RelatedList, { Jump } from "@/components/RelatedList";
 import {
@@ -260,20 +261,19 @@ export default async function Supplier({
         <Link className="btn plain" href={`/admin/suppliers/${id}/edit`}>
           Edit
         </Link>
-        {buyable && (
-          <Link className="btn" href={`/admin/purchase-orders/quick?supplier=${id}`}>
-            Quick purchase
-          </Link>
-        )}
       </RecordBar>
       {d.portal || d.status === "invited" ? (
         <Steps all={["invited", "registered", "under_review", "approved", "active"]} at={d.status} />
       ) : (
         <p className="soft">You keep this supplier&apos;s records yourself. They have no login.</p>
       )}
-      {next.some(([to]) => to !== "suspended") && (
-        <div className="row">{next.filter(([to]) => to !== "suspended").map(step)}</div>
-      )}
+      <GuidePanel
+        guide={d.guide}
+        actions={{
+          approve: () => next.filter(([to]) => to === "approved").map(step),
+          activate: () => next.filter(([to]) => to === "active").map(step),
+        }}
+      />
       <Facts
         items={[
           ["Contact", d.contact_name],

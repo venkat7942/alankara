@@ -422,3 +422,47 @@ nav:has(> .stepper) {
     grid-template-columns: 1fr 1fr;
   }
 }
+/* What's next: the one framed box on a record, so the eye finds it first. */
+.next {
+  display: grid;
+  gap: 0.55rem;
+  padding: 1.1rem 1.3rem 1rem;
+  border: 1px solid var(--brinjal);
+  border-left-width: 6px;
+  border-radius: 6px;
+}
+.next > h2 {
+  font: 600 1rem/1.3 var(--text, inherit);
+  color: var(--brinjal);
+}
+.next > .title {
+  font: 400 1.4rem/1.25 var(--display);
+}
+.next > .row {
+  align-items: flex-start;
+  margin-top: 0.2rem;
+}
+.next > .row > div:has(details[open]) {
+  width: 100%;
+}
+.steps-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+}
+.steps-list > li {
+  display: grid;
+  grid-template-columns: 2.6rem minmax(0, 1fr) auto;
+  gap: 0.6rem;
+  align-items: center;
+  padding: 0.6rem 0;
+  border-bottom: 1px solid var(--line);
+}
+.steps-list b {
+  font: 400 1.5rem/1.2 var(--display);
+  font-variant-numeric: tabular-nums;
+}
+.halves:has(> .box) {
+  align-items: start;
+}

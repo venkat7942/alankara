@@ -1,5 +1,6 @@
 /** Buying: a shop purchase in steps, your own supplier, an order with a payment schedule, a carried shipment and a dispute. */
 import type { Page } from "playwright";
+import { reveal } from "./menu";
 import { photo } from "./photo";
 import type { Check } from "./catalog";
 
@@ -19,6 +20,7 @@ export async function purchasing(p: Page, app: string, check: Check, tag = Strin
         .locator("form")
         .filter({ has: p.locator("summary, button, h2, h3", { hasText: new RegExp(`^${label}$`) }) })
         .first();
+      await reveal(p, label);
       await box.waitFor();
       if (await box.locator("details:not([open]) > summary").count()) await box.locator("summary").first().click();
       for (const [k, v] of Object.entries(values)) {
@@ -110,6 +112,7 @@ export async function purchasing(p: Page, app: string, check: Check, tag = Strin
   const shipment = p.url();
   await form("Mark dispatched");
   await form("Mark in transit");
+  await reveal(p, "Mark delivered");
   await p.locator("summary", { hasText: /^Mark delivered$/ }).click();
   await p.getByRole("button", { name: "Mark delivered", exact: true }).click();
   await p

@@ -1,3 +1,4 @@
+import { guide } from "./guide";
 import { z } from "zod";
 import { list } from "./responses";
 import { rows, stamp } from "./rows";
@@ -42,6 +43,7 @@ const check = z.object({
 });
 export const stepState = z.enum(["not_started", "in_progress", "completed", "needs_attention", "blocked", "optional"]);
 export const editorShape = z.object({
+  guide,
   product: rows.products,
   crumbs: many(z.object({ id: s, name: s })),
   field_ids: many(s),

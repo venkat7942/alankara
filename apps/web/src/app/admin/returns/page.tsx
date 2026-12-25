@@ -1,6 +1,6 @@
 import Link from "next/link";
 import ActionForm from "@/components/ActionForm";
-import { day, Head, money, Section, Status, Table } from "@/components/ui";
+import { day, Head, money, one, Section, Status, Table, type Search } from "@/components/ui";
 import { api } from "@/client/api";
 import { staffPage } from "@/client/session";
 export const metadata = { title: "Returns and refunds" };
@@ -16,8 +16,11 @@ const NEXT: Record<string, [string, string][]> = {
   sent_back: [["closed", "Close"]],
   disposed: [["closed", "Close"]],
 };
-export default async function Returns() {
+/** Returns that still need something. */
+const OPEN = ["requested", "approved", "received", "inspected"];
+export default async function Returns({ searchParams }: { searchParams: Promise<Search> }) {
   await staffPage();
+  const open = one(await searchParams, "open") === "1";
   const [returns, refunds, toSuppliers] = await Promise.all([
     api.get("/returns"),
     api.get("/refunds"),
@@ -26,9 +29,10 @@ export default async function Returns() {
   return (
     <div className="stack wide">
       <Head title="Returns and refunds" />
-      <Section title="Customer returns">
+      <Section title={open ? "Open customer returns" : "Customer returns"}>
+        {open && <Link href="/admin/returns">Show all returns</Link>}
         <Table
-          rows={returns}
+          rows={open ? returns.filter((r) => OPEN.includes(r.status)) : returns}
           id={(r) => r.id}
           empty="No customer returns. Open one from its order."
           columns={[

@@ -17,13 +17,24 @@ export const draftHref = (d: Pick<Draft, "id" | "kind" | "data" | "step">) => {
     base = record ? FORMS[d.kind]![1].replace("/new", `/${record}/edit`) : FORMS[d.kind]![1];
   return `${base}?draft=${d.id}`;
 };
-/** Forms you started and did not finish. */
-export default async function Unfinished({ kinds }: { kinds: string[] }) {
-  const rows = (await load()).filter((d) => kinds.includes(d.kind));
-  if (!rows.length) return null;
+/** Forms you started and did not finish. The dashboard shows all kinds, with the products that are not public yet. */
+export default async function Unfinished({
+  kinds,
+  title = "Not finished",
+  products = [],
+  empty,
+}: {
+  kinds?: string[];
+  title?: string;
+  products?: { id: string; name: string }[];
+  empty?: string;
+}) {
+  const rows = (await load()).filter((d) => !kinds || kinds.includes(d.kind));
+  if (!rows.length && !products.length && !empty) return null;
   return (
     <section className="box stack tight" aria-labelledby="unfinished">
-      <h2 id="unfinished">Not finished</h2>
+      <h2 id="unfinished">{title}</h2>
+      {!rows.length && !products.length && <p className="soft">{empty}</p>}
       <ul className="log">
         {rows.map((d) => (
           <li key={d.id} className="row between">
@@ -45,6 +56,18 @@ export default async function Unfinished({ kinds }: { kinds: string[] }) {
                 keep: "Keep it",
               }}
             />
+          </li>
+        ))}
+        {products.map((p) => (
+          <li key={p.id} className="row between">
+            <span>
+              <Link href={`/admin/products/${p.id}`}>{p.name}</Link>
+              <br />
+              <span className="soft">Product, not on the website yet</span>
+            </span>
+            <Link className="btn plain" href={`/admin/products/${p.id}/edit`}>
+              Continue
+            </Link>
           </li>
         ))}
       </ul>

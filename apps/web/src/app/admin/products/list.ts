@@ -5,6 +5,7 @@ export const productList = (s: Search) =>
   api.get("/products", {
     query: {
       search: one(s, "q"),
+      needs: one(s, "needs"),
       status: one(s, "status") || "draft,active",
       category: one(s, "category"),
       website: one(s, "website"),

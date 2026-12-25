@@ -1,3 +1,4 @@
+import Waiting from "@/components/Waiting";
 import Link from "next/link";
 import { arrange, BUILT_IN } from "@alankara/shared/utilities/layouts";
 import KeepScroll from "@/components/KeepScroll";
@@ -93,6 +94,7 @@ export default async function Products({ searchParams }: { searchParams: Promise
           Add a product
         </Link>
       </Head>
+      <Waiting list="products" s={s} />
       <form className="fields" role="search" key={listOf(s)}>
         <label className="field">
           Search

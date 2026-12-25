@@ -1,28 +1,25 @@
+import Waiting from "@/components/Waiting";
 import Link from "next/link";
 import { today } from "@alankara/shared/utilities/dates";
 import { day, Find, Head, money, one, pageOf, Pages, Status, Table, Tabs, type Search } from "@/components/ui";
-import { api } from "@/client/api";
 import { staffPage } from "@/client/session";
+import { opened } from "@/client/lists";
+import KeepScroll from "@/components/KeepScroll";
+import { billList } from "./list";
 export const metadata = { title: "Supplier bills" };
-const SETS: Record<string, string[] | undefined> = {
-  "": undefined,
-  waiting: ["submitted", "matched", "on_hold"],
-  owed: ["approved", "partially_paid"],
-  paid: ["paid"],
-};
 export default async function Bills({ searchParams }: { searchParams: Promise<Search> }) {
   await staffPage();
   const s = await searchParams,
     status = one(s, "status"),
     q = one(s, "q");
-  const { rows, more } = await api.get("/supplier-bills", {
-      query: { status: SETS[status], search: q, page: pageOf(s) },
-    }),
+  const { rows, more } = await billList({ ...s, page: String(pageOf(s)) }),
     now = today();
   return (
     <div className="stack">
+      <KeepScroll />
       <Head title="Supplier bills" />
       <p>Add a bill from its purchase order. Suppliers can also send them from their portal.</p>
+      <Waiting list="bills" s={s} />
       <Tabs
         path="/admin/bills"
         name="status"
@@ -34,7 +31,7 @@ export default async function Bills({ searchParams }: { searchParams: Promise<Se
           ["paid", "Paid"],
         ]}
       />
-      <Find value={q} label="Bill, invoice number or supplier" keep={{ status }} />
+      <Find value={q} label="Bill, invoice number or supplier" keep={{ status, needs: one(s, "needs") }} />
       <Table
         rows={rows}
         id={(b) => b.id}
@@ -44,7 +41,7 @@ export default async function Bills({ searchParams }: { searchParams: Promise<Se
             label: "Bill",
             cell: (b) => (
               <>
-                <Link href={`/admin/bills/${b.id}`}>{b.number}</Link>
+                <Link href={opened(`/admin/bills/${b.id}`, s)}>{b.number}</Link>
                 <br />
                 <span className="soft">{b.supplier_invoice_number}</span>
               </>

@@ -122,6 +122,12 @@ export async function freeCredits(tx: Tx, where: { supplier: string; currency?: 
   return rows.filter((r) => r.free > 0);
 }
 /** Damaged, rejected and missing units of an order line that no dispute covers yet, by count. */
+/** Running orders with a payment schedule and no approved bill, oldest first. */
+export const withTerms = async (tx: Tx) => [
+  ...(await tx<
+    Row<"purchase_orders">[]
+  >`select o.* from purchase_orders o where o.kind <> 'replacement' and o.status in ('accepted','in_procurement','ready_to_ship','shipped','partially_received','received') and exists (select 1 from payment_terms t where t.purchase_order_id = o.id) and not exists (select 1 from supplier_bills b where b.purchase_order_id = o.id and b.status in ('approved','partially_paid','paid')) order by o.created_at`),
+];
 export async function undisputed(tx: Tx, poLineId: string) {
   return [
     ...(await tx<

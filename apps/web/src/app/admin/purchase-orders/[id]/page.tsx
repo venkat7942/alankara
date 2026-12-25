@@ -2,6 +2,7 @@ import Link from "next/link";
 import ActionForm, { type Field } from "@/components/ActionForm";
 import { detailFacts } from "@/components/details";
 import Disputes, { OpenDispute } from "@/components/Disputes";
+import GuidePanel from "@/components/GuidePanel";
 import RecordBar from "@/components/RecordBar";
 import RelatedList, { Jump } from "@/components/RelatedList";
 import { today } from "@alankara/shared/utilities/dates";
@@ -97,6 +98,137 @@ export default async function Order({
   const shippable =
     ["ready_to_ship", "shipped", "partially_received"].includes(p.status) &&
     d.lines.some((l) => l.shipped < l.quantity);
+  const advance = (tone: "main" | "plain" | "danger") => (
+    <ActionForm
+      once
+      tone={tone}
+      path="/supplier-payments"
+      label="Record an advance you paid"
+      submit="Record payment"
+      done="Recorded. No money was moved by Alankara."
+      body={{ purchase_order_id: id, bill_id: null }}
+      fields={paymentFields(p.currency, d.schedule.length ? due : Math.max(0, wanted - paid))}
+    />
+  );
+  const enterBill = (tone: "main" | "plain" | "danger") => (
+    <ActionForm
+      tone={tone}
+      path="/supplier-bills"
+      label="Enter a bill for the supplier"
+      submit="Save bill"
+      go="/admin/bills/{id}"
+      body={{ purchase_order_id: id }}
+      fields={[
+        { name: "supplier_invoice_number", label: "Supplier's invoice number", required: true },
+        { name: "invoice_date", label: "Invoice date", type: "date", required: true, value: today() },
+        {
+          name: "due_date",
+          label: "Due date",
+          type: "date",
+          help: "Left empty, the supplier's terms are used.",
+        },
+        { name: "other_charges_minor", label: `Other charges in ${p.currency}`, type: "money", value: 0 },
+        {
+          name: "lines",
+          label: "Billed units",
+          type: "rows",
+          columns: [
+            { name: "quantity", label: "Quantity", type: "number", min: 0 },
+            { name: "unit_cost_minor", label: "Unit cost", type: "money", required: true },
+          ],
+          rows: d.lines.map((l) => ({
+            label: l.description,
+            fixed: { po_line_id: l.id },
+            values: { quantity: l.quantity - l.billed, unit_cost_minor: l.unit_cost_minor },
+          })),
+        },
+      ]}
+    />
+  );
+  const answer = (to: string, label: string, tone: "main" | "plain" | "danger") => (
+    <ActionForm
+      key={to}
+      path={`/purchase-orders/${id}/response`}
+      label={label}
+      tone={tone}
+      body={{ status: to }}
+      fields={[
+        {
+          name: "note",
+          label: to === "rejected" ? "Why they said no" : "What they said (optional)",
+          type: "textarea",
+          required: to === "rejected",
+        },
+      ]}
+    />
+  );
+  const actions: React.ComponentProps<typeof GuidePanel>["actions"] = {
+    approve: (tone) => (
+      <ActionForm
+        path={`/purchase-orders/${id}/status`}
+        label="Approve order"
+        tone={tone}
+        body={{ status: "approved" }}
+      />
+    ),
+    send: (tone) => (
+      <ActionForm
+        path={`/purchase-orders/${id}/status`}
+        label={d.portal ? "Send to supplier" : "I sent it to them"}
+        tone={tone}
+        body={{ status: "sent" }}
+        done={d.portal ? "Sent. The supplier sees it now." : "Marked as sent."}
+      />
+    ),
+    accepted: (tone) => (
+      <div className="row">
+        {answer("accepted", "They accepted", tone)}
+        {answer("rejected", "They said no", "danger")}
+      </div>
+    ),
+    started: (tone) => answer("in_procurement", "They started on it", tone),
+    ready: (tone) => answer("ready_to_ship", "It is ready to ship", tone),
+    redraft: () => step("draft", "Change and send again"),
+    advance,
+    enter_bill: enterBill,
+    close: (tone) => (
+      <ActionForm
+        path={`/purchase-orders/${id}/status`}
+        label="Close order"
+        tone={tone}
+        body={{ status: "closed" }}
+        confirm={{ title: `Close order ${p.number}?`, text: "It cannot be reopened." }}
+      />
+    ),
+  };
+  const more = [
+    ...(d.guide.recommendedAction?.key !== "accepted" && ANSWERS[p.status]
+      ? ANSWERS[p.status]!.filter(
+          ([to]) => ({ in_procurement: "started", ready_to_ship: "ready" })[to] !== d.guide.recommendedAction?.key,
+        ).map(([to, label]) => answer(to, label, to === "rejected" ? "danger" : "plain"))
+      : []),
+    p.status === "approved" && step("draft", "Back to draft", "plain"),
+    p.status === "received" && d.guide.recommendedAction?.key !== "close" && (
+      <div key="close">{actions.close!("plain")}</div>
+    ),
+    ["draft", "approved", "sent", "accepted", "in_procurement", "rejected"].includes(p.status) &&
+      step("cancelled", "Cancel order", "danger"),
+    ["shipped", "partially_received"].includes(p.status) && d.lines.some((l) => l.shipped < l.quantity) && (
+      <ActionForm
+        key="rest"
+        path={`/purchase-orders/${id}/cancel-remaining`}
+        label="Cancel what has not shipped"
+        tone="danger"
+        fields={[{ name: "note", label: "Reason", type: "textarea", required: true }]}
+        confirm={{
+          title: `Cancel what has not shipped on ${p.number}?`,
+          text: "Those units cannot be put back on this order.",
+          action: "Cancel units",
+          keep: "Keep units",
+        }}
+      />
+    ),
+  ].filter(Boolean);
   const lists: Record<string, [title: string, count: number, body: React.ReactNode]> = {
     schedule: [
       "Payment schedule",
@@ -202,40 +334,7 @@ export default async function Order({
           { label: "Total", right: true, cell: (b) => m(b.total_minor) },
         ]}
       >
-        {live && (
-          <ActionForm
-            path="/supplier-bills"
-            label="Enter a bill for the supplier"
-            submit="Save bill"
-            go="/admin/bills/{id}"
-            body={{ purchase_order_id: id }}
-            fields={[
-              { name: "supplier_invoice_number", label: "Supplier's invoice number", required: true },
-              { name: "invoice_date", label: "Invoice date", type: "date", required: true, value: today() },
-              {
-                name: "due_date",
-                label: "Due date",
-                type: "date",
-                help: "Left empty, the supplier's terms are used.",
-              },
-              { name: "other_charges_minor", label: `Other charges in ${p.currency}`, type: "money", value: 0 },
-              {
-                name: "lines",
-                label: "Billed units",
-                type: "rows",
-                columns: [
-                  { name: "quantity", label: "Quantity", type: "number", min: 0 },
-                  { name: "unit_cost_minor", label: "Unit cost", type: "money", required: true },
-                ],
-                rows: d.lines.map((l) => ({
-                  label: l.description,
-                  fixed: { po_line_id: l.id },
-                  values: { quantity: l.quantity - l.billed, unit_cost_minor: l.unit_cost_minor },
-                })),
-              },
-            ]}
-          />
-        )}
+        {live && enterBill("plain")}
       </RelatedList>,
     ],
     payments: [
@@ -256,17 +355,7 @@ export default async function Order({
           { label: "Used on bills", right: true, cell: (x) => m(x.used) },
         ]}
       >
-        {live && (
-          <ActionForm
-            once
-            path="/supplier-payments"
-            label="Record an advance you paid"
-            submit="Record payment"
-            done="Recorded. No money was moved by Alankara."
-            body={{ purchase_order_id: id, bill_id: null }}
-            fields={paymentFields(p.currency, d.schedule.length ? due : Math.max(0, wanted - paid))}
-          />
-        )}
+        {live && advance("plain")}
       </RelatedList>,
     ],
     disputes: [
@@ -366,6 +455,7 @@ export default async function Order({
           )
         }
         beside={near}
+        more={more.length > 0 && more}
       >
         <a className="btn plain" href={`/api/v1/purchase-orders/${id}/pdf`} target="_blank" rel="noopener">
           Open PDF
@@ -377,72 +467,7 @@ export default async function Order({
         )}
       </RecordBar>
       <Steps all={p.kind === "order" ? PATH : PATH.slice(3)} at={p.status} />
-      {p.status === "approved" && !d.portal && (
-        <p>This supplier has no login. Send them the PDF yourself, then mark the order as sent.</p>
-      )}
-      <div className="row">
-        {p.status === "draft" && (
-          <>
-            <ActionForm path={`/purchase-orders/${id}/status`} label="Approve order" body={{ status: "approved" }} />
-            {step("cancelled", "Cancel order", "danger")}
-          </>
-        )}
-        {p.status === "approved" && (
-          <>
-            <ActionForm
-              path={`/purchase-orders/${id}/status`}
-              label={d.portal ? "Send to supplier" : "I sent it to them"}
-              body={{ status: "sent" }}
-              done={d.portal ? "Sent. The supplier sees it now." : "Marked as sent."}
-            />
-            {step("draft", "Back to draft", "plain")}
-            {step("cancelled", "Cancel order", "danger")}
-          </>
-        )}
-        {Object.hasOwn(ANSWERS, p.status) &&
-          ANSWERS[p.status]!.map(([to, label]) => (
-            <ActionForm
-              key={to}
-              path={`/purchase-orders/${id}/response`}
-              label={label}
-              tone={to === "rejected" ? "danger" : d.portal ? "plain" : "main"}
-              body={{ status: to }}
-              fields={[
-                {
-                  name: "note",
-                  label: to === "rejected" ? "Why they said no" : "What they said (optional)",
-                  type: "textarea",
-                  required: to === "rejected",
-                },
-              ]}
-            />
-          ))}
-        {["sent", "accepted", "in_procurement", "rejected"].includes(p.status) &&
-          step("cancelled", "Cancel order", "danger")}
-        {p.status === "rejected" && step("draft", "Change and send again")}
-        {["shipped", "partially_received"].includes(p.status) && d.lines.some((l) => l.shipped < l.quantity) && (
-          <ActionForm
-            path={`/purchase-orders/${id}/cancel-remaining`}
-            label="Cancel what has not shipped"
-            tone="danger"
-            fields={[{ name: "note", label: "Reason", type: "textarea", required: true }]}
-            confirm={{
-              title: `Cancel what has not shipped on ${p.number}?`,
-              text: "Those units cannot be put back on this order.",
-              action: "Cancel units",
-              keep: "Keep units",
-            }}
-          />
-        )}
-        {p.status === "received" && (
-          <ActionForm
-            path={`/purchase-orders/${id}/status`}
-            label="Close order"
-            body={{ status: "closed" }}
-            confirm={{ title: `Close order ${p.number}?`, text: "It cannot be reopened." }}
-          />
-        )}
-      </div>
+      <GuidePanel guide={d.guide} actions={actions} />
       <Facts
         items={[
           [

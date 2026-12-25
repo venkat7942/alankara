@@ -797,6 +797,111 @@
                           "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                         },
                         "details": {},
+                        "guide": {
+                          "type": "object",
+                          "properties": {
+                            "recordType": {
+                              "type": "string"
+                            },
+                            "recordId": {
+                              "type": "string"
+                            },
+                            "currentStatus": {
+                              "type": "string"
+                            },
+                            "completedActivities": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            "recommendedAction": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "key": {
+                                      "type": "string"
+                                    },
+                                    "label": {
+                                      "type": "string"
+                                    },
+                                    "reason": {
+                                      "type": "string"
+                                    },
+                                    "href": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": ["key", "label", "reason", "href"],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "secondaryActions": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "key": {
+                                    "type": "string"
+                                  },
+                                  "label": {
+                                    "type": "string"
+                                  },
+                                  "reason": {
+                                    "type": "string"
+                                  },
+                                  "href": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": ["key", "label", "reason", "href"],
+                                "additionalProperties": false
+                              }
+                            },
+                            "blockingIssues": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "message": {
+                                    "type": "string"
+                                  },
+                                  "href": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": ["message", "href"],
+                                "additionalProperties": false
+                              }
+                            },
+                            "pendingActivities": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            "note": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "recordType",
+                            "recordId",
+                            "currentStatus",
+                            "completedActivities",
+                            "recommendedAction",
+                            "secondaryActions",
+                            "blockingIssues",
+                            "pendingActivities",
+                            "note"
+                          ],
+                          "additionalProperties": false
+                        },
                         "orders": {
                           "type": "array",
                           "items": {
@@ -1523,6 +1628,7 @@
                         "created_at",
                         "updated_at",
                         "details",
+                        "guide",
                         "orders",
                         "products",
                         "balance",
@@ -3980,6 +4086,111 @@
                           "type": "string"
                         },
                         "details": {},
+                        "guide": {
+                          "type": "object",
+                          "properties": {
+                            "recordType": {
+                              "type": "string"
+                            },
+                            "recordId": {
+                              "type": "string"
+                            },
+                            "currentStatus": {
+                              "type": "string"
+                            },
+                            "completedActivities": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            "recommendedAction": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "key": {
+                                      "type": "string"
+                                    },
+                                    "label": {
+                                      "type": "string"
+                                    },
+                                    "reason": {
+                                      "type": "string"
+                                    },
+                                    "href": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": ["key", "label", "reason", "href"],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "secondaryActions": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "key": {
+                                    "type": "string"
+                                  },
+                                  "label": {
+                                    "type": "string"
+                                  },
+                                  "reason": {
+                                    "type": "string"
+                                  },
+                                  "href": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": ["key", "label", "reason", "href"],
+                                "additionalProperties": false
+                              }
+                            },
+                            "blockingIssues": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "message": {
+                                    "type": "string"
+                                  },
+                                  "href": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": ["message", "href"],
+                                "additionalProperties": false
+                              }
+                            },
+                            "pendingActivities": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            "note": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "recordType",
+                            "recordId",
+                            "currentStatus",
+                            "completedActivities",
+                            "recommendedAction",
+                            "secondaryActions",
+                            "blockingIssues",
+                            "pendingActivities",
+                            "note"
+                          ],
+                          "additionalProperties": false
+                        },
                         "supplier": {
                           "anyOf": [
                             {
@@ -4701,6 +4912,7 @@
                         "tax_recoverable_minor",
                         "incoterm",
                         "details",
+                        "guide",
                         "supplier",
                         "lines",
                         "milestones",
@@ -8256,6 +8468,111 @@
                         "carried_by": {
                           "type": "string"
                         },
+                        "guide": {
+                          "type": "object",
+                          "properties": {
+                            "recordType": {
+                              "type": "string"
+                            },
+                            "recordId": {
+                              "type": "string"
+                            },
+                            "currentStatus": {
+                              "type": "string"
+                            },
+                            "completedActivities": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            "recommendedAction": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "key": {
+                                      "type": "string"
+                                    },
+                                    "label": {
+                                      "type": "string"
+                                    },
+                                    "reason": {
+                                      "type": "string"
+                                    },
+                                    "href": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": ["key", "label", "reason", "href"],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "secondaryActions": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "key": {
+                                    "type": "string"
+                                  },
+                                  "label": {
+                                    "type": "string"
+                                  },
+                                  "reason": {
+                                    "type": "string"
+                                  },
+                                  "href": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": ["key", "label", "reason", "href"],
+                                "additionalProperties": false
+                              }
+                            },
+                            "blockingIssues": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "message": {
+                                    "type": "string"
+                                  },
+                                  "href": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": ["message", "href"],
+                                "additionalProperties": false
+                              }
+                            },
+                            "pendingActivities": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            "note": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "recordType",
+                            "recordId",
+                            "currentStatus",
+                            "completedActivities",
+                            "recommendedAction",
+                            "secondaryActions",
+                            "blockingIssues",
+                            "pendingActivities",
+                            "note"
+                          ],
+                          "additionalProperties": false
+                        },
                         "supplier": {
                           "anyOf": [
                             {
@@ -9040,6 +9357,7 @@
                         "created_at",
                         "details",
                         "carried_by",
+                        "guide",
                         "supplier",
                         "run",
                         "run_lines",
@@ -16890,6 +17208,101 @@
         }
       }
     },
+    "/next-steps": {
+      "get": {
+        "summary": "The work that waits for you, most urgent first, with the list of each.",
+        "description": "Scope: `next-steps:read`.",
+        "tags": ["next-steps"],
+        "x-scope": "next-steps:read",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data"],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "key": {
+                            "type": "string"
+                          },
+                          "list": {
+                            "type": "string"
+                          },
+                          "needs": {
+                            "type": "string"
+                          },
+                          "count": {
+                            "type": "number"
+                          },
+                          "label": {
+                            "type": "string"
+                          },
+                          "action": {
+                            "type": "string"
+                          },
+                          "href": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["key", "list", "needs", "count", "label", "action", "href"],
+                        "additionalProperties": false
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The key is missing, wrong, expired or turned off.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The key lacks the scope or the role.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Something in the request is wrong. `details` names the fields.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests. Wait for the seconds in `Retry-After`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/reports": {
       "get": {
         "summary": "Profit by product, stock age and supplier results. Same filters as the dashboard.",
@@ -17450,6 +17863,111 @@
                           "format": "date-time",
                           "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                         },
+                        "guide": {
+                          "type": "object",
+                          "properties": {
+                            "recordType": {
+                              "type": "string"
+                            },
+                            "recordId": {
+                              "type": "string"
+                            },
+                            "currentStatus": {
+                              "type": "string"
+                            },
+                            "completedActivities": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            "recommendedAction": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "key": {
+                                      "type": "string"
+                                    },
+                                    "label": {
+                                      "type": "string"
+                                    },
+                                    "reason": {
+                                      "type": "string"
+                                    },
+                                    "href": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": ["key", "label", "reason", "href"],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "secondaryActions": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "key": {
+                                    "type": "string"
+                                  },
+                                  "label": {
+                                    "type": "string"
+                                  },
+                                  "reason": {
+                                    "type": "string"
+                                  },
+                                  "href": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": ["key", "label", "reason", "href"],
+                                "additionalProperties": false
+                              }
+                            },
+                            "blockingIssues": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "message": {
+                                    "type": "string"
+                                  },
+                                  "href": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": ["message", "href"],
+                                "additionalProperties": false
+                              }
+                            },
+                            "pendingActivities": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            "note": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "recordType",
+                            "recordId",
+                            "currentStatus",
+                            "completedActivities",
+                            "recommendedAction",
+                            "secondaryActions",
+                            "blockingIssues",
+                            "pendingActivities",
+                            "note"
+                          ],
+                          "additionalProperties": false
+                        },
                         "supplier": {
                           "anyOf": [
                             {
@@ -17768,6 +18286,7 @@
                         "product_id",
                         "created_at",
                         "updated_at",
+                        "guide",
                         "supplier",
                         "documents",
                         "messages",
@@ -17895,6 +18414,111 @@
                           "format": "date-time",
                           "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                         },
+                        "guide": {
+                          "type": "object",
+                          "properties": {
+                            "recordType": {
+                              "type": "string"
+                            },
+                            "recordId": {
+                              "type": "string"
+                            },
+                            "currentStatus": {
+                              "type": "string"
+                            },
+                            "completedActivities": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            "recommendedAction": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "key": {
+                                      "type": "string"
+                                    },
+                                    "label": {
+                                      "type": "string"
+                                    },
+                                    "reason": {
+                                      "type": "string"
+                                    },
+                                    "href": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": ["key", "label", "reason", "href"],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "secondaryActions": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "key": {
+                                    "type": "string"
+                                  },
+                                  "label": {
+                                    "type": "string"
+                                  },
+                                  "reason": {
+                                    "type": "string"
+                                  },
+                                  "href": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": ["key", "label", "reason", "href"],
+                                "additionalProperties": false
+                              }
+                            },
+                            "blockingIssues": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "message": {
+                                    "type": "string"
+                                  },
+                                  "href": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": ["message", "href"],
+                                "additionalProperties": false
+                              }
+                            },
+                            "pendingActivities": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            "note": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "recordType",
+                            "recordId",
+                            "currentStatus",
+                            "completedActivities",
+                            "recommendedAction",
+                            "secondaryActions",
+                            "blockingIssues",
+                            "pendingActivities",
+                            "note"
+                          ],
+                          "additionalProperties": false
+                        },
                         "quotes": {
                           "type": "array",
                           "items": {
@@ -17972,6 +18596,7 @@
                         "needed_by",
                         "created_by",
                         "created_at",
+                        "guide",
                         "quotes"
                       ],
                       "additionalProperties": false
@@ -18354,6 +18979,111 @@
                           "type": "string",
                           "format": "date-time",
                           "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "guide": {
+                          "type": "object",
+                          "properties": {
+                            "recordType": {
+                              "type": "string"
+                            },
+                            "recordId": {
+                              "type": "string"
+                            },
+                            "currentStatus": {
+                              "type": "string"
+                            },
+                            "completedActivities": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            "recommendedAction": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "key": {
+                                      "type": "string"
+                                    },
+                                    "label": {
+                                      "type": "string"
+                                    },
+                                    "reason": {
+                                      "type": "string"
+                                    },
+                                    "href": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": ["key", "label", "reason", "href"],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "secondaryActions": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "key": {
+                                    "type": "string"
+                                  },
+                                  "label": {
+                                    "type": "string"
+                                  },
+                                  "reason": {
+                                    "type": "string"
+                                  },
+                                  "href": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": ["key", "label", "reason", "href"],
+                                "additionalProperties": false
+                              }
+                            },
+                            "blockingIssues": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "message": {
+                                    "type": "string"
+                                  },
+                                  "href": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": ["message", "href"],
+                                "additionalProperties": false
+                              }
+                            },
+                            "pendingActivities": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            "note": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "recordType",
+                            "recordId",
+                            "currentStatus",
+                            "completedActivities",
+                            "recommendedAction",
+                            "secondaryActions",
+                            "blockingIssues",
+                            "pendingActivities",
+                            "note"
+                          ],
+                          "additionalProperties": false
                         },
                         "supplier": {
                           "anyOf": [
@@ -18978,6 +19708,7 @@
                         "note",
                         "created_by",
                         "created_at",
+                        "guide",
                         "supplier",
                         "order",
                         "lines",
@@ -19491,7 +20222,7 @@
     },
     "/inventory/stock": {
       "get": {
-        "summary": "Stock by variant and warehouse. low=1 for products to reorder.",
+        "summary": "Stock by variant and warehouse. low=1 for products to reorder; level=ok, low or out for one group.",
         "description": "Scope: `inventory:read`.",
         "tags": ["inventory"],
         "x-scope": "inventory:read",
@@ -19833,7 +20564,7 @@
     },
     "/orders": {
       "get": {
-        "summary": "List customer orders. problem=1 or day=today narrow the list.",
+        "summary": "List customer orders. problem=1 or day=today narrow the list; from and to are days.",
         "description": "Scope: `orders:read`.",
         "tags": ["orders"],
         "x-scope": "orders:read",
@@ -20659,6 +21390,111 @@
                         "cancel_reason": {
                           "type": "string"
                         },
+                        "guide": {
+                          "type": "object",
+                          "properties": {
+                            "recordType": {
+                              "type": "string"
+                            },
+                            "recordId": {
+                              "type": "string"
+                            },
+                            "currentStatus": {
+                              "type": "string"
+                            },
+                            "completedActivities": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            "recommendedAction": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "key": {
+                                      "type": "string"
+                                    },
+                                    "label": {
+                                      "type": "string"
+                                    },
+                                    "reason": {
+                                      "type": "string"
+                                    },
+                                    "href": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": ["key", "label", "reason", "href"],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "secondaryActions": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "key": {
+                                    "type": "string"
+                                  },
+                                  "label": {
+                                    "type": "string"
+                                  },
+                                  "reason": {
+                                    "type": "string"
+                                  },
+                                  "href": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": ["key", "label", "reason", "href"],
+                                "additionalProperties": false
+                              }
+                            },
+                            "blockingIssues": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "message": {
+                                    "type": "string"
+                                  },
+                                  "href": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": ["message", "href"],
+                                "additionalProperties": false
+                              }
+                            },
+                            "pendingActivities": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            "note": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "recordType",
+                            "recordId",
+                            "currentStatus",
+                            "completedActivities",
+                            "recommendedAction",
+                            "secondaryActions",
+                            "blockingIssues",
+                            "pendingActivities",
+                            "note"
+                          ],
+                          "additionalProperties": false
+                        },
                         "customer": {
                           "anyOf": [
                             {
@@ -21238,6 +22074,7 @@
                         "shipping_method",
                         "cancel_requested_at",
                         "cancel_reason",
+                        "guide",
                         "customer",
                         "lines",
                         "parcels",
@@ -23225,6 +24062,111 @@
                     "data": {
                       "type": "object",
                       "properties": {
+                        "guide": {
+                          "type": "object",
+                          "properties": {
+                            "recordType": {
+                              "type": "string"
+                            },
+                            "recordId": {
+                              "type": "string"
+                            },
+                            "currentStatus": {
+                              "type": "string"
+                            },
+                            "completedActivities": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            "recommendedAction": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "key": {
+                                      "type": "string"
+                                    },
+                                    "label": {
+                                      "type": "string"
+                                    },
+                                    "reason": {
+                                      "type": "string"
+                                    },
+                                    "href": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": ["key", "label", "reason", "href"],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "secondaryActions": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "key": {
+                                    "type": "string"
+                                  },
+                                  "label": {
+                                    "type": "string"
+                                  },
+                                  "reason": {
+                                    "type": "string"
+                                  },
+                                  "href": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": ["key", "label", "reason", "href"],
+                                "additionalProperties": false
+                              }
+                            },
+                            "blockingIssues": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "message": {
+                                    "type": "string"
+                                  },
+                                  "href": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": ["message", "href"],
+                                "additionalProperties": false
+                              }
+                            },
+                            "pendingActivities": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            "note": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "recordType",
+                            "recordId",
+                            "currentStatus",
+                            "completedActivities",
+                            "recommendedAction",
+                            "secondaryActions",
+                            "blockingIssues",
+                            "pendingActivities",
+                            "note"
+                          ],
+                          "additionalProperties": false
+                        },
                         "product": {
                           "type": "object",
                           "properties": {
@@ -23753,6 +24695,7 @@
                         }
                       },
                       "required": [
+                        "guide",
                         "product",
                         "crumbs",
                         "field_ids",

@@ -220,9 +220,9 @@ export function Ring({
     </div>
   );
 }
-export function Section({ title, children }: { title: string; children: ReactNode }) {
+export function Section({ title, id, children }: { title: string; id?: string; children: ReactNode }) {
   return (
-    <section className="stack">
+    <section className="stack" id={id}>
       <h2>{title}</h2>
       {children}
     </section>

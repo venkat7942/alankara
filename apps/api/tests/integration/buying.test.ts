@@ -12,6 +12,7 @@ import { receive } from "@/services/receiving";
 import type { Actor } from "@alankara/shared/types/actor";
 import * as pv from "@/validators/purchasing";
 import * as sv from "@/validators/suppliers";
+import { WORK } from "@alankara/shared/utilities/work";
 import { world, type World } from "../support/setup";
 
 let w: World;
@@ -340,5 +341,71 @@ describe("your own suppliers and drafts", () => {
     expect((await suppliers.add(w.boss, sv.supplier.parse({ name: "Half", draft_id: d.id }))).id).toBe(s.id);
     await expect(drafts.save(w.boss, d.id, { title: "", step: 1, data: {} })).rejects.toThrow("already finished");
     expect((await drafts.list(w.boss)).some((x) => x.id === d.id)).toBe(false);
+  });
+});
+
+describe("the work that waits", () => {
+  it("is counted exactly as its list shows it", async () => {
+    const lists = {
+      orders: reads.orders,
+      shipments: reads.shipments,
+      bills: reads.bills,
+      purchase_orders: reads.purchaseOrders,
+      suppliers: reads.suppliers,
+      proposals: reads.proposals,
+      products: reads.products,
+    };
+    const steps = await reads.nextSteps(w.boss);
+    expect(steps.map((s) => s.key)).toEqual(expect.arrayContaining(["products.price", "products.photo"]));
+    // Also the kinds with nothing waiting: their list has to be empty.
+    for (const { list, needs } of WORK) {
+      const { rows, more } = await lists[list](w.boss, { needs });
+      expect(more, `${list}.${needs}`).toBe(false);
+      expect(rows.length, `${list}.${needs}`).toBe(steps.find((s) => s.key === `${list}.${needs}`)?.count ?? 0);
+    }
+  });
+  it("includes a payment as soon as it is due, and drops it once it is written down", async () => {
+    const due = async () => (await reads.nextSteps(w.boss)).find((s) => s.key === "purchase_orders.due")?.count ?? 0;
+    const before = await due();
+    const s = await suppliers.add(w.boss, sv.supplier.parse({ name: "Kalamkari House" })),
+      [v] = await w.sql`select id from variants limit 1`;
+    const po = await orders.create(
+      w.boss,
+      pv.purchaseOrder.parse({
+        supplier_id: s.id,
+        warehouse_id: w.warehouse.id,
+        lines: [{ variant_id: v!.id, quantity: 10, unit_cost_minor: 10000 }],
+        terms: [
+          { due_when: "confirmed", percent_bp: 3000 },
+          { due_when: "inspected", percent_bp: 7000 },
+        ],
+      }),
+    );
+    await orders.staffMove(w.boss, po.id, "approved", "");
+    await orders.staffMove(w.boss, po.id, "sent", "");
+    expect(await due()).toBe(before);
+    await orders.supplierMove(w.boss, po.id, "accepted", "");
+    expect(await due()).toBe(before + 1);
+    expect((await reads.purchaseOrder(w.boss, po.id)).guide.recommendedAction?.key).toBe("advance");
+    await bills.recordPayment(
+      w.boss,
+      pv.payment.parse({
+        supplier_id: s.id,
+        purchase_order_id: po.id,
+        kind: "advance",
+        amount_minor: 30000,
+        currency: po.currency,
+        method: "UPI",
+        reference: "ADV-1",
+        paid_on: "2026-02-12",
+        idempotency_key: crypto.randomUUID(),
+      }),
+    );
+    expect(await due()).toBe(before);
+    expect((await reads.purchaseOrder(w.boss, po.id)).guide.recommendedAction?.key).toBe("started");
+  });
+  it("shows a role only what it can do", async () => {
+    const packer = await w.staff("next@alankara.test", ["fulfillment"]);
+    expect((await reads.nextSteps(packer)).every((s) => s.list === "orders")).toBe(true);
   });
 });

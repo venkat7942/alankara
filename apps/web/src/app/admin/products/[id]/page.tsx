@@ -2,6 +2,7 @@ import Link from "next/link";
 import { optionText } from "@alankara/shared/utilities/fields";
 import { arrange, BUILT_IN } from "@alankara/shared/utilities/layouts";
 import ActionForm from "@/components/ActionForm";
+import GuidePanel from "@/components/GuidePanel";
 import RecordBar from "@/components/RecordBar";
 import RelatedList, { Jump } from "@/components/RelatedList";
 import Upload from "@/components/Upload";
@@ -31,13 +32,11 @@ export default async function Product({
       beside("/admin/products", id, s, productList),
     ]);
   const live = p.web_status === "published",
-    missing = d.review.checks.filter((c) => !c.ok && c.severity === "blocker"),
-    first = missing[0],
+    first = d.review.checks.find((c) => !c.ok && c.severity === "blocker"),
     from = one(s, "from") && `&from=${encodeURIComponent(one(s, "from"))}`,
     edit = (step: string, field = "") => `/admin/products/${id}/edit?step=${step}${field && `&field=${field}`}${from}`,
     labels = (v: object) => optionText(v as Record<string, string>, config.fields),
-    archived = p.status === "archived",
-    soldOut = d.variants.filter((v) => v.active && v.free <= 0);
+    archived = p.status === "archived";
 
   const lists: Record<string, [title: string, count: number, body: React.ReactNode]> = {
     variants: [
@@ -372,59 +371,12 @@ export default async function Product({
           </a>
         )}
         {!archived && (
-          <Link className={`btn ${first ? "plain" : ""}`} href={edit(live || !first ? "review" : first.step)}>
+          <Link className="btn plain" href={edit(live || !first ? "review" : first.step)}>
             Edit
           </Link>
         )}
       </RecordBar>
-      {!archived && (
-        <section className="box stack tight" aria-labelledby="next">
-          <h2 id="next">What&apos;s next</h2>
-          {first ? (
-            <>
-              <p>{first.message}</p>
-              <div className="row">
-                <Link className="btn" href={edit(first.step, first.field)}>
-                  Fix now
-                </Link>
-                {missing.length > 1 && <Link href={edit("review")}>See all {missing.length} missing things</Link>}
-              </div>
-            </>
-          ) : !live ? (
-            <>
-              <p>The checklist is complete. Look it over once more, then publish it.</p>
-              <div>
-                <Link className="btn" href={edit("review")}>
-                  Review and publish
-                </Link>
-              </div>
-            </>
-          ) : d.changed ? (
-            <>
-              <p>
-                Changed and not yet public: {d.changes.map((c) => c.label.toLowerCase()).join(", ")}. Customers still
-                see version {d.live?.version}.
-              </p>
-              <div>
-                <Link className="btn" href={edit("review")}>
-                  Review and publish changes
-                </Link>
-              </div>
-            </>
-          ) : soldOut.length ? (
-            <>
-              <p>{soldOut.map((v) => v.sku).join(", ")} shows as sold out.</p>
-              <div>
-                <Link className="btn" href={`/admin/purchase-orders/new?product=${id}`}>
-                  Order more
-                </Link>
-              </div>
-            </>
-          ) : (
-            <p>Nothing to do. Customers see version {d.live?.version}.</p>
-          )}
-        </section>
-      )}
+      <GuidePanel guide={d.guide} />
       <div className="cols">
         <div className="stack">
           <div className="photos">

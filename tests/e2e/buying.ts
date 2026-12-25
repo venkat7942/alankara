@@ -122,7 +122,7 @@ export async function buying(p: Page, app: string, check: Check, tag = String(Da
   const second = (await g.getByText(/^Order SO-/).innerText()).match(/SO-\d+/)![0];
   await p.goto(`${app}/admin/orders?q=${second}`);
   await p.getByRole("link", { name: second }).first().click();
-  await p.getByRole("heading", { name: "The customer asks to cancel" }).waitFor();
+  await p.getByRole("heading", { name: "What's next" }).waitFor();
   check("Admin shows the wish and the reason", await p.getByText("Reason: Ordered by mistake").isVisible());
   await p.getByText("Cancel order", { exact: true }).first().click();
   await p.locator("details[open] textarea[name=note]").fill("Customer asked");

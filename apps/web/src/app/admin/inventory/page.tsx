@@ -5,15 +5,21 @@ import { Find, Head, one, pageOf, Pages, Section, Table, Tabs, time, words, type
 import { api } from "@/client/api";
 import { staffPage } from "@/client/session";
 export const metadata = { title: "Stock" };
+const LEVELS: Record<string, string | undefined> = {
+  ok: "enough in stock",
+  low: "running low",
+  out: "out of stock",
+};
 export default async function Inventory({ searchParams }: { searchParams: Promise<Search> }) {
   await staffPage();
   const s = await searchParams,
     q = one(s, "q"),
     low = one(s, "low") === "1",
+    level = one(s, "level"),
     moves = one(s, "low") === "moves";
   const query = { search: q, page: pageOf(s) },
     [list, log, { variants: products, bins }] = await Promise.all([
-      api.get("/inventory/stock", { query: { ...query, low: low ? 1 : "" } }),
+      api.get("/inventory/stock", { query: { ...query, low: low ? 1 : "", level } }),
       moves ? api.get("/inventory/movements", { query }) : null,
       choices(),
     ]);
@@ -92,7 +98,12 @@ export default async function Inventory({ searchParams }: { searchParams: Promis
           ["moves", "Movements"],
         ]}
       />
-      <Find value={q} label={moves ? "SKU" : "Name, SKU or scan a barcode"} keep={{ low: one(s, "low") }} />
+      <Find value={q} label={moves ? "SKU" : "Name, SKU or scan a barcode"} keep={{ low: one(s, "low"), level }} />
+      {LEVELS[level] && (
+        <p role="status">
+          <span className="strong">Only: {LEVELS[level]}</span> <Link href="/admin/inventory">Show all</Link>
+        </p>
+      )}
       {log ? (
         <Section title="Every movement, newest first">
           <Table

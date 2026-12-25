@@ -1,3 +1,4 @@
+import Waiting from "@/components/Waiting";
 import Link from "next/link";
 import { Find, Head, money, one, pageOf, Pages, Status, Table, Tabs, Thumb, type Search } from "@/components/ui";
 import { api } from "@/client/api";
@@ -14,11 +15,12 @@ export default async function Proposals({ searchParams }: { searchParams: Promis
     status = one(s, "status"),
     q = one(s, "q");
   const { rows, more } = await api.get("/proposals", {
-    query: { status: SETS[status] ?? SETS[""], search: q, page: pageOf(s) },
+    query: { status: SETS[status] ?? SETS[""], search: q, needs: one(s, "needs"), page: pageOf(s) },
   });
   return (
     <div className="stack">
       <Head title="Supplier proposals" />
+      <Waiting list="proposals" s={s} />
       <Tabs
         path="/admin/proposals"
         name="status"
@@ -29,7 +31,7 @@ export default async function Proposals({ searchParams }: { searchParams: Promis
           ["rejected", "Rejected"],
         ]}
       />
-      <Find value={q} label="Product or category" keep={{ status }} />
+      <Find value={q} label="Product or category" keep={{ status, needs: one(s, "needs") }} />
       <Table
         rows={rows}
         id={(r) => r.id}

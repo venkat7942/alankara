@@ -18,6 +18,7 @@ import { AppError, conflict, invalid, notFound } from "@/utilities/errors";
 import type { ProductDraft, VariantRows } from "@/validators/catalog";
 import { photoLinks } from "./admin";
 import { audit, business, defaultWarehouse, requireRole, requireStaff } from "./common";
+import * as guide from "./guide";
 import { fieldsOf, lineage } from "./config";
 import { recordPrice, resync } from "./costing";
 import type { Checkout } from "./site-search";
@@ -596,7 +597,11 @@ export async function editor(actor: Actor, id: string) {
   requireStaff(actor);
   const d = await read(actor, (tx) => facts(tx, id));
   const urls = await photoLinks(d.photos.map((x) => x.path));
-  return { ...d, photos: d.photos.map(({ path, ...x }) => ({ ...x, url: urls[path] ?? null })) };
+  return {
+    ...d,
+    guide: guide.product(actor, d),
+    photos: d.photos.map(({ path, ...x }) => ({ ...x, url: urls[path] ?? null })),
+  };
 }
 export async function facts(tx: Tx, id: string) {
   const product = await base.find(tx, "products", { id });

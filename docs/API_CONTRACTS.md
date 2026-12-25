@@ -820,6 +820,12 @@ The home page figures. Filter with from, to, category, product, supplier and war
 
 Access: Any staff. Key: scope `dashboard:read`.
 
+## GET /next-steps
+
+The work that waits for you, most urgent first, with the list of each.
+
+Access: Any staff. Key: scope `next-steps:read`.
+
 ## GET /reports
 
 Profit by product, stock age and supplier results. Same filters as the dashboard.
@@ -966,7 +972,7 @@ Access: Any staff. Key: scope `pricing:read`.
 
 ## GET /inventory/stock
 
-Stock by variant and warehouse. low=1 for products to reorder.
+Stock by variant and warehouse. low=1 for products to reorder; level=ok, low or out for one group.
 
 Access: Any staff. Key: scope `inventory:read`.
 
@@ -978,7 +984,7 @@ Access: Any staff. Key: scope `inventory:read`.
 
 ## GET /orders
 
-List customer orders. problem=1 or day=today narrow the list.
+List customer orders. problem=1 or day=today narrow the list; from and to are days.
 
 Access: Any staff. Key: scope `orders:read`.
 

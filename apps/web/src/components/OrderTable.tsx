@@ -1,8 +1,17 @@
 import Link from "next/link";
 import type { Answer } from "@alankara/shared/dto/answers";
-import { money, Status, Table, time } from "./ui";
-/** Customer orders, the same on every page that lists them. */
-export default function OrderTable({ rows, empty }: { rows: Answer<"/orders">["rows"]; empty: string }) {
+import { opened } from "@/client/lists";
+import { money, Status, Table, time, type Search } from "./ui";
+/** Customer orders, the same on every page that lists them. `from` is the list to go back to. */
+export default function OrderTable({
+  rows,
+  empty,
+  from = {},
+}: {
+  rows: Answer<"/orders">["rows"];
+  empty: string;
+  from?: Search;
+}) {
   return (
     <Table
       rows={rows}
@@ -13,7 +22,7 @@ export default function OrderTable({ rows, empty }: { rows: Answer<"/orders">["r
           label: "Order",
           cell: (o) => (
             <>
-              <Link href={`/admin/orders/${o.id}`}>{o.external_name || o.number}</Link>
+              <Link href={opened(`/admin/orders/${o.id}`, from)}>{o.external_name || o.number}</Link>
               <br />
               <span className="soft">{o.external_name && o.number}</span>
             </>

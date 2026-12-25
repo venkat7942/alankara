@@ -1,3 +1,4 @@
+import Waiting from "@/components/Waiting";
 import Link from "next/link";
 import type { Answer } from "@alankara/shared/dto/answers";
 import KeepScroll from "@/components/KeepScroll";
@@ -62,6 +63,7 @@ export default async function Orders({ searchParams }: { searchParams: Promise<S
         </Link>
       </Head>
       <Unfinished kinds={["purchase_order", "quick_purchase"]} />
+      <Waiting list="purchase_orders" s={s} />
       <Tabs
         path="/admin/purchase-orders"
         name="status"
@@ -75,7 +77,7 @@ export default async function Orders({ searchParams }: { searchParams: Promise<S
           ["closed", "Finished"],
         ]}
       />
-      <Find value={q} label="Order number or supplier" keep={{ status }} />
+      <Find value={q} label="Order number or supplier" keep={{ status, needs: one(s, "needs") }} />
       <Table
         rows={rows}
         id={(r) => r.id}

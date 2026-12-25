@@ -10,11 +10,19 @@ import { invalid } from "@/utilities/errors";
 
 const get = (path: ReadPath, access: Access, summary: string, handler: (c: Context) => Promise<unknown>) =>
   route("GET", path, access, summary, null, handler, { response: answers[path] });
-/** Lists take page, search and status. Several statuses are separated by commas. */
+/** The days a list is asked for: today, or from and to. */
+const days = (c: Context): [string, string] | null => {
+  if (c.query.get("day") === "today") return [today(), today()];
+  const at = [c.query.get("from") ?? "", c.query.get("to") ?? ""],
+    ok = at.every((d) => /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(d)));
+  return ok ? (at as [string, string]) : null;
+};
+/** Lists take page, search, status, and needs for one kind of waiting work. Several statuses are separated by commas. */
 const page = ({ query }: Context) => ({
   page: Math.min(10_000, Math.max(1, Number.parseInt(query.get("page") ?? "") || 1)),
   search: query.get("search") ?? "",
   status: query.get("status")?.split(",").filter(Boolean),
+  needs: query.get("needs"),
 });
 const date = z.iso.date(),
   uuid = z.uuid();
@@ -44,6 +52,9 @@ const list = [
     "staff",
     "The home page figures. Filter with from, to, category, product, supplier and warehouse.",
     (c) => reads.dashboard(c.actor, filters(c)),
+  ),
+  get("/next-steps", "staff", "The work that waits for you, most urgent first, with the list of each.", (c) =>
+    reads.nextSteps(c.actor),
   ),
   get("/reports", "staff", "Profit by product, stock age and supplier results. Same filters as the dashboard.", (c) =>
     reads.report(c.actor, filters(c)),
@@ -105,17 +116,26 @@ const list = [
     reads.product(c.actor, id(c)),
   ),
   get("/pricing", "staff", "Prices, costs and contribution of every variant.", (c) => reads.pricing(c.actor)),
-  get("/inventory/stock", "staff", "Stock by variant and warehouse. low=1 for products to reorder.", (c) =>
-    reads.stock(c.actor, { ...page(c), low: c.query.get("low") === "1" }),
+  get(
+    "/inventory/stock",
+    "staff",
+    "Stock by variant and warehouse. low=1 for products to reorder; level=ok, low or out for one group.",
+    (c) =>
+      reads.stock(c.actor, {
+        ...page(c),
+        low: c.query.get("low") === "1",
+        level: (["ok", "low", "out"] as const).find((x) => x === c.query.get("level")),
+      }),
   ),
   get("/inventory/movements", "staff", "Every change of stock, newest first.", (c) =>
     reads.movements(c.actor, page(c)),
   ),
-  get("/orders", "staff", "List customer orders. problem=1 or day=today narrow the list.", (c) =>
+  get("/orders", "staff", "List customer orders. problem=1 or day=today narrow the list; from and to are days.", (c) =>
     reads.orders(c.actor, {
       ...page(c),
       exception: c.query.get("problem") === "1",
-      day: c.query.get("day") ?? undefined,
+      days: days(c),
+      live: c.query.get("day") === "today",
     }),
   ),
   get("/customers", "staff", "List customers.", (c) => reads.customers(c.actor, page(c))),

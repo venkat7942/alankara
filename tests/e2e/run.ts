@@ -13,6 +13,8 @@ import { freshDatabase } from "../../apps/api/tests/support/database";
 import { Providers, SECRET, SHOP } from "../../apps/api/tests/support/providers";
 import { buying } from "./buying";
 import { catalog } from "./catalog";
+import { guiding } from "./guiding";
+import { reveal } from "./menu";
 import { purchasing } from "./purchasing";
 import { website } from "./website";
 
@@ -142,6 +144,7 @@ const go = async (p: Page, path: string, shot?: string) => {
 };
 /** Opens a form by its button, fills it by label and sends it. */
 const form = async (p: Page, label: string, values: Record<string, string | boolean> = {}, submit?: string) => {
+  await reveal(p, label);
   await p
     .locator("summary, form button, form h2")
     .filter({ hasText: new RegExp(`^${label.replace(/[?]/g, "\\$&")}$`) })
@@ -218,6 +221,7 @@ const shop = async () => {
       buying(await p.context().newPage(), APP2, check),
       purchasing(await p.context().newPage(), APP2, check),
     ]);
+    await guiding(p, APP2, check);
   } catch (e) {
     problems.push(`Practice shop: ${(e as Error).stack}`);
     await p.screenshot({ path: `${OUT}/error-shop.png`, fullPage: true });
@@ -396,6 +400,7 @@ try {
   const poUrl = new URL(a.url()).pathname,
     poId = poUrl.split("/").pop()!;
   check("a draft is lilac, not amber", (await a.locator(".pill").first().getAttribute("class"))!.trim() === "pill");
+  await reveal(a, "Cancel order");
   await a.locator("summary", { hasText: "Cancel order" }).click();
   const cancel = a.locator("form").filter({ has: a.locator("summary", { hasText: "Cancel order" }) });
   await cancel.locator("button").click();

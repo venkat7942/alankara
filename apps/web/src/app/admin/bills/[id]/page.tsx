@@ -5,7 +5,6 @@ import {
   day,
   Documents,
   Facts,
-  Head,
   kinds,
   money,
   Section,
@@ -15,14 +14,30 @@ import {
   usd,
   words,
   Steps,
+  type Search,
 } from "@/components/ui";
+import GuidePanel from "@/components/GuidePanel";
+import RecordBar from "@/components/RecordBar";
 import Upload from "@/components/Upload";
 import { api } from "@/client/api";
+import { beside } from "@/client/lists";
 import { staffPage } from "@/client/session";
-export default async function Bill({ params }: { params: Promise<{ id: string }> }) {
+import { billList } from "../list";
+
+export const metadata = { title: "Supplier bill" };
+export default async function Bill({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<Search>;
+}) {
   const actor = await staffPage(),
     { id } = await params;
-  const d = await api.get("/supplier-bills/:id", { id });
+  const [d, near] = await Promise.all([
+    api.get("/supplier-bills/:id", { id }),
+    beside("/admin/bills", id, await searchParams, billList),
+  ]);
   const b = d,
     m = (n: number) => money(n, b.currency),
     owed = b.total_minor - b.credited_minor - b.paid_minor,
@@ -30,44 +45,53 @@ export default async function Bill({ params }: { params: Promise<{ id: string }>
     amount = (t: string, type: string) => (type === "quantity" ? t : m(Number(t)));
   return (
     <div className="stack wide">
-      <Head title={b.number} back={["/admin/bills", "Supplier bills"]} status={b.status} entity="supplier_bill" />
+      <RecordBar
+        crumbs={[["/admin/bills", "Supplier bills"]]}
+        title={b.number}
+        status={b.status}
+        entity="supplier_bill"
+        beside={near}
+        more={
+          ["submitted", "on_hold", "matched"].includes(b.status) && (
+            <ActionForm
+              path={`/supplier-bills/${id}/reject`}
+              label="Reject bill"
+              tone="danger"
+              fields={[{ name: "note", label: "Reason, shown to the supplier", type: "textarea", required: true }]}
+              confirm={{
+                title: `Reject bill ${b.number}?`,
+                text: "This cannot be undone. The supplier must send a new bill.",
+                keep: "Keep bill",
+              }}
+            />
+          )
+        }
+      />
       <Steps
         all={["submitted", "matched", "approved", "paid"]}
         at={{ on_hold: "submitted", partially_paid: "approved" }[b.status] ?? b.status}
       />
-      {b.status === "submitted" && (
-        <p>This bill is waiting for the goods to be counted. It is matched by itself when they arrive.</p>
-      )}
-      <div className="row">
-        {["submitted", "on_hold"].includes(b.status) && (
-          <ActionForm
-            path={`/supplier-bills/${id}/match`}
-            label="Match now"
-            tone="plain"
-            done="Matched against the order and the accepted goods."
-          />
-        )}
-        {b.status === "matched" && (
-          <ActionForm
-            path={`/supplier-bills/${id}/approve`}
-            label="Approve for payment"
-            done="Approved. Any advance was used first."
-          />
-        )}
-        {["submitted", "on_hold", "matched"].includes(b.status) && (
-          <ActionForm
-            path={`/supplier-bills/${id}/reject`}
-            label="Reject bill"
-            tone="danger"
-            fields={[{ name: "note", label: "Reason, shown to the supplier", type: "textarea", required: true }]}
-            confirm={{
-              title: `Reject bill ${b.number}?`,
-              text: "This cannot be undone. The supplier must send a new bill.",
-              keep: "Keep bill",
-            }}
-          />
-        )}
-      </div>
+      <GuidePanel
+        guide={d.guide}
+        actions={{
+          match: (tone) => (
+            <ActionForm
+              path={`/supplier-bills/${id}/match`}
+              label="Match now"
+              tone={tone}
+              done="Matched against the order and the accepted goods."
+            />
+          ),
+          approve: (tone) => (
+            <ActionForm
+              path={`/supplier-bills/${id}/approve`}
+              label="Approve for payment"
+              tone={tone}
+              done="Approved. Any advance was used first."
+            />
+          ),
+        }}
+      />
       <Facts
         items={[
           [
@@ -128,7 +152,7 @@ export default async function Bill({ params }: { params: Promise<{ id: string }>
         />
       </Section>
       {d.issues.length > 0 && (
-        <Section title="Differences">
+        <Section title="Differences" id="differences">
           <Table
             rows={d.issues}
             id={(e) => e.id}
@@ -184,7 +208,7 @@ export default async function Bill({ params }: { params: Promise<{ id: string }>
       )}
       <div className="cols">
         <div className="stack wide">
-          <Section title="Credit notes">
+          <Section title="Credit notes" id="credits">
             <Table
               rows={d.credits}
               id={(c) => c.id}
@@ -243,7 +267,7 @@ export default async function Bill({ params }: { params: Promise<{ id: string }>
               />
             )}
           </Section>
-          <Section title="Payments used on this bill">
+          <Section title="Payments used on this bill" id="payments">
             <Table
               rows={d.payments}
               id={(p) => p.id}

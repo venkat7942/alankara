@@ -1,5 +1,5 @@
-import Link from "next/link";
 import ActionForm from "@/components/ActionForm";
+import GuidePanel from "@/components/GuidePanel";
 import { day, Facts, Head, money, Section, Status, Table, usd } from "@/components/ui";
 import { api } from "@/client/api";
 import { staffPage } from "@/client/session";
@@ -8,8 +8,7 @@ export default async function Request({ params }: { params: Promise<{ id: string
   const { id } = await params;
   const d = await api.get("/sourcing-requests/:id", { id });
   const r = d,
-    { quotes } = d,
-    chosen = quotes.find((q) => q.status === "selected");
+    { quotes } = d;
   return (
     <div className="stack wide">
       <Head title={r.title} back={["/admin/sourcing", "Quotes"]} status={r.status} entity="sourcing_request">
@@ -22,6 +21,7 @@ export default async function Request({ params }: { params: Promise<{ id: string
           />
         )}
       </Head>
+      <GuidePanel guide={d.guide} />
       <Facts
         items={[
           ["Request", r.number],
@@ -30,7 +30,7 @@ export default async function Request({ params }: { params: Promise<{ id: string
         ]}
       />
       <p className="pre">{r.description}</p>
-      <Section title="Quotes, cheapest first">
+      <Section title="Quotes, cheapest first" id="quotes">
         <Table
           rows={quotes}
           id={(q) => q.id}
@@ -72,23 +72,6 @@ export default async function Request({ params }: { params: Promise<{ id: string
           ]}
         />
       </Section>
-      {chosen && (
-        <div>
-          {r.variant_id ? (
-            <Link
-              className="btn"
-              href={`/admin/purchase-orders/new?supplier=${chosen.supplier_id}&variant=${r.variant_id}&quantity=${r.quantity}&cost=${chosen.unit_cost_minor}&currency=${chosen.currency}`}
-            >
-              Make purchase order
-            </Link>
-          ) : (
-            <p>
-              This was for a new product. Ask {chosen.supplier_name} to send it as a product proposal, approve it, then
-              order.
-            </p>
-          )}
-        </div>
-      )}
     </div>
   );
 }

@@ -4,6 +4,7 @@ import { choices, options } from "@/components/options";
 import { today } from "@alankara/shared/utilities/dates";
 import { detailFacts } from "@/components/details";
 import Disputes, { OpenDispute } from "@/components/Disputes";
+import GuidePanel from "@/components/GuidePanel";
 import RecordBar from "@/components/RecordBar";
 import RelatedList, { Jump } from "@/components/RelatedList";
 import { shipmentHeader } from "@/components/shipmentFields";
@@ -15,7 +16,6 @@ import {
   Facts,
   kinds,
   money,
-  Section,
   Status,
   Steps,
   Table,
@@ -70,6 +70,75 @@ export default async function Shipment({
     done = ["inspected", "cancelled"].includes(h.status);
   type Lot = (typeof d.run_lines)[number];
   const included = d.terms.filter((t) => INCOTERMS[t.incoterm as Incoterm].covers.length);
+  const move = (status: string, tone: "main" | "plain" | "danger") => (
+    <ActionForm
+      key={status}
+      path={`/shipments/${id}/status`}
+      label={NEXT[h.status]!.find(([to]) => to === status)![1]}
+      tone={tone}
+      body={{ status }}
+      fields={note}
+    />
+  );
+  const review = (tone: "main" | "plain" | "danger") => (
+    <ActionForm
+      path={`/shipments/${id}/compliance`}
+      label="Record review"
+      tone={tone}
+      fields={[
+        {
+          name: "status",
+          label: "Result",
+          type: "select",
+          options: [
+            { value: "cleared", label: "Cleared to import" },
+            { value: "blocked", label: "Blocked" },
+          ],
+          required: true,
+        },
+        { name: "notes", label: "What was checked", type: "textarea" },
+      ]}
+    />
+  );
+  const moves = NEXT[h.status] ?? [];
+  const actions: React.ComponentProps<typeof GuidePanel>["actions"] = {
+    ...Object.fromEntries(moves.map(([to]) => [to, (tone: "main" | "plain" | "danger") => move(to, tone)])),
+    review,
+  };
+  const offered = [d.guide.recommendedAction, ...d.guide.secondaryActions].map((a) => a?.key);
+  const more = [
+    ...moves.filter(([to]) => !offered.includes(to)).map(([to]) => move(to, "plain")),
+    !done && (
+      <div key="edit">
+        <ActionForm
+          path={`/shipments/${id}`}
+          method="PUT"
+          label="Edit details or report a problem"
+          submit="Save"
+          fields={[
+            ...shipmentHeader(h),
+            {
+              name: "carried_by",
+              label: "Carried by, if in someone's luggage",
+              value: h.carried_by,
+            },
+            { name: "exception_note", label: "Problem, if any", type: "textarea", value: h.exception_note },
+          ]}
+        />
+      </div>
+    ),
+    h.status === "preparing" && (
+      <ActionForm
+        key="cancel"
+        path={`/shipments/${id}/status`}
+        label="Cancel shipment"
+        tone="danger"
+        body={{ status: "cancelled" }}
+        confirm={{ title: `Cancel shipment ${h.number}?`, text: "This cannot be undone.", keep: "Keep shipment" }}
+        fields={note}
+      />
+    ),
+  ].filter(Boolean);
   const lists: Record<string, [title: string, count: number, body: React.ReactNode]> = {
     lines: [
       "Products",
@@ -493,41 +562,11 @@ export default async function Shipment({
         entity="shipment"
         pills={h.carried_by && <span className="pill">Carried by {h.carried_by}</span>}
         beside={near}
+        more={more.length > 0 && more}
       />
       <Steps all={PATH} at={h.status} />
       {h.exception_note && <p className="error">Problem: {h.exception_note}</p>}
-      <div className="row">
-        {(NEXT[h.status] ?? []).map(([status, label]) => (
-          <ActionForm key={status} path={`/shipments/${id}/status`} label={label} body={{ status }} fields={note} />
-        ))}
-        {h.status === "preparing" && (
-          <ActionForm
-            path={`/shipments/${id}/status`}
-            label="Cancel shipment"
-            tone="danger"
-            body={{ status: "cancelled" }}
-            confirm={{ title: `Cancel shipment ${h.number}?`, text: "This cannot be undone.", keep: "Keep shipment" }}
-            fields={note}
-          />
-        )}
-        {!done && (
-          <ActionForm
-            path={`/shipments/${id}`}
-            method="PUT"
-            label="Edit details or report a problem"
-            submit="Save"
-            fields={[
-              ...shipmentHeader(h),
-              {
-                name: "carried_by",
-                label: "Carried by, if in someone's luggage",
-                value: h.carried_by,
-              },
-              { name: "exception_note", label: "Problem, if any", type: "textarea", value: h.exception_note },
-            ]}
-          />
-        )}
-      </div>
+      <GuidePanel guide={d.guide} actions={actions} />
       <Facts
         items={[
           ["Supplier", d.supplier?.name],
@@ -545,31 +584,14 @@ export default async function Shipment({
           ...detailFacts(config.fields, h.details as Values),
         ]}
       />
-      <Section title="Import check">
+      <section className="stack" id="check">
+        <h2>Import check</h2>
         <p>
           <Status value={d.compliance?.status ?? "pending"} />
         </p>
         {d.compliance?.notes && <p className="pre">{d.compliance.notes}</p>}
-        {!done && (
-          <ActionForm
-            path={`/shipments/${id}/compliance`}
-            label="Record review"
-            fields={[
-              {
-                name: "status",
-                label: "Result",
-                type: "select",
-                options: [
-                  { value: "cleared", label: "Cleared to import" },
-                  { value: "blocked", label: "Blocked" },
-                ],
-                required: true,
-              },
-              { name: "notes", label: "What was checked", type: "textarea" },
-            ]}
-          />
-        )}
-      </Section>
+        {!done && review("plain")}
+      </section>
       <Jump lists={shown.map(([k, [t, n]]) => [k, t, n])} />
       {shown.map(([k, [, , body]]) => (
         <div key={k}>{body}</div>

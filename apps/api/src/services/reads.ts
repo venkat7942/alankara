@@ -11,6 +11,9 @@ import { business, requireSupplier } from "./common";
 import { analyse } from "./pricing-math";
 import { scheduleOf } from "./payment-schedule";
 import { check } from "./shopify";
+import * as guide from "./guide";
+import { LISTS, WORK } from "@alankara/shared/utilities/work";
+import type { NextStep } from "@alankara/shared/dto/guide";
 
 /** Every read of the API. The database decides which rows a person sees; the answer's shape decides which fields. */
 type Page = views.Page;
@@ -22,6 +25,8 @@ const found = <T>(row: T | null | undefined, what: string): T => {
 };
 const documents = (tx: Tx, type: string, id: string, order = "created_at") =>
   base.list(tx, "documents", { owner_type: type, owner_id: id, uploaded: true }, order);
+/** Adds what to do next, worked out from the same answer. */
+const guided = <T, G>(row: T, next: (row: T) => G): T & { guide: G } => ({ ...row, guide: next(row) });
 const history = (tx: Tx, type: string, id: string) =>
   base.list(tx, "status_history", { entity_type: type, entity_id: id }, "id", true);
 async function linked<T extends { documents: base.Row<"documents">[] }>(row: T) {
@@ -87,20 +92,25 @@ export const report = (actor: Actor, f: Filters) =>
 export const suppliers = (actor: Actor, p: Page) => read(actor, (tx) => views.suppliers(tx, p));
 export const supplier = async (actor: Actor, id: string) =>
   linked(
-    await read(actor, async (tx) => ({
-      ...found(await base.find(tx, "suppliers", { id }), "Supplier"),
-      orders: (await views.purchaseOrders(tx, { supplier: id })).rows,
-      products: await views.supplierPrices(tx, { supplier: id }),
-      balance: await views.supplierBalance(tx, id),
-      notes: await base.list(tx, "supplier_notes", { supplier_id: id }, "created_at", true),
-      documents: await documents(tx, "supplier", id),
-      bills: (await views.bills(tx, { supplier: id })).rows,
-      payments: (await views.payments(tx, { supplier: id })).rows,
-      disputes: (await views.disputes(tx, { supplier: id })).rows,
-      free_credits: await purchasing.freeCredits(tx, { supplier: id }),
-      portal: Boolean(await base.find(tx, "supplier_users", { supplier_id: id })),
-      history: await history(tx, "supplier", id),
-    })),
+    await read(actor, async (tx) =>
+      guided(
+        {
+          ...found(await base.find(tx, "suppliers", { id }), "Supplier"),
+          orders: (await views.purchaseOrders(tx, { supplier: id })).rows,
+          products: await views.supplierPrices(tx, { supplier: id }),
+          balance: await views.supplierBalance(tx, id),
+          notes: await base.list(tx, "supplier_notes", { supplier_id: id }, "created_at", true),
+          documents: await documents(tx, "supplier", id),
+          bills: (await views.bills(tx, { supplier: id })).rows,
+          payments: (await views.payments(tx, { supplier: id })).rows,
+          disputes: (await views.disputes(tx, { supplier: id })).rows,
+          free_credits: await purchasing.freeCredits(tx, { supplier: id }),
+          portal: Boolean(await base.find(tx, "supplier_users", { supplier_id: id })),
+          history: await history(tx, "supplier", id),
+        },
+        (s) => guide.supplier(actor, s),
+      ),
+    ),
   );
 
 export const proposals = async (actor: Actor, p: Page) => withPhotos(await read(actor, (tx) => views.proposals(tx, p)));
@@ -119,6 +129,7 @@ export const proposal = async (actor: Actor, id: string) =>
       if (p.status === "draft") throw notFound("Proposal");
       return {
         ...p,
+        guide: guide.proposal(actor, p),
         supplier: await base.find(tx, "suppliers", { id: p.supplier_id }),
         similar: await views.comparable(tx, id),
         history: await history(tx, "proposal", id),
@@ -128,14 +139,50 @@ export const proposal = async (actor: Actor, id: string) =>
 
 export const requests = (actor: Actor, p: Page) => read(actor, (tx) => views.requests(tx, p));
 export const request = (actor: Actor, id: string) =>
-  read(actor, async (tx) => ({
-    ...found(await base.find(tx, "sourcing_requests", { id }), "Request"),
-    quotes: await views.quotes(tx, id),
-  }));
+  read(actor, async (tx) =>
+    guided(
+      {
+        ...found(await base.find(tx, "sourcing_requests", { id }), "Request"),
+        quotes: await views.quotes(tx, id),
+      },
+      (r) => guide.request(actor, r),
+    ),
+  );
 export const requisitions = (actor: Actor, status?: string) => read(actor, (tx) => views.requisitions(tx, status));
 export const supplierPrices = (actor: Actor) => read(actor, (tx) => views.supplierPrices(tx, {}));
 
-export const purchaseOrders = (actor: Actor, p: Page) => read(actor, (tx) => views.purchaseOrders(tx, p));
+/** Orders with a part of the payment due and no approved bill that already asks for the money. */
+const dueOrders = async (tx: Tx) => {
+  const due: string[] = [];
+  for (const po of await purchasing.withTerms(tx))
+    if ((await scheduleOf(tx, po)).some((t) => t.state === "due" && t.left_minor > 0)) due.push(po.id);
+  return due;
+};
+export const purchaseOrders = (actor: Actor, p: Page) =>
+  read(actor, async (tx) =>
+    views.purchaseOrders(tx, p.needs === "due" ? { ...p, needs: null, ids: await dueOrders(tx) } : p),
+  );
+/** The work that waits, counted with the conditions of the lists it opens. Only what this person can do. */
+export const nextSteps = (actor: Actor): Promise<NextStep[]> =>
+  read(actor, async (tx) => {
+    const counts = await views.workCounts(tx),
+      mine = WORK.filter((w) => reader(actor, ...w.roles));
+    if (mine.some((w) => w.needs === "due")) counts["purchase_orders.due"] = (await dueOrders(tx)).length;
+    return mine.flatMap((w) => {
+      const count = counts[`${w.list}.${w.needs}`] ?? 0;
+      return count
+        ? {
+            key: `${w.list}.${w.needs}`,
+            list: w.list,
+            needs: w.needs,
+            count,
+            label: count === 1 ? w.one : w.many,
+            action: w.action,
+            href: `${LISTS[w.list]}?needs=${w.needs}`,
+          }
+        : [];
+    });
+  });
 const orderFile = async (tx: Tx, id: string) => ({
   ...found(await base.find(tx, "purchase_orders", { id }), "Purchase order"),
   lines: await base.list(tx, "po_lines", { purchase_order_id: id }, "description"),
@@ -146,16 +193,19 @@ const orderFile = async (tx: Tx, id: string) => ({
 export const purchaseOrder = (actor: Actor, id: string) =>
   read(actor, async (tx) => {
     const p = await orderFile(tx, id);
-    return {
-      ...p,
-      supplier: await base.find(tx, "suppliers", { id: p.supplier_id }),
-      schedule: await scheduleOf(tx, p),
-      disputes: (await views.disputes(tx, { order: id })).rows,
-      documents: (await documents(tx, "purchase_order", id)).map((d) => ({ ...d, url: null })),
-      portal: Boolean(await base.find(tx, "supplier_users", { supplier_id: p.supplier_id })),
-      shipments: await views.shipmentsOfOrder(tx, id),
-      history: await history(tx, "purchase_order", id),
-    };
+    return guided(
+      {
+        ...p,
+        supplier: await base.find(tx, "suppliers", { id: p.supplier_id }),
+        schedule: await scheduleOf(tx, p),
+        disputes: (await views.disputes(tx, { order: id })).rows,
+        documents: (await documents(tx, "purchase_order", id)).map((d) => ({ ...d, url: null })),
+        portal: Boolean(await base.find(tx, "supplier_users", { supplier_id: p.supplier_id })),
+        shipments: await views.shipmentsOfOrder(tx, id),
+        history: await history(tx, "purchase_order", id),
+      },
+      (x) => guide.purchaseOrder(actor, x),
+    );
   });
 
 export const disputes = (actor: Actor, p: Page) => read(actor, (tx) => views.disputes(tx, p));
@@ -174,19 +224,22 @@ export const shipment = async (actor: Actor, id: string) =>
       const run = (await base.list(tx, "landed_cost_runs", { shipment_id: id }, "created_at", true)).find(
         (r) => r.status !== "superseded",
       );
-      return {
-        ...h,
-        run: run ?? null,
-        run_lines: run ? await views.landedLines(tx, run.id) : [],
-        supplier: await base.find(tx, "suppliers", { id: h.supplier_id }),
-        compliance: await base.find(tx, "shipment_compliance", { shipment_id: id }),
-        receipts: await views.receiptLines(tx, { shipment: id }),
-        packages: await base.list(tx, "shipment_packages", { shipment_id: id }, "number"),
-        disputes: (await views.disputes(tx, { shipment: id })).rows,
-        terms: await purchasing.termsInShipment(tx, id),
-        bins: await views.binOptions(tx, h.warehouse_id),
-        history: await history(tx, "shipment", id),
-      };
+      return guided(
+        {
+          ...h,
+          run: run ?? null,
+          run_lines: run ? await views.landedLines(tx, run.id) : [],
+          supplier: await base.find(tx, "suppliers", { id: h.supplier_id }),
+          compliance: await base.find(tx, "shipment_compliance", { shipment_id: id }),
+          receipts: await views.receiptLines(tx, { shipment: id }),
+          packages: await base.list(tx, "shipment_packages", { shipment_id: id }, "number"),
+          disputes: (await views.disputes(tx, { shipment: id })).rows,
+          terms: await purchasing.termsInShipment(tx, id),
+          bins: await views.binOptions(tx, h.warehouse_id),
+          history: await history(tx, "shipment", id),
+        },
+        (x) => guide.shipment(actor, x),
+      );
     }),
   );
 
@@ -206,6 +259,7 @@ export const bill = async (actor: Actor, id: string) =>
       const b = await billFile(tx, id);
       return {
         ...b,
+        guide: guide.bill(actor, b),
         supplier: await base.find(tx, "suppliers", { id: b.supplier_id }),
         order: await base.find(tx, "purchase_orders", { id: b.purchase_order_id }),
         payments: (await views.payments(tx, { bill: id })).rows,
@@ -265,36 +319,42 @@ export const pricing = (actor: Actor) =>
       }),
     };
   });
-export const stock = (actor: Actor, p: Page & { low?: boolean }) => read(actor, (tx) => views.stock(tx, p));
+export const stock = (actor: Actor, p: Page & { low?: boolean; level?: "ok" | "low" | "out" }) =>
+  read(actor, (tx) => views.stock(tx, p));
 export const movements = (actor: Actor, p: Page) => read(actor, (tx) => views.movements(tx, p));
 
-export const orders = (actor: Actor, p: Page & { exception?: boolean; day?: string }) =>
-  read(actor, (tx) => views.orders(tx, p));
+export const orders = (
+  actor: Actor,
+  p: Page & { exception?: boolean; days?: [string, string] | null; live?: boolean },
+) => read(actor, (tx) => views.orders(tx, p));
 export const order = (actor: Actor, id: string) =>
   read(actor, async (tx) => {
     const o = found(await base.find(tx, "orders", { id }), "Order");
-    return {
-      ...o,
-      customer: await base.find(tx, "customers", { id: o.customer_id }),
-      lines: await views.orderLines(tx, id),
-      parcels: await views.parcels(tx, id),
-      returns: await views.returns(tx, id),
-      refunds: await views.refunds(tx, id),
-      bins: await views.binOptions(tx, o.warehouse_id),
-      payments: await base.list(tx, "order_payments", { order_id: id }, "processed_at"),
-      profit: reader(actor, "sales", "finance")
-        ? await reports.orderProfit(tx, id, {
-            from: "2000-01-01",
-            to: "2100-01-01",
-            category: null,
-            product: null,
-            supplier: null,
-            warehouse: null,
-            timezone: "UTC",
-          })
-        : null,
-      history: await history(tx, "order", id),
-    };
+    return guided(
+      {
+        ...o,
+        customer: await base.find(tx, "customers", { id: o.customer_id }),
+        lines: await views.orderLines(tx, id),
+        parcels: await views.parcels(tx, id),
+        returns: await views.returns(tx, id),
+        refunds: await views.refunds(tx, id),
+        bins: await views.binOptions(tx, o.warehouse_id),
+        payments: await base.list(tx, "order_payments", { order_id: id }, "processed_at"),
+        profit: reader(actor, "sales", "finance")
+          ? await reports.orderProfit(tx, id, {
+              from: "2000-01-01",
+              to: "2100-01-01",
+              category: null,
+              product: null,
+              supplier: null,
+              warehouse: null,
+              timezone: "UTC",
+            })
+          : null,
+        history: await history(tx, "order", id),
+      },
+      (x) => guide.order(actor, x),
+    );
   });
 export const customers = (actor: Actor, p: Page) => read(actor, (tx) => views.customers(tx, p));
 export const returns = (actor: Actor) => read(actor, (tx) => views.returns(tx));
