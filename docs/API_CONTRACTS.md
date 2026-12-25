@@ -450,6 +450,20 @@ Access: admin, sales.
 
 Body: `{ note?: string }`
 
+## POST /orders/:id/keep
+
+Decline a customer's request to cancel.
+
+Access: admin, sales.
+
+Body: `{ note?: string }`
+
+## POST /orders/:id/link
+
+Make a private link that shows this order to its customer.
+
+Access: admin, sales, fulfillment.
+
 ## POST /orders/:id/recheck
 
 Match lines to products and reserve stock again.
@@ -1327,6 +1341,78 @@ Access: Anyone.
 ## GET /site/sitemap
 
 Every address for search engines.
+
+Access: Anyone.
+
+## POST /site/cart
+
+Prices and stock of a cart, fresh from the server.
+
+Access: Anyone.
+
+Body: `{ lines: list of { variant_id: uuid, quantity: integer } }`
+
+## POST /site/checkouts
+
+Open a payment page. The same key makes one checkout.
+
+Access: Anyone.
+
+Body: `{ key: uuid, lines: list of { variant_id: uuid, quantity: integer, price_minor: integer } }`
+
+## GET /site/checkouts/:id
+
+Whether a checkout is paid.
+
+Access: Anyone.
+
+## POST /site/checkouts/:id/practice-payment
+
+Pretend to pay. Works in a practice database only.
+
+Access: Anyone.
+
+Body: `{ email: email, address: { name: string, phone?: string, line1: string, line2?: string, city: string, state: string, postal_code: string, country?: string }, result?: "paid" or "declined" }`
+
+## POST /site/checkouts/:id/order-link
+
+The private order link, for the browser that just paid.
+
+Access: Anyone.
+
+## POST /site/orders/find
+
+Email a private order link. The answer is the same whether or not the order exists.
+
+Access: Anyone.
+
+Body: `{ number: string, email: email }`
+
+## GET /site/orders/:token
+
+One order, by its private link.
+
+Access: Anyone.
+
+## POST /site/orders/:token/cancel
+
+Ask to cancel an order that has not shipped.
+
+Access: Anyone.
+
+Body: `{ reason?: string }`
+
+## POST /site/orders/:token/returns
+
+Ask to return delivered units.
+
+Access: Anyone.
+
+Body: `{ reason: string, lines: list of { order_line_id: uuid, quantity: integer } }`
+
+## POST /webhooks/practice
+
+Receives messages of the practice checkout. Needs a valid signature.
 
 Access: Anyone.
 

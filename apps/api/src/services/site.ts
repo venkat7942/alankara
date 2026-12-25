@@ -26,7 +26,9 @@ import {
 
 /** The public website. Everything here is read by a database role that can see published content only. */
 type Shop = Awaited<ReturnType<typeof site.shop>>;
-const checkoutOf = (shop: Shop): Checkout => (connected.shopify() ? "shopify" : shop.is_demo ? "practice" : null);
+/** Shopify needs both its sign-in and the token of its Headless channel. The practice checkout never stands in for it. */
+export const checkoutOf = (shop: Shop): Checkout =>
+  connected.checkout() ? "shopify" : shop.is_demo && !connected.shopify() ? "practice" : null;
 type Catalog = Awaited<ReturnType<typeof load>>;
 
 export async function load(tx: Tx) {
@@ -78,6 +80,20 @@ const picture = (i: SiteVersion["images"][number], url: (path: string) => string
   const [small, medium, large] = copies(i.path).map(url) as [string, string, string];
   return { small, medium, large, alt: i.alt, width: i.width, height: i.height, variant_id: i.variant_id };
 };
+/** The photo of this variant, or else the first one. */
+export const pictureOf = (i: Item, variantId: string) => {
+  const x = i.data.images.find((p) => p.variant_id === variantId) ?? i.data.images[0];
+  return x ? picture(x) : null;
+};
+export const optionText = (c: Pick<Catalog, "fields">, options: Record<string, string>) =>
+  Object.entries(options)
+    .map(([key, value]) =>
+      choiceLabel(
+        c.fields.find((f) => f.key === key),
+        value,
+      ),
+    )
+    .join(", ");
 /** "Only n left" at the limit from Settings, or always when the owner shows exact numbers. */
 const leftOf = (shop: Shop, free: number) =>
   free > 0 && (shop.exact_stock || free <= (shop.low_stock_at ?? 3)) ? free : null;

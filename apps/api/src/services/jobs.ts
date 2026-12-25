@@ -8,6 +8,7 @@ import { read, write } from "@/repositories/db";
 import { SYSTEM, type Actor } from "@alankara/shared/types/actor";
 import { conflict } from "@/utilities/errors";
 import { audit, requireRole } from "./common";
+import * as sales from "@/repositories/sales";
 import { expireHolds } from "./orders";
 import * as shopify from "./shopify";
 
@@ -143,7 +144,10 @@ const JOBS = {
   inventory: { provider: "shopify", run: shopify.reconcileInventory },
   payouts: { provider: "shopify", run: shopify.importPayouts },
   books_reconcile: { provider: "books", run: reconcileBooks },
-  expire_holds: { provider: "alankara", run: async () => ({ released: await expireHolds() }) },
+  expire_holds: {
+    provider: "alankara",
+    run: async () => ({ released: await expireHolds(), closed: await write(SYSTEM, sales.sweep) }),
+  },
 } as const;
 export type JobName = keyof typeof JOBS;
 export const JOB_NAMES = Object.keys(JOBS) as [JobName, ...JobName[]];

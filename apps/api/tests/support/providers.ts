@@ -13,6 +13,13 @@ const raw = JSON.parse(
   gunzipSync(readFileSync(new URL("node_modules/@shopify/dev-mcp/dist/data/admin_2026-10.json.gz", ROOT))).toString(),
 );
 const schema = buildClientSchema(raw.data ?? raw, { assumeValid: true });
+const front = JSON.parse(
+  gunzipSync(
+    readFileSync(new URL("node_modules/@shopify/dev-mcp/dist/data/storefront-graphql_2026-10.json.gz", ROOT)),
+  ).toString(),
+);
+const storefront = buildClientSchema(front.data ?? front, { assumeValid: true });
+const channel = (name: string, app: string) => ({ name, handle: app, app: { title: app, handle: app } });
 type Any = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const money = (n: number) => ({ shopMoney: { amount: (n / 100).toFixed(2), currencyCode: "USD" } });
 export const SHOP = "alankara-test.myshopify.com",
@@ -57,6 +64,7 @@ export class Providers {
     fee?: number;
     status?: string;
     email?: string;
+    checkout?: string;
   }) {
     const id = this.id("Order"),
       sub = o.quantity * o.unit,
@@ -76,6 +84,9 @@ export class Providers {
       displayFinancialStatus: o.status ?? "PAID",
       currencyCode: "USD",
       email: o.email ?? "asha@example.com",
+      customAttributes: o.checkout ? [{ key: "alankara_checkout", value: o.checkout }] : [],
+      shippingLine: { title: "Standard" },
+      billingAddress: null,
       phone: null,
       subtotalPriceSet: money(sub),
       totalDiscountsSet: money(0),
@@ -118,6 +129,10 @@ export class Providers {
               kind: "SALE",
               status: "SUCCESS",
               gateway: "shopify_payments",
+              processedAt: new Date().toISOString(),
+              errorCode: null,
+              amountSet: money(total),
+              paymentDetails: { company: "Visa" },
               maximumRefundableV2: { amount: (total / 100).toFixed(2) },
               fees: [{ amount: { amount: ((o.fee ?? 0) / 100).toFixed(2) } }],
             },
@@ -157,6 +172,10 @@ export class Providers {
         kind: "SALE",
         status: "SUCCESS",
         gateway: "shopify_payments",
+        processedAt: new Date().toISOString(),
+        errorCode: null,
+        amountSet: money(o.total),
+        paymentDetails: { company: "Visa" },
         maximumRefundableV2: { amount: (o.total / 100).toFixed(2) },
         fees: [{ amount: { amount: (fee / 100).toFixed(2) } }],
       },
@@ -226,7 +245,14 @@ export class Providers {
           return { collectionCreate: { collection: { id }, ...ok } };
         }
         case "Publications":
-          return { publications: { nodes: [{ id: "gid://shopify/Publication/1", name: "Online Store" }] } };
+          return {
+            publications: {
+              nodes: [
+                { id: "gid://shopify/Publication/1", channels: { nodes: [channel("Online Store", "online_store")] } },
+                { id: "gid://shopify/Publication/2", channels: { nodes: [channel("Alankara website", "headless")] } },
+              ],
+            },
+          };
         case "Publish":
           return { publishablePublish: ok };
         case "ProductSet": {
@@ -334,6 +360,35 @@ export class Providers {
     })();
     return { data };
   }
+  /** Prices the visitor's cart in Shopify answers with, by variant. They follow what was published. */
+  carts: Any[] = [];
+  private cart({ query, variables }: { query: string; variables: Any }): Any {
+    const doc = parse(query),
+      op = doc.definitions[0] as OperationDefinitionNode,
+      vars = getVariableValues(storefront, op.variableDefinitions ?? [], variables);
+    const bad = [...validate(storefront, doc), ...(("errors" in vars && vars.errors) || [])];
+    if (bad.length) return { errors: bad.map((e) => ({ message: `SCHEMA cart: ${e.message}` })) };
+    this.carts.push(variables.input);
+    const all = [...this.products.values()].flatMap((p) => p.variants);
+    const nodes = variables.input.lines.map((l: Any) => {
+      const v = all.find((x: Any) => x.id === l.merchandiseId);
+      return {
+        quantity: Math.min(l.quantity, this.available.get(v.inventoryItem.id) ?? 0),
+        merchandise: { id: v.id },
+        cost: { amountPerQuantity: { amount: v.price, currencyCode: "USD" } },
+      };
+    });
+    const id = this.id("Cart");
+    return {
+      data: {
+        cartCreate: {
+          cart: { id, checkoutUrl: `https://${SHOP}/cart/c/${this.carts.length}`, lines: { nodes } },
+          userErrors: [],
+          warnings: [],
+        },
+      },
+    };
+  }
   private session(u: { id: string; email: string }) {
     const user = {
       id: u.id,
@@ -400,6 +455,10 @@ export class Providers {
             : q.headers["x-shopify-access-token"] !== "shpat_test"
               ? send({ error: "auth" }, 401)
               : send(this.graphql(json() as never));
+        if (path === "/shopify/api/2026-10/graphql.json") {
+          if (q.headers["shopify-storefront-private-token"] !== "storefront-test") return send({ error: "auth" }, 401);
+          return send(this.cart(json() as never));
+        }
         if (path === "/books") {
           if (this.down.books) return send({ error: "down" }, 503);
           const e = json(),

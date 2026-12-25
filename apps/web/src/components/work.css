@@ -46,6 +46,11 @@
   flex: 1 0 104px;
   position: relative;
 }
+/* A few short steps fit on a phone without sliding. */
+.stepper:not(:has(li:nth-child(5))) li {
+  flex: 1 1 0;
+  min-width: 0;
+}
 .stepper li + li::before {
   content: "";
   position: absolute;

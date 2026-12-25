@@ -266,6 +266,7 @@ export const order = (actor: Actor, id: string) =>
       returns: await views.returns(tx, id),
       refunds: await views.refunds(tx, id),
       bins: await views.binOptions(tx, o.warehouse_id),
+      payments: await base.list(tx, "order_payments", { order_id: id }, "processed_at"),
       profit: reader(actor, "sales", "finance")
         ? await reports.orderProfit(tx, id, {
             from: "2000-01-01",

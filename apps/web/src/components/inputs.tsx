@@ -37,6 +37,7 @@ export function Text({
   full,
   placeholder,
   list,
+  auto,
   ...p
 }: Base & {
   value: string;
@@ -47,6 +48,8 @@ export function Text({
   full?: boolean;
   placeholder?: string;
   list?: string[];
+  /** What the browser may fill in, such as "email". */
+  auto?: string;
 }) {
   const id = useId(),
     { attributes, after } = parts(id, p);
@@ -62,6 +65,7 @@ export function Text({
           value={value}
           maxLength={max}
           placeholder={placeholder}
+          autoComplete={auto}
           list={list && `${id}-l`}
           onChange={(e) => change(e.target.value)}
         />

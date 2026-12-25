@@ -6,6 +6,8 @@ import { write, type Tx } from "@/repositories/db";
 import { SYSTEM, type Actor } from "@alankara/shared/types/actor";
 import { conflict, invalid } from "@/utilities/errors";
 import { formatMoney } from "@alankara/shared/utilities/money";
+import { practiceRefund } from "./checkout";
+import { trackLink } from "./guest";
 import { audit, business, defaultWarehouse, email, queue, recordFinancial, requireRole } from "./common";
 import { announce, fillShortages, reserve, take } from "./stock";
 
@@ -18,9 +20,11 @@ const PAYMENT_OPEN = ["received", "payment_pending"];
 export async function syncChannelOrder(
   tx: Tx,
   o: ChannelOrder,
+  channel: "shopify" | "practice" = "shopify",
 ): Promise<{ id: string; created: boolean; ignored?: boolean }> {
-  await base.advisoryLock(tx, `order:shopify:${o.externalId}`);
-  let order = await base.find(tx, "orders", { channel: "shopify", external_id: o.externalId });
+  const who = channel === "shopify" ? "Shopify" : "the practice checkout";
+  await base.advisoryLock(tx, `order:${channel}:${o.externalId}`);
+  let order = await base.find(tx, "orders", { channel, external_id: o.externalId });
   if (order?.external_updated_at && order.external_updated_at > new Date(o.updatedAt))
     return { id: order.id, created: false, ignored: true };
   const created = !order;
@@ -33,6 +37,8 @@ export async function syncChannelOrder(
     payment_status: o.financialStatus,
     external_updated_at: new Date(o.updatedAt),
     shipping_address: o.address,
+    billing_address: o.billing,
+    shipping_method: o.shippingMethod,
   };
   if (!order) {
     const customer = o.customer.email
@@ -43,7 +49,7 @@ export async function syncChannelOrder(
     order = await base.insert(tx, "orders", {
       ...totals,
       number: await base.nextNumber(tx, "SO"),
-      channel: "shopify",
+      channel,
       external_id: o.externalId,
       external_name: o.name,
       customer_id: customer.id,
@@ -52,12 +58,12 @@ export async function syncChannelOrder(
       placed_at: new Date(o.placedAt),
     });
     await base.insertOnce(tx, "integration_mappings", {
-      provider: "shopify",
+      provider: channel,
       entity: "order",
       internal_id: order.id,
       external_id: o.externalId,
     });
-    await audit(tx, SYSTEM, "order.imported", "order", order.id, { shopify: o.name });
+    await audit(tx, SYSTEM, "order.imported", "order", order.id, { from: who, name: o.name });
   } else order = await base.update(tx, "orders", order.id, totals);
 
   const problems: string[] = [];
@@ -112,11 +118,11 @@ export async function syncChannelOrder(
 
   if (o.cancelledAt) {
     if (!["cancelled", "shipped", "delivered", "closed"].includes(order.status))
-      order = await releaseAndCancel(tx, order, "Cancelled in Shopify");
+      order = await releaseAndCancel(tx, order, `Cancelled in ${who}`);
     else if (order.status !== "cancelled")
-      await base.update(tx, "orders", order.id, { exception: "Cancelled in Shopify after it was shipped" });
+      await base.update(tx, "orders", order.id, { exception: `Cancelled in ${who} after it was shipped` });
   } else if (["paid", "partially_refunded"].includes(o.financialStatus) && PAYMENT_OPEN.includes(order.status)) {
-    order = await base.setStatus(tx, "orders", order.id, "payment_confirmed", "Payment confirmed by Shopify", {
+    order = await base.setStatus(tx, "orders", order.id, "payment_confirmed", `Payment confirmed by ${who}`, {
       invoice_number: await base.nextNumber(tx, "INV"),
     });
     const lines = await base.list(tx, "order_lines", { order_id: order.id });
@@ -144,10 +150,17 @@ export async function syncChannelOrder(
       refs: { invoice: order.invoice_number, order: order.number, channel_order: o.name },
     });
     if ((await business(tx)).settings.customerEmails === "alankara")
-      await email(tx, `order-confirmed:${order.id}`, o.customer.email, `Order ${o.name} confirmed`, [
-        `Thank you for your order. Your invoice number is ${order.invoice_number} and the total is ${formatMoney(o.total, o.currency)}.`,
-        "We will write again when it ships.",
-      ]);
+      await email(
+        tx,
+        `order-confirmed:${order.id}`,
+        o.customer.email,
+        `Order ${o.name || order.number} confirmed`,
+        [
+          `Thank you for your order. Your invoice number is ${order.invoice_number} and the total is ${formatMoney(o.total, o.currency)}.`,
+          "We will write again when it ships.",
+        ],
+        await trackLink(tx, order.id),
+      );
   } else if (order.status === "received") order = await base.setStatus(tx, "orders", order.id, "payment_pending");
 
   if (o.paid > order.paid_minor) {
@@ -174,7 +187,9 @@ export async function syncChannelOrder(
     });
     await base.update(tx, "orders", order.id, { fees_minor: o.fees });
   }
-  for (const r of o.refunds) await completeRefund(tx, order, r.externalId, r.amount);
+  for (const p of o.payments) await sales.savePayment(tx, order.id, channel, o.currency, p);
+  if (o.checkoutId) await sales.closeCheckout(tx, o.checkoutId, order.id, o.paid > 0);
+  for (const r of o.refunds) await completeRefund(tx, order, r.externalId, r.amount, who);
   for (const r of o.returns) {
     if (await base.find(tx, "customer_returns", { external_id: r.externalId })) continue;
     const lines = await base.list(tx, "order_lines", { order_id: order.id });
@@ -273,7 +288,7 @@ export function step(actor: Actor, id: string, status: keyof typeof STEPS, note:
   return write(actor, async (tx) => {
     const order = await base.lock(tx, "orders", id);
     if (status === "payment_confirmed" && order.status !== "picking")
-      throw conflict("Only Shopify can confirm a payment.");
+      throw conflict("Only the payment company can confirm a payment.");
     if (status === "picking" && order.exception.startsWith("No Alankara"))
       throw conflict("Match every line to a product first.");
     if (status === "closed" && !["none", "completed"].includes(order.return_status))
@@ -293,12 +308,29 @@ export function requestCancel(actor: Actor, id: string, note: string) {
     )
       throw conflict("Part of this order has shipped. Use a return instead.");
     await audit(tx, actor, "order.cancel_requested", "order", id, { note });
+    if (order.channel === "practice")
+      return practiceRefund(
+        tx,
+        order,
+        { id: crypto.randomUUID(), amount: order.paid_minor - order.refunded_minor },
+        true,
+      );
     if (order.channel !== "shopify") return releaseAndCancel(tx, order, note);
     await queue(tx, "shopify", "order.cancel", `cancel:${id}`, { order_id: id, external_id: order.external_id, note });
     return base.update(tx, "orders", id, { exception: "Cancellation sent to Shopify, waiting for its answer" });
   });
 }
 
+/** The customer asked to cancel and you decided to send it anyway. */
+export function keepOrder(actor: Actor, id: string, note: string) {
+  requireRole(actor, "sales");
+  return write(actor, async (tx) => {
+    const order = await base.lock(tx, "orders", id);
+    if (!order.cancel_requested_at) throw conflict("Nobody asked to cancel this order.");
+    await audit(tx, actor, "order.cancel_declined", "order", id, { reason: order.cancel_reason, note });
+    return base.update(tx, "orders", id, { cancel_requested_at: null });
+  });
+}
 /** Packs some or all of the held units into one parcel. */
 export function pack(actor: Actor, orderId: string, input: { lines: { order_line_id: string; quantity: number }[] }) {
   requireRole(actor, "fulfillment");
@@ -422,7 +454,11 @@ export function ship(actor: Actor, fulfillmentId: string, input: ShipInput) {
         c?.email ?? "",
         `Your order ${order.external_name || order.number} has shipped`,
         [`It is on its way with ${input.carrier}. Tracking number: ${input.tracking_number}.`],
-        input.tracking_url ? { label: "Follow the parcel", url: input.tracking_url } : undefined,
+        input.tracking_url
+          ? { label: "Follow the parcel", url: input.tracking_url }
+          : order.channel === "practice" || order.channel === "shopify"
+            ? await trackLink(tx, order.id)
+            : undefined,
       );
     }
     await audit(tx, actor, "parcel.shipped", "order", order.id, {
@@ -474,37 +510,36 @@ export function deliver(actor: Actor, id: string) {
   });
 }
 
-export function requestReturn(
-  actor: Actor,
-  orderId: string,
-  input: { reason: string; lines: { order_line_id: string; quantity: number }[] },
-) {
+export function requestReturn(actor: Actor, orderId: string, input: ReturnInput) {
   requireRole(actor, "sales", "fulfillment");
-  return write(actor, async (tx) => {
-    await base.lock(tx, "orders", orderId);
-    const lines = input.lines.filter((l) => l.quantity > 0);
-    if (!lines.length) throw invalid("Choose what is coming back.");
-    const ret = await base.insert(tx, "customer_returns", {
-      number: await base.nextNumber(tx, "RET"),
-      order_id: orderId,
-      reason: input.reason,
-      created_by: actor.userId,
-    });
-    for (const l of lines) {
-      const line = await base.lock(tx, "order_lines", l.order_line_id);
-      const open = await sales.openReturnUnits(tx, line.id);
-      if (line.order_id !== orderId || l.quantity > line.fulfilled - open)
-        throw conflict(`Only ${Math.max(0, line.fulfilled - open)} shipped units of ${line.title} can be returned.`);
-      await base.insert(tx, "customer_return_lines", {
-        return_id: ret.id,
-        order_line_id: line.id,
-        quantity: l.quantity,
-      });
-    }
-    await base.update(tx, "orders", orderId, { return_status: "requested" });
-    await audit(tx, actor, "return.requested", "order", orderId, { return: ret.number, reason: input.reason });
-    return ret;
+  return write(actor, (tx) => openReturn(tx, actor, orderId, input));
+}
+export type ReturnInput = { reason: string; lines: { order_line_id: string; quantity: number }[] };
+/** Opens a return, for staff or for the customer. Nothing is given back until staff approve and inspect it. */
+export async function openReturn(tx: Tx, actor: Actor, orderId: string, input: ReturnInput) {
+  await base.lock(tx, "orders", orderId);
+  const lines = input.lines.filter((l) => l.quantity > 0);
+  if (!lines.length) throw invalid("Choose what is coming back.");
+  const ret = await base.insert(tx, "customer_returns", {
+    number: await base.nextNumber(tx, "RET"),
+    order_id: orderId,
+    reason: input.reason,
+    created_by: actor.userId,
   });
+  for (const l of lines) {
+    const line = await base.lock(tx, "order_lines", l.order_line_id);
+    const open = await sales.openReturnUnits(tx, line.id);
+    if (line.order_id !== orderId || l.quantity > line.fulfilled - open)
+      throw conflict(`Only ${Math.max(0, line.fulfilled - open)} shipped units of ${line.title} can be returned.`);
+    await base.insert(tx, "customer_return_lines", {
+      return_id: ret.id,
+      order_line_id: line.id,
+      quantity: l.quantity,
+    });
+  }
+  await base.update(tx, "orders", orderId, { return_status: "requested" });
+  await audit(tx, actor, "return.requested", "order", orderId, { return: ret.number, reason: input.reason });
+  return ret;
 }
 export function moveReturn(
   actor: Actor,
@@ -603,7 +638,8 @@ export function requestRefund(
       if (before.order_id === orderId && before.amount_minor === input.amount_minor) return before;
       throw conflict(`Refund ${before.number} was already saved. Reload the page before you ask for another one.`);
     }
-    if (order.channel !== "shopify") throw conflict("This order was not paid through Shopify.");
+    if (order.channel !== "shopify" && order.channel !== "practice")
+      throw conflict("This order was not paid on the website, so there is nothing to refund here.");
     const pending = (await base.list(tx, "refunds", { order_id: orderId, status: ["requested", "processing"] })).reduce(
       (n, r) => n + r.amount_minor,
       0,
@@ -625,16 +661,28 @@ export function requestRefund(
       reason: input.reason,
       requested_by: actor.userId,
     });
-    await queue(tx, "shopify", "refund.create", `refund:${refund.id}`, { refund_id: refund.id });
+    if (order.channel === "shopify")
+      await queue(tx, "shopify", "refund.create", `refund:${refund.id}`, { refund_id: refund.id });
     await audit(tx, actor, "refund.requested", "order", orderId, {
       refund: refund.number,
       amount_minor: input.amount_minor,
       reason: input.reason,
     });
+    if (order.channel === "practice") {
+      await base.setStatus(tx, "refunds", refund.id, "processing");
+      await practiceRefund(tx, order, { id: `practice:${refund.id}`, amount: refund.amount_minor }, false);
+      return (await base.find(tx, "refunds", { id: refund.id }))!;
+    }
     return refund;
   });
 }
-export async function completeRefund(tx: Tx, order: base.Row<"orders">, externalId: string, amount: number) {
+export async function completeRefund(
+  tx: Tx,
+  order: base.Row<"orders">,
+  externalId: string,
+  amount: number,
+  who = "Shopify",
+) {
   let refund = await base.find(tx, "refunds", { external_id: externalId });
   if (refund?.status === "completed") return;
   // Shopify's message can arrive before the answer to our own request: recognise our refund by order and amount.
@@ -650,7 +698,7 @@ export async function completeRefund(tx: Tx, order: base.Row<"orders">, external
       order_id: order.id,
       currency: order.currency,
       amount_minor: amount,
-      reason: "Refunded in Shopify",
+      reason: `Refunded in ${who}`,
       external_id: externalId,
     });
     await base.setStatus(tx, "refunds", refund.id, "processing");

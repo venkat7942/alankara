@@ -1,5 +1,6 @@
 /**
  * Browser test of the built app: supplier invitation to payment record, then a Shopify order to delivery.
+ * At the same time a second copy without Shopify, a practice shop, is used from new product to delivered website order.
  * Shopify, Books, email, sign-in and storage are played by tests/support/providers.ts.
  * Needs: npm run build is done by this script. TEST_DATABASE_URL points at a Postgres server where databases can be created.
  */
@@ -10,15 +11,22 @@ import postgres from "postgres";
 import { chromium, type Page } from "playwright";
 import { freshDatabase } from "../../apps/api/tests/support/database";
 import { Providers, SECRET, SHOP } from "../../apps/api/tests/support/providers";
+import { buying } from "./buying";
+import { catalog } from "./catalog";
+import { website } from "./website";
 
 const PORT = 3210,
   APP = `http://localhost:${PORT}`,
   API = `http://localhost:${PORT + 2}`,
+  // The practice shop.
+  APP2 = `http://localhost:${PORT + 3}`,
+  API2 = `http://localhost:${PORT + 4}`,
   OUT = "test-results";
 mkdirSync(OUT, { recursive: true });
-const url = await freshDatabase("alankara_e2e"),
+const [url, url2] = await Promise.all([freshDatabase("alankara_e2e"), freshDatabase("alankara_e2e_shop")]),
   providers = await new Providers().start(3211),
-  sql = postgres(url, { max: 3, onnotice: () => {} });
+  sql = postgres(url, { max: 3, onnotice: () => {} }),
+  sql2 = postgres(url2, { max: 1, onnotice: () => {} });
 providers.createUserHook = async (id, email) => {
   await sql`insert into auth.users (id, email) values (${id}, ${email})`;
 };
@@ -50,11 +58,17 @@ const ENV = {
     TEST_PROVIDER_URL: providers.url,
   },
 } as unknown as Record<"web" | "api", NodeJS.ProcessEnv>;
+const { SHOPIFY_SHOP, SHOPIFY_CLIENT_ID, SHOPIFY_CLIENT_SECRET, ...noShopify } = ENV.api;
+void [SHOPIFY_SHOP, SHOPIFY_CLIENT_ID, SHOPIFY_CLIENT_SECRET];
+const ENV2 = {
+  web: { ...ENV.web, API_URL: API2 },
+  api: { ...noShopify, DATABASE_URL: url2, API_URL: API2, APP_URL: APP2 },
+};
 let log = "";
-const next = (app: "web" | "api", ...args: string[]) => {
+const run = (env: typeof ENV, app: "web" | "api", ...args: string[]) => {
   const p = spawn(process.execPath, ["../../node_modules/next/dist/bin/next", ...args], {
     cwd: `apps/${app}`,
-    env: ENV[app],
+    env: env[app],
     stdio: ["ignore", "pipe", "pipe"],
   });
   p.stdout.on("data", (d) => (log += d));
@@ -63,14 +77,20 @@ const next = (app: "web" | "api", ...args: string[]) => {
 };
 if (!process.argv.includes("--no-build")) {
   const build = async (app: "web" | "api") => {
-    const [code] = await once(next(app, "build"), "exit");
+    const [code] = await once(run(ENV, app, "build"), "exit");
     if (code) throw new Error(`The ${app} app did not build:\n${log}`);
   };
   await Promise.all([build("web"), build("api")]);
   console.log("Both apps are built.");
 }
-const servers = { api: next("api", "start", "-p", String(PORT + 2)), web: next("web", "start", "-p", String(PORT)) };
-for (const address of [`${API}/api/v1/health`, `${APP}/login`])
+const start = (env: typeof ENV, app: "web" | "api", port: number) => run(env, app, "start", "-p", String(port)),
+  servers = {
+    api: start(ENV, "api", PORT + 2),
+    web: start(ENV, "web", PORT),
+    api2: start(ENV2, "api", PORT + 4),
+    web2: start(ENV2, "web", PORT + 3),
+  };
+for (const address of [`${API}/api/v1/health`, `${APP}/login`, `${API2}/api/v1/health`, `${APP2}/login`])
   for (let i = 0; i < 60; i++) {
     if (
       await fetch(address)
@@ -161,8 +181,8 @@ const form = async (p: Page, label: string, values: Record<string, string | bool
   await p.waitForLoadState("networkidle");
   return (await res.json()).data;
 };
-const login = async (p: Page, email: string, password: string) => {
-  await p.goto(`${APP}/login`);
+const login = async (p: Page, email: string, password: string, app = APP) => {
+  await p.goto(`${app}/login`);
   await p.getByLabel("Email").first().fill(email);
   await p.getByLabel("Password").fill(password);
   await p.getByRole("button", { name: "Sign in" }).click();
@@ -176,6 +196,28 @@ const upload = async (p: Page, kind: string | null, name: string, type: string, 
   if (!r.ok()) throw new Error(`upload ${name}: ${await r.text()}`);
   await p.waitForLoadState("networkidle");
 };
+/** The practice shop: one product from its first step to a delivered order. */
+const shop = async () => {
+  const p = await open(1280, 900),
+    email = "shop@alankara.test";
+  try {
+    const [u] = await sql2`insert into auth.users (email) values (${email}) returning id`;
+    await sql2`insert into profiles (user_id, email, full_name) values (${u!.id}, ${email}, 'Venkat')`;
+    await sql2`insert into staff_roles (user_id, role) values (${u!.id}, 'admin')`;
+    await sql2`update businesses set is_demo = true`;
+    const [w] =
+      await sql2`insert into warehouses (code, name, address, is_default) values ('PHX', 'Phoenix', ${sql2.json({ line1: "1 Main St", city: "Phoenix", state: "AZ", postal_code: "85001", country: "US" })}, true) returning id`;
+    await sql2`insert into bins (warehouse_id, code) values (${w!.id}, 'MAIN')`;
+    providers.users.set(email, { id: u!.id, email, password: "owner-password-1" });
+    await login(p, email, "owner-password-1", APP2);
+    await catalog(p, APP2, check);
+    await Promise.all([website(p, APP2, check), buying(await p.context().newPage(), APP2, check)]);
+  } catch (e) {
+    problems.push(`Practice shop: ${(e as Error).stack}`);
+    await p.screenshot({ path: `${OUT}/error-shop.png`, fullPage: true });
+  }
+};
+const shopDone = shop();
 const a = await open(1360, 900),
   s = await open(390, 844);
 try {
@@ -212,8 +254,8 @@ try {
   await a.getByRole("link", { name: "Business", exact: true }).click();
   await a.waitForURL(/settings$/);
   await form(a, "Set a rate", { Date: "2026-01-01", "USD for one unit": "0.012" });
-  await form(a, "Edit business and rules", { "Legal name, shown on invoices": "Alankara LLC" }, "Save settings");
-  await a.locator("summary", { hasText: "Edit business and rules" }).click();
+  await form(a, "Edit business profile", { "Legal name, shown on invoices": "Alankara LLC" }, "Save profile");
+  await a.locator("summary", { hasText: "Edit business profile" }).click();
   check(
     "an edit form shows the new value after saving",
     (await a.getByLabel("Legal name, shown on invoices").inputValue()) === "Alankara LLC",
@@ -234,10 +276,11 @@ try {
       ),
   );
   await a.screenshot({ path: `${OUT}/a-field-error.png` });
+  await go(a, "/admin/settings/rules");
   const tolerance = a.getByLabel("Bill quantity tolerance, %");
   await tolerance.fill("900");
-  await a.getByRole("button", { name: "Save settings" }).click();
-  await a.locator('[aria-invalid="true"]').nth(1).waitFor();
+  await a.getByRole("button", { name: "Save purchasing" }).click();
+  await a.locator('[aria-invalid="true"]').first().waitFor();
   check(
     "a value the server refuses is marked at its field too",
     await tolerance.evaluate((e) => e === document.activeElement && e.getAttribute("aria-invalid") === "true"),
@@ -447,13 +490,10 @@ try {
   await a.getByText("Price set to $19.99").waitFor();
   await a.waitForTimeout(300);
   check("a double click sets the price once", (await sql`select id from price_history`).length === 1);
-  await go(a, `/admin/products/${v!.product_id}`);
-  await form(
-    a,
-    "Edit product",
-    { "Import compliance": "Cleared", Status: "Active", Description: "Carved and painted by hand." },
-    "Save product",
-  );
+  await go(a, `/admin/products/${v!.product_id}/edit?step=details`);
+  await a.getByLabel(/^Description/).fill("Carved and painted by hand.");
+  await a.getByLabel(/^Result/).selectOption("cleared");
+  await a.getByRole("status").filter({ hasText: "All changes saved" }).waitFor();
   await go(a, "/admin/shopify/setup", "a-shopify-setup");
   await form(a, "Link", { Location: "Phoenix" });
   await form(a, "Turn on order messages");
@@ -691,13 +731,13 @@ try {
   await a.screenshot({ path: `${OUT}/error-admin.png`, fullPage: true });
   await s.screenshot({ path: `${OUT}/error-supplier.png`, fullPage: true });
 }
+await shopDone;
 console.log(`\n${passed} checks passed.`);
 if (problems.length) console.log("Problems:\n" + problems.join("\n"));
 const errors = log.split("\n").filter((l) => l.includes('"error"') && !l.includes("fetch failed"));
 if (errors.length) console.log("Server errors:\n" + errors.join("\n"));
 await browser.close();
-servers.api.kill();
-servers.web.kill();
+for (const x of Object.values(servers)) x.kill();
 providers.stop();
-await sql.end();
+await Promise.all([sql.end(), sql2.end()]);
 process.exit(problems.length || errors.length ? 1 : 0);

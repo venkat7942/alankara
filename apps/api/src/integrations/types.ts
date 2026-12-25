@@ -24,8 +24,21 @@ export type ChannelOrder = {
   total: number;
   paid: number;
   fees: number;
+  /** Our own checkout, when the cart started on our website. */
+  checkoutId: string | null;
+  shippingMethod: string;
+  payments: {
+    externalId: string;
+    kind: "authorization" | "capture" | "sale" | "refund" | "void";
+    status: "pending" | "success" | "failure" | "error";
+    amount: number;
+    method: string;
+    message: string;
+    processedAt: string;
+  }[];
   customer: { email: string; name: string; phone: string };
   address: Address;
+  billing: Address;
   lines: {
     externalId: string;
     variantExternalId: string | null;
@@ -101,6 +114,19 @@ export interface SalesChannel {
   cancel(orderId: string, note: string): Promise<void>;
   payouts(): Promise<Payout[]>;
   registerWebhooks(url: string): Promise<string[]>;
+}
+export type Cart = {
+  checkoutId: string;
+  currency: string;
+  /** `externalId` is the provider's own number for the variant, when it has one. */
+  lines: { variantId: string; externalId: string | null; quantity: number; unitPrice: number }[];
+  /** The visitor's address on the network, which Shopify asks for to stop abuse. */
+  visitor: string;
+};
+/** Takes a cart to a payment page. What happens there comes back as a signed message, never through this answer. */
+export interface CheckoutProvider {
+  /** `differs` names the variants whose price is not ours there. No page is opened for them. */
+  create(cart: Cart): Promise<{ externalId: string; url: string } | { differs: string[] }>;
 }
 export interface AccountingSystem {
   send(event: Record<string, unknown>): Promise<{ reference: string }>;

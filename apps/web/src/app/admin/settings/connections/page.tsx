@@ -12,6 +12,11 @@ export default async function Connections() {
         rows={
           [
             ["Shopify", d.connected.shopify, "SHOPIFY_SHOP, SHOPIFY_CLIENT_ID, SHOPIFY_CLIENT_SECRET"],
+            [
+              "Checkout for the website (Shopify Headless channel)",
+              d.connected.checkout,
+              "SHOPIFY_STOREFRONT_TOKEN, after Shopify",
+            ],
             ["Druthion Books", d.connected.books, "BOOKS_EVENTS_URL, BOOKS_SIGNING_SECRET"],
             ["Shipping labels (Shippo)", d.connected.shipping, "SHIPPO_API_TOKEN"],
             ["Email (Resend)", d.connected.email, "RESEND_API_KEY, EMAIL_FROM"],

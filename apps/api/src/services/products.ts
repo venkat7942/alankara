@@ -31,6 +31,8 @@ export const siteName = (p: Pick<Product, "name" | "display_name">) => p.display
 /** How a customer can pay. Shopify when it is connected, the practice checkout in a practice database, otherwise none. */
 export async function checkoutKind(tx: Tx): Promise<{ kind: Checkout; problem: string }> {
   if (connected.shopify()) {
+    if (!connected.checkout())
+      return { kind: null, problem: "Add the token of Shopify's Headless channel first. See Settings, Connections." };
     const warehouse = await base.find(tx, "warehouses", { is_default: true });
     const linked =
       warehouse &&

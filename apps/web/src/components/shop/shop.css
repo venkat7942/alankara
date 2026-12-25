@@ -749,3 +749,128 @@
   border: 1px solid var(--edge);
   border-radius: 6px;
 }
+/* Cart, checkout and the customer's order: what you have on the left, what it costs on the right. */
+.s-cart {
+  display: grid;
+  gap: 2rem;
+  align-items: start;
+}
+@container (min-width: 860px) {
+  .s-cart {
+    grid-template-columns: minmax(0, 1fr) 21rem;
+    gap: 3rem;
+  }
+  .s-cart > .s-sum {
+    position: sticky;
+    top: 5.5rem;
+  }
+}
+.s-cart[aria-busy="true"] .num,
+.s-cart[aria-busy="true"] dd {
+  opacity: 0.5;
+}
+.s-lines {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.s-lines > li {
+  display: grid;
+  grid-template-columns: 5.5rem minmax(0, 1fr) auto;
+  gap: 1rem;
+  padding: 1.1rem 0;
+  border-bottom: 1px solid var(--line);
+}
+.s-lines .row {
+  margin-top: 0.5rem;
+}
+.s-sum {
+  display: grid;
+  gap: 1rem;
+  padding: 1.25rem;
+  background: var(--wash);
+}
+.s-sum ul {
+  display: grid;
+  gap: 0.5rem;
+  list-style: none;
+  margin: 0;
+  padding: 0 0 1rem;
+  border-bottom: 1px solid var(--line);
+}
+.s-sum li,
+.s-sums > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.s-sums {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+}
+.s-sums dd {
+  margin: 0;
+  white-space: nowrap;
+}
+.s-sums .strong {
+  font-size: 1.15rem;
+}
+.s-told {
+  padding: 0.8rem 1rem 0.6rem;
+  background: #fbe9c3;
+}
+.s-check {
+  margin: 0;
+}
+.s-check > div {
+  display: grid;
+  grid-template-columns: 6rem minmax(0, 1fr) auto;
+  gap: 1rem;
+  padding: 0.9rem 0;
+  border-bottom: 1px solid var(--line);
+}
+.s-check dt {
+  font-weight: 600;
+}
+.s-check dd {
+  margin: 0;
+}
+.s-check .link {
+  min-height: 0;
+  padding: 0;
+}
+.s-small {
+  display: grid;
+  gap: 1rem;
+  max-width: 26rem;
+}
+.s-thanks {
+  display: grid;
+  gap: 1.2rem;
+  max-width: 34rem;
+}
+.s-seal {
+  width: 7rem;
+  color: var(--brinjal);
+}
+.s-way {
+  display: flex;
+  max-width: 40rem;
+  margin: 0.4rem 0 1rem;
+  padding: 0;
+  list-style: none;
+}
+.s-way li {
+  flex: 1;
+  padding-top: 0.6rem;
+  border-top: 4px solid var(--line);
+  color: var(--soft);
+}
+.s-way .done {
+  border-color: var(--zari);
+  color: var(--ink);
+}
+.s-way [aria-current] {
+  font-weight: 650;
+}

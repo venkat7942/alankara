@@ -35,7 +35,11 @@ export default async function Order({ params }: { params: Promise<{ id: string }
       ["packing", "ready_to_ship", "shipped"].includes(o.status) &&
       toPack.length > 0 &&
       !d.parcels.some((p) => p.status === "packed"),
-    left = o.paid_minor - o.refunded_minor;
+    left = o.paid_minor - o.refunded_minor,
+    practice = o.channel === "practice",
+    // Who took the money, and so who gives it back.
+    payer = practice ? "The practice checkout" : "Shopify",
+    online = practice || o.channel === "shopify";
   return (
     <div className="stack wide">
       <Head title={o.external_name || o.number} back={["/admin/orders", "Orders"]} status={o.status} entity="order">
@@ -50,6 +54,25 @@ export default async function Order({ params }: { params: Promise<{ id: string }
         <div className="row">
           <p className="error">{o.exception}</p>
           <ActionForm path={`/orders/${id}/recheck`} label="Check again" tone="plain" />
+        </div>
+      )}
+      {o.cancel_requested_at && o.status !== "cancelled" && (
+        <div className="box stack">
+          <h2>The customer asks to cancel</h2>
+          <p>
+            Asked {time(o.cancel_requested_at)}. {o.cancel_reason && `Reason: ${o.cancel_reason}`}
+          </p>
+          <p className="soft">Cancel the order below, or keep it and carry on.</p>
+          <ActionForm
+            path={`/orders/${id}/keep`}
+            label="Keep the order"
+            confirm={{
+              title: "Keep this order?",
+              text: "The customer sees that the order goes on. Write to them if they need a reason.",
+              action: "Keep the order",
+              keep: "Not now",
+            }}
+          />
         </div>
       )}
       <div className="row">
@@ -72,10 +95,14 @@ export default async function Order({ params }: { params: Promise<{ id: string }
             fields={[{ name: "note", label: "Reason", type: "textarea" }]}
             confirm={{
               title: `Cancel order ${o.external_name || o.number}?`,
-              text: "Shopify cancels it and refunds the customer.",
+              text: online ? `${payer} cancels it and refunds the customer.` : "The units go back to the shelf.",
               keep: "Keep order",
             }}
-            done="Sent to Shopify. The order changes when Shopify confirms."
+            done={
+              o.channel === "shopify"
+                ? "Sent to Shopify. The order changes when Shopify confirms."
+                : "The order is cancelled."
+            }
           />
         )}
       </div>
@@ -97,6 +124,11 @@ export default async function Order({ params }: { params: Promise<{ id: string }
             </span>,
           ],
           ["Placed", time(o.placed_at)],
+          [
+            "Came from",
+            practice ? "Website, practice checkout" : o.channel === "shopify" ? "Website, Shopify checkout" : o.channel,
+          ],
+          ["Shipping choice", o.shipping_method],
           ["Payment", <Status key="p" value={o.payment_status} />],
           ["Fulfillment", <Status key="f" value={o.fulfillment_status} />],
           ["Return", o.return_status === "none" ? "" : <Status key="r" value={o.return_status} />],
@@ -309,18 +341,20 @@ export default async function Order({ params }: { params: Promise<{ id: string }
                     )}
                     {r.status === "inspected" && (
                       <>
-                        {left > 0 && o.channel === "shopify" && (
+                        {left > 0 && online && (
                           <ActionForm
                             path={`/orders/${id}/refunds`}
                             label="Refund"
-                            submit="Refund through Shopify"
+                            submit={practice ? "Refund practice money" : "Refund through Shopify"}
                             once
                             confirm={{
                               title: "Refund the customer?",
-                              text: "Shopify sends the money back. This cannot be undone.",
+                              text: `${payer} sends the money back. This cannot be undone.`,
                               action: "Refund",
                             }}
-                            done="Sent to Shopify. It shows as completed when Shopify confirms."
+                            done={
+                              practice ? "Refunded." : "Sent to Shopify. It shows as completed when Shopify confirms."
+                            }
                             body={{ return_id: r.id }}
                             fields={[
                               {
@@ -409,19 +443,19 @@ export default async function Order({ params }: { params: Promise<{ id: string }
                 },
               ]}
             />
-            {left > 0 && o.channel === "shopify" && (
+            {left > 0 && online && (
               <ActionForm
                 path={`/orders/${id}/refunds`}
                 label="Refund without a return"
                 tone="plain"
-                submit="Refund through Shopify"
+                submit={practice ? "Refund practice money" : "Refund through Shopify"}
                 once
                 confirm={{
                   title: "Refund the customer?",
-                  text: "Shopify sends the money back. This cannot be undone.",
+                  text: `${payer} sends the money back. This cannot be undone.`,
                   action: "Refund",
                 }}
-                done="Sent to Shopify. It shows as completed when Shopify confirms."
+                done={practice ? "Refunded." : "Sent to Shopify. It shows as completed when Shopify confirms."}
                 body={{ return_id: null }}
                 fields={[
                   { name: "amount_minor", label: `Amount, up to ${m(left)}`, type: "money", required: true },
@@ -466,6 +500,45 @@ export default async function Order({ params }: { params: Promise<{ id: string }
                   ],
                 ]}
               />
+            </Section>
+          )}
+          {d.payments.length > 0 && (
+            <Section title="Payments">
+              <Table
+                rows={d.payments}
+                id={(x) => x.id}
+                empty=""
+                columns={[
+                  {
+                    label: "Payment",
+                    cell: (x) => (
+                      <>
+                        <Status value={x.kind} /> <span className="soft">{x.method}</span>
+                        <br />
+                        <span className="soft">{time(x.processed_at)}</span>
+                      </>
+                    ),
+                  },
+                  { label: "Amount", right: true, cell: (x) => m(x.amount_minor) },
+                  {
+                    label: "Result",
+                    cell: (x) => (
+                      <>
+                        <Status value={x.status} />
+                        {x.message && <p className="error">{x.message}</p>}
+                      </>
+                    ),
+                  },
+                ]}
+              />
+            </Section>
+          )}
+          {online && (
+            <Section title="The customer's page">
+              <p className="soft">
+                The customer follows the order with a private link. Make one here when they call and cannot find it.
+              </p>
+              <ActionForm path={`/orders/${id}/link`} label="Make a private link" tone="plain" show="url" />
             </Section>
           )}
           <Section title="History">

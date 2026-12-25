@@ -22,6 +22,8 @@ async function pass(request: Request, { params }: { params: Promise<{ path: stri
       method: request.method,
       headers: {
         ...(type ? { "Content-Type": type } : {}),
+        // Only counted, to stop someone who asks too often. Vercel writes this header itself, so a visitor cannot choose it.
+        "X-Visitor": request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "",
         ...(signedIn ? { Authorization: `Bearer ${signedIn}` } : {}),
       },
       body: request.method === "GET" ? undefined : await request.arrayBuffer(),

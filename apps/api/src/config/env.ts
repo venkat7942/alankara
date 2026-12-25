@@ -24,6 +24,8 @@ const schema = z
     ),
     SHOPIFY_CLIENT_ID: optional,
     SHOPIFY_CLIENT_SECRET: optional,
+    /** Private token of the Headless channel. It lets our website open a Shopify checkout. */
+    SHOPIFY_STOREFRONT_TOKEN: optional,
     SHOPIFY_API_VERSION: optional.transform((v) => v ?? "2026-10"),
     BOOKS_EVENTS_URL: optional,
     BOOKS_SIGNING_SECRET: optional,
@@ -60,8 +62,10 @@ export function env(): Env {
   return (cached = parsed.data);
 }
 
-export const connected = {
+export const connected: Record<"shopify" | "checkout" | "books" | "shipping" | "email", () => boolean> = {
   shopify: () => Boolean(env().SHOPIFY_SHOP && env().SHOPIFY_CLIENT_ID && env().SHOPIFY_CLIENT_SECRET),
+  /** Customers can pay through Shopify from our own website. */
+  checkout: () => Boolean(connected.shopify() && env().SHOPIFY_STOREFRONT_TOKEN),
   books: () => Boolean(env().BOOKS_EVENTS_URL && env().BOOKS_SIGNING_SECRET),
   shipping: () => Boolean(env().SHIPPO_API_TOKEN),
   email: () => Boolean(env().RESEND_API_KEY && env().EMAIL_FROM),

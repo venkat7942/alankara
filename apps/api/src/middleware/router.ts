@@ -83,6 +83,8 @@ const PEOPLE_ONLY = new Set([
   "POST /supplier-credits/:id/decision",
   "POST /supplier-payments",
   "POST /orders/:id/cancel",
+  "POST /orders/:id/keep",
+  "POST /orders/:id/link",
   "POST /orders/:id/refunds",
   "POST /parcels/:id/label",
   "PUT /products/:id/variants",

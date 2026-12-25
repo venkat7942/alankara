@@ -4,6 +4,7 @@ import * as views from "@/repositories/views";
 import { read } from "@/repositories/db";
 import { requireRole } from "@/services/common";
 import { csv, invoicePdf, packingSlipPdf, pickListPdf } from "@/services/documents";
+import * as guest from "@/services/guest";
 import * as labels from "@/services/labels";
 import * as orders from "@/services/orders";
 import * as v from "@/validators/admin";
@@ -30,6 +31,18 @@ const list = [
     v.note,
     (c) => orders.requestCancel(c.actor, c.params.id!, c.body.note),
     f,
+  ),
+  route("POST", "/orders/:id/keep", ["sales"], "Decline a customer's request to cancel.", v.note, (c) =>
+    orders.keepOrder(c.actor, c.params.id!, c.body.note),
+  ),
+  route(
+    "POST",
+    "/orders/:id/link",
+    ["sales", "fulfillment"],
+    "Make a private link that shows this order to its customer.",
+    null,
+    (c) => guest.linkFor(c.actor, c.params.id!),
+    { response: z.object({ url: z.string() }) },
   ),
   route(
     "POST",

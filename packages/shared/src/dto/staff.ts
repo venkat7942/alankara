@@ -71,7 +71,7 @@ export const staffAnswers = {
     rates: many(rows.exchange_rates),
     warehouses: many(rows.warehouses),
     people: many(z.object({ user_id: s, email: s, full_name: s, active: b, roles: many(z.enum(ROLES)) })),
-    connected: z.object({ shopify: b, books: b, shipping: b, email: b }),
+    connected: z.object({ shopify: b, checkout: b, books: b, shipping: b, email: b }),
   }),
   "/dashboard": z.object({
     figures: z.record(s, n),
@@ -286,6 +286,7 @@ export const staffAnswers = {
     returns: many(customerReturn),
     refunds: many(refund),
     bins: many(bin),
+    payments: many(rows.order_payments),
     profit: z.object({ sales: n, cogs: n, fees: n, label: n, contribution: n }).nullable(),
     history,
   }),

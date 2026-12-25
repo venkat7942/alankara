@@ -25,6 +25,7 @@ export async function world(name: string) {
     SHOPIFY_SHOP: SHOP,
     SHOPIFY_CLIENT_ID: "id",
     SHOPIFY_CLIENT_SECRET: SECRET,
+    SHOPIFY_STOREFRONT_TOKEN: "storefront-test",
     BOOKS_EVENTS_URL: "https://books.invalid",
     BOOKS_SIGNING_SECRET: "books-secret",
     SHIPPO_API_TOKEN: "shippo_test",

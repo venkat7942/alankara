@@ -274,6 +274,16 @@ it("every API route that is not public or for suppliers names who may use it", (
     "GET /site/cards",
     "GET /site/pages/:key",
     "GET /site/sitemap",
+    "POST /site/cart",
+    "POST /site/checkouts",
+    "GET /site/checkouts/:id",
+    "POST /site/checkouts/:id/practice-payment",
+    "POST /site/checkouts/:id/order-link",
+    "POST /site/orders/find",
+    "GET /site/orders/:token",
+    "POST /site/orders/:token/cancel",
+    "POST /site/orders/:token/returns",
+    "POST /webhooks/practice",
   ]);
   expect(new Set(routes.map((r) => `${r.method} ${r.path}`)).size).toBe(routes.length);
 });

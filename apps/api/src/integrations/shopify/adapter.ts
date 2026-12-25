@@ -74,6 +74,16 @@ export function verifyWebhook(raw: Buffer, signature: string, secret: string): b
   const given = Buffer.from(signature, "base64");
   return given.length === expected.length && timingSafeEqual(given, expected);
 }
+type ShopAddress = {
+  name: string;
+  address1: string;
+  address2: string;
+  city: string;
+  provinceCode: string;
+  zip: string;
+  countryCodeV2: string;
+  phone: string;
+};
 type OrderNode = {
   id: string;
   name: string;
@@ -91,16 +101,10 @@ type OrderNode = {
   totalPriceSet: Money;
   totalReceivedSet: Money;
   customer: { displayName: string; defaultPhoneNumber: { phoneNumber: string } | null } | null;
-  shippingAddress: {
-    name: string;
-    address1: string;
-    address2: string;
-    city: string;
-    provinceCode: string;
-    zip: string;
-    countryCodeV2: string;
-    phone: string;
-  } | null;
+  customAttributes: { key: string; value: string | null }[];
+  shippingLine: { title: string } | null;
+  billingAddress: ShopAddress | null;
+  shippingAddress: ShopAddress | null;
   lineItems: {
     nodes: {
       id: string;
@@ -116,7 +120,17 @@ type OrderNode = {
     }[];
     pageInfo: { hasNextPage: boolean };
   };
-  transactions: { kind: string; status: string; fees: { amount: { amount: string } }[] }[];
+  transactions: {
+    id: string;
+    kind: string;
+    status: string;
+    gateway: string | null;
+    processedAt: string | null;
+    errorCode: string | null;
+    amountSet: Money;
+    paymentDetails: { company?: string | null } | null;
+    fees: { amount: { amount: string } }[];
+  }[];
   refunds: { id: string; createdAt: string; totalRefundedSet: Money }[];
   returns: {
     nodes: {
@@ -132,6 +146,42 @@ type OrderNode = {
     }[];
   };
 };
+const addressOf = (a: ShopAddress | null) =>
+  a
+    ? {
+        name: a.name,
+        line1: a.address1,
+        line2: a.address2 ?? "",
+        city: a.city,
+        state: a.provinceCode,
+        postal_code: a.zip,
+        country: a.countryCodeV2,
+        phone: a.phone ?? "",
+      }
+    : {};
+/** Shopify has more kinds and results than we keep. Those that only announce something are left out. */
+const KINDS = ["authorization", "capture", "sale", "refund", "void"] as const,
+  RESULTS = ["pending", "success", "failure", "error"] as const;
+function paymentsOf(o: OrderNode): ChannelOrder["payments"] {
+  return o.transactions.flatMap((t) => {
+    const kind = KINDS.find((k) => k === t.kind.toLowerCase()),
+      status = RESULTS.find((k) => k === t.status.toLowerCase());
+    if (!kind || !status) return [];
+    return [
+      {
+        externalId: t.id,
+        kind,
+        status,
+        amount: minor(t.amountSet),
+        method: t.paymentDetails?.company || t.gateway || "",
+        message: (t.errorCode ?? "").toLowerCase().replaceAll("_", " "),
+        processedAt: t.processedAt ?? o.createdAt,
+      },
+    ];
+  });
+}
+/** Written on the cart by our website, so the order finds its checkout again. */
+export const CHECKOUT_KEY = "alankara_checkout";
 function normalize(o: OrderNode): ChannelOrder {
   if (o.lineItems.pageInfo.hasNextPage)
     throw new ProviderError(`Order ${o.name} has more than 100 lines. Handle it in Shopify.`, false);
@@ -159,18 +209,11 @@ function normalize(o: OrderNode): ChannelOrder {
       name: o.customer?.displayName ?? a?.name ?? "",
       phone: o.phone ?? o.customer?.defaultPhoneNumber?.phoneNumber ?? "",
     },
-    address: a
-      ? {
-          name: a.name,
-          line1: a.address1,
-          line2: a.address2 ?? "",
-          city: a.city,
-          state: a.provinceCode,
-          postal_code: a.zip,
-          country: a.countryCodeV2,
-          phone: a.phone ?? "",
-        }
-      : {},
+    address: addressOf(a),
+    billing: addressOf(o.billingAddress),
+    checkoutId: o.customAttributes.find((x) => x.key === CHECKOUT_KEY)?.value ?? null,
+    shippingMethod: o.shippingLine?.title ?? "",
+    payments: paymentsOf(o),
     lines: o.lineItems.nodes.map((l) => ({
       externalId: l.id,
       variantExternalId: l.variant?.id ?? null,
@@ -208,16 +251,29 @@ async function collectionFor(category: string): Promise<string> {
     { collection: { title: category, handle: slug(category) } },
   );
   refuse(made.collectionCreate.userErrors);
-  await publishEverywhere(made.collectionCreate.collection!.id);
+  await publishToWebsite(made.collectionCreate.collection!.id);
   return made.collectionCreate.collection!.id;
 }
-async function publishEverywhere(id: string) {
-  const { publications } = await gql<{ publications: { nodes: { id: string; name: string }[] } }>(q.PUBLICATIONS);
-  const online = publications.nodes.find((p) => p.name === "Online Store");
-  if (!online) throw new ProviderError("Shopify has no Online Store sales channel to publish to.", false);
+/**
+ * Puts something in the channel of our own website only. Shopify's Online Store would be a second public shop, where a
+ * product taken off our website could still be bought.
+ */
+async function publishToWebsite(id: string) {
+  const { publications } = await gql<{
+    publications: {
+      nodes: {
+        id: string;
+        channels: { nodes: { name: string; handle: string; app: { title: string; handle: string | null } }[] };
+      }[];
+    };
+  }>(q.PUBLICATIONS);
+  const ours = publications.nodes.find((p) =>
+    p.channels.nodes.some((c) => [c.name, c.handle, c.app.title, c.app.handle].some((x) => /headless/i.test(x ?? ""))),
+  );
+  if (!ours) throw new ProviderError("Add the Headless sales channel in Shopify first, then try again.", false);
   const r = await gql<{ publishablePublish: { userErrors: UserError[] } }>(q.PUBLISH, {
     id,
-    input: [{ publicationId: online.id }],
+    input: [{ publicationId: ours.id }],
   });
   refuse(r.publishablePublish.userErrors);
 }
@@ -292,7 +348,7 @@ export const shopify: SalesChannel = {
     });
     refuse(d.productSet.userErrors);
     const product = d.productSet.product!;
-    if (p.status === "ACTIVE") await publishEverywhere(product.id);
+    if (p.status === "ACTIVE") await publishToWebsite(product.id);
     return {
       productId: product.id,
       variants: product.variants.nodes.map((v) => ({ sku: v.sku, id: v.id, inventoryItemId: v.inventoryItem.id })),

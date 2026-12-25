@@ -29,6 +29,7 @@ const ZOD: Record<string, string> = {
 /** Secrets that no answer may ever hold. */
 const HIDDEN = new Set([
   "supplier_invitations.token_hash",
+  "order_links.token_hash",
   "api_clients.key_hash",
   "outbox.payload",
   "webhook_inbox.payload",

@@ -3,6 +3,7 @@ import catalog from "./catalog";
 import purchasing from "./purchasing";
 import clients from "./clients";
 import config from "./config";
+import checkout from "./checkout";
 import site from "./site";
 import reads, { orderById } from "./reads";
 import sales from "./sales";
@@ -20,5 +21,6 @@ export const routes: Route[] = [
   ...clients,
   ...config,
   ...site,
+  ...checkout,
   ...website,
 ];

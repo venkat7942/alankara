@@ -320,6 +320,10 @@ for (const [i, [name, city, items, ago, end]] of SALES.entries()) {
       paid: paid ? total : 0,
       fees: paid ? Math.round(total * 0.029) + 30 : 0,
       customer: { email: `${name.toLowerCase().replace(" ", ".")}@example.com`, name, phone: "" },
+      checkoutId: null,
+      shippingMethod: "",
+      payments: [],
+      billing: {},
       address: { name, line1: "1 Sample St", city, state: "", postal_code: "", country: "US" },
       lines: items.map(([sku, quantity], n) => ({
         externalId: `sample-${i + 1}-${n}`,

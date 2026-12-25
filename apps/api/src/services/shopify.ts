@@ -75,7 +75,7 @@ async function freeToSell(tx: Tx, variantId: string, warehouseId: string) {
   const v = await base.find(tx, "variants", { id: variantId });
   return Math.max(0, (await stock.availableTotal(tx, variantId, warehouseId)) - (v?.safety_stock ?? 0));
 }
-async function publishNow(productId: string): Promise<string> {
+export async function publishNow(productId: string): Promise<string> {
   const d = await read(SYSTEM, async (tx) => {
     const p = (await base.find(tx, "products", { id: productId }))!;
     const live = await catalog.live(tx, "product", productId),

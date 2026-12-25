@@ -1,6 +1,6 @@
 import type { z } from "zod";
 import { catalogAnswers } from "./catalog";
-import { siteAnswers, websiteAnswers } from "./site";
+import { buyerAnswers, siteAnswers, websiteAnswers } from "./site";
 import { rows } from "./rows";
 import { me, staffAnswers } from "./staff";
 import { supplierAnswers } from "./supplier";
@@ -12,6 +12,8 @@ export const answers = {
   ...supplierAnswers,
   ...catalogAnswers,
   ...siteAnswers,
+  "/site/checkouts/:id": buyerAnswers["/site/checkouts/:id"],
+  "/site/orders/:token": buyerAnswers["/site/orders/:token"],
   ...websiteAnswers,
 };
 export type ReadPath = keyof typeof answers;

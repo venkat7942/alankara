@@ -178,6 +178,95 @@ export const siteAnswers = {
     pages: z.array(s),
   }),
 };
+const cartLine = z.object({
+  variant_id: s,
+  slug: s,
+  name: s,
+  /** The chosen color and size in words. */
+  options: s,
+  sku: s,
+  image: picture.nullable(),
+  quantity: n,
+  price_minor: n.nullable(),
+  was_minor: n.nullable(),
+  buy: z.enum(REASONS),
+  most: n,
+});
+export type SiteLine = z.output<typeof cartLine>;
+const shippingChoice = z.object({ title: s, price_minor: n }).nullable();
+const address = z.object({
+  name: s.optional(),
+  line1: s.optional(),
+  line2: s.optional(),
+  city: s.optional(),
+  state: s.optional(),
+  postal_code: s.optional(),
+  country: s.optional(),
+  phone: s.optional(),
+});
+/** The cart, the checkout, and one order as its customer sees it. Costs and internal notes are not among the fields. */
+export const buyerAnswers = {
+  cart: z.object({
+    lines: z.array(cartLine),
+    /** Variants that left the website. */
+    gone: z.array(s),
+    ready: b,
+    currency: s,
+    subtotal_minor: n,
+    checkout: z.enum(["practice", "shopify"]).nullable(),
+    shipping: shippingChoice,
+  }),
+  opened: z.object({ id: s, url: s, status: z.enum(["open", "paid", "failed", "expired"]) }),
+  "/site/checkouts/:id": z.object({
+    id: s,
+    provider: z.enum(["practice", "shopify"]),
+    status: z.enum(["open", "paid", "failed", "expired"]),
+    error: s,
+    currency: s,
+    subtotal_minor: n,
+    shipping: shippingChoice,
+    lines: z.array(z.object({ variant_id: s, title: s, quantity: n, unit_price_minor: n })),
+    order: z.object({ number: s, total_minor: n }).nullable(),
+  }),
+  paid: z.object({ status: z.enum(["paid", "failed"]), message: s }),
+  "/site/orders/:token": z.object({
+    number: s,
+    status: s,
+    payment_status: s,
+    placed_at: stamp,
+    currency: s,
+    subtotal_minor: n,
+    discount_minor: n,
+    shipping_minor: n,
+    tax_minor: n,
+    total_minor: n,
+    refunded_minor: n,
+    shipping_method: s,
+    address,
+    lines: z.array(
+      z.object({ id: s, title: s, quantity: n, cancelled: n, shipped: n, returnable: n, unit_price_minor: n }),
+    ),
+    parcels: z.array(
+      z.object({
+        number: s,
+        status: s,
+        carrier: s,
+        tracking_number: s,
+        tracking_url: s,
+        shipped_at: stamp.nullable(),
+        delivered_at: stamp.nullable(),
+      }),
+    ),
+    returns: z.array(z.object({ number: s, status: s, reason: s, created_at: stamp })),
+    reasons: z.array(s),
+    cancel_requested_at: stamp.nullable(),
+    can_cancel: b,
+    can_return: b,
+    return_until: stamp.nullable(),
+  }),
+};
+export type CartAnswer = z.output<typeof buyerAnswers.cart>;
+export type GuestOrder = z.output<(typeof buyerAnswers)["/site/orders/:token"]>;
 const version = z.object({ version: n, live: b, note: s, published_at: stamp, published_by: s.nullable() });
 export const PART_KINDS = ["home", "announcement", "navigation", "footer", "filters", "page"] as const;
 /** The Website Manager, for staff. */

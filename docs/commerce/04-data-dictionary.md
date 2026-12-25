@@ -696,20 +696,31 @@ Private links that let a guest open one order. A guest who lost the link asks fo
 
 One attempt to pay for a cart. It links the website, the payment provider and the order.
 
-| Column            | Type        | Rule                                                         | Meaning                                                                                                              | Standard or source |
-| ----------------- | ----------- | ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- | ------------------ |
-| `id`              | uuid        | key                                                          | Internal ID                                                                                                          |                    |
-| `status`          | text        | one of `open`, `paid`, `failed`, `expired`, starts as `open` | Result so far                                                                                                        |                    |
-| `provider`        | text        | required, one of `shopify`, `practice`                       | Who takes the payment                                                                                                |                    |
-| `external_id`     | text        |                                                              | Their number for this cart                                                                                           | Shopify Cart `id`  |
-| `idempotency_key` | text        | required, unique                                             | The same key twice does nothing, so a double click makes one checkout                                                |                    |
-| `lines`           | jsonb       | required                                                     | Variant, quantity and price at that moment                                                                           |                    |
-| `currency`        | text        | required                                                     | Currency                                                                                                             | ISO 4217           |
-| `subtotal_minor`  | bigint      | required, must be 0 or more                                  | Items total in cents                                                                                                 |                    |
-| `order_id`        | uuid        | unique, links to `orders`                                    | The order it became. At most one                                                                                     |                    |
-| `error`           | text        |                                                              | Why it failed                                                                                                        |                    |
-| `expires_at`      | timestamptz | required                                                     | After this the attempt closes and the customer starts again from the cart. A checkout holds no stock; the order does |                    |
-| `created_at`      | timestamptz |                                                              | When it was added                                                                                                    |                    |
+| Column            | Type        | Rule                                                         | Meaning                                                                                                              | Standard or source         |
+| ----------------- | ----------- | ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- | -------------------------- |
+| `id`              | uuid        | key                                                          | Internal ID                                                                                                          |                            |
+| `status`          | text        | one of `open`, `paid`, `failed`, `expired`, starts as `open` | Result so far                                                                                                        |                            |
+| `provider`        | text        | required, one of `shopify`, `practice`                       | Who takes the payment                                                                                                |                            |
+| `external_id`     | text        |                                                              | Their number for this cart                                                                                           | Shopify Cart `id`          |
+| `url`             | text        |                                                              | Where the customer pays                                                                                              | Shopify Cart `checkoutUrl` |
+| `idempotency_key` | text        | required, unique                                             | The same key twice does nothing, so a double click makes one checkout                                                |                            |
+| `lines`           | jsonb       | required                                                     | Variant, quantity and price at that moment                                                                           |                            |
+| `currency`        | text        | required                                                     | Currency                                                                                                             | ISO 4217                   |
+| `subtotal_minor`  | bigint      | required, must be 0 or more                                  | Items total in cents                                                                                                 |                            |
+| `order_id`        | uuid        | unique, links to `orders`                                    | The order it became. At most one                                                                                     |                            |
+| `error`           | text        |                                                              | Why it failed                                                                                                        |                            |
+| `expires_at`      | timestamptz | required                                                     | After this the attempt closes and the customer starts again from the cart. A checkout holds no stock; the order does |                            |
+| `created_at`      | timestamptz |                                                              | When it was added                                                                                                    |                            |
+
+#### `visitor_requests`
+
+Counts how often one visitor, or one email address, asked for something in an hour, so nobody can try order numbers or fill the shop with checkouts. Rows older than two days are deleted.
+
+| Column   | Type        | Rule                  | Meaning                                                  | Standard or source |
+| -------- | ----------- | --------------------- | -------------------------------------------------------- | ------------------ |
+| `bucket` | text        | key, with `hour`      | What was asked and a hash of who asked. No plain address |                    |
+| `hour`   | timestamptz | key, with `bucket`    | The hour that is counted                                 |                    |
+| `count`  | integer     | required, starts at 1 | Requests in that hour                                    |                    |
 
 #### `order_payments`
 

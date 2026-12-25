@@ -2,7 +2,7 @@
 const MONEY = "{ shopMoney { amount currencyCode } }";
 export const CHECK = `query Check { shop { name } locations(first: 50) { nodes { id name isActive } } }`;
 export const PRODUCT_SET = `mutation ProductSet($identifier: ProductSetIdentifiers, $input: ProductSetInput!) { productSet(synchronous: true, identifier: $identifier, input: $input) { product { id variants(first: 100) { nodes { id sku inventoryItem { id } } } } userErrors { field message } } }`;
-export const PUBLICATIONS = `query Publications { publications(first: 50) { nodes { id name } } }`;
+export const PUBLICATIONS = `query Publications { publications(first: 50) { nodes { id channels(first: 5) { nodes { name handle app { title handle } } } } } }`;
 export const PUBLISH = `mutation Publish($id: ID!, $input: [PublicationInput!]!) { publishablePublish(id: $id, input: $input) { userErrors { field message } } }`;
 export const COLLECTION = `query Collection($handle: String!) { collectionByIdentifier(identifier: { handle: $handle }) { id } }`;
 export const COLLECTION_CREATE = `mutation CollectionCreate($collection: CollectionCreateInput!) { collectionCreate(collection: $collection) { collection { id } userErrors { field message } } }`;
@@ -13,9 +13,11 @@ export const ORDER = `query Order($id: ID!) { order(id: $id) {
   id name createdAt updatedAt cancelledAt displayFinancialStatus currencyCode email phone
   subtotalPriceSet ${MONEY} totalDiscountsSet ${MONEY} totalShippingPriceSet ${MONEY} totalTaxSet ${MONEY} totalPriceSet ${MONEY} totalReceivedSet ${MONEY}
   customer { displayName defaultPhoneNumber { phoneNumber } }
+  customAttributes { key value } shippingLine { title }
+  billingAddress { name address1 address2 city provinceCode zip countryCodeV2 phone }
   shippingAddress { name address1 address2 city provinceCode zip countryCodeV2 phone }
   lineItems(first: 100) { nodes { id sku title variantTitle quantity currentQuantity originalUnitPriceSet ${MONEY} priceAfterAllDiscountsBeforeTaxesSet ${MONEY} taxLines { priceSet ${MONEY} } variant { id } } pageInfo { hasNextPage } }
-  transactions(first: 100) { kind status fees { amount { amount } } }
+  transactions(first: 100) { id kind status gateway processedAt errorCode amountSet ${MONEY} paymentDetails { ... on CardPaymentDetails { company } } fees { amount { amount } } }
   refunds(first: 100) { id createdAt totalRefundedSet ${MONEY} }
   returns(first: 50) { nodes { id status returnLineItems(first: 50) { nodes { ... on ReturnLineItem { quantity returnReasonNote fulfillmentLineItem { lineItem { id } } } } } } }
 } }`;

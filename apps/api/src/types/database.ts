@@ -77,6 +77,21 @@ export interface Tables {
     required: boolean;
     sort: number;
   };
+  checkouts: {
+    id: string;
+    status: string;
+    provider: string;
+    external_id: string | null;
+    url: string;
+    idempotency_key: string;
+    lines: Json;
+    currency: string;
+    subtotal_minor: number;
+    order_id: string | null;
+    error: string;
+    expires_at: Date;
+    created_at: Date;
+  };
   choice_lists: {
     id: string;
     list: string;
@@ -360,6 +375,26 @@ export interface Tables {
     cancelled: number;
     returned: number;
   };
+  order_links: {
+    id: string;
+    order_id: string;
+    token_hash: string;
+    expires_at: Date;
+    created_at: Date;
+  };
+  order_payments: {
+    id: string;
+    order_id: string;
+    provider: string;
+    external_id: string;
+    kind: string;
+    status: string;
+    currency: string;
+    amount_minor: number;
+    method: string;
+    message: string;
+    processed_at: Date;
+  };
   orders: {
     id: string;
     number: string;
@@ -388,6 +423,10 @@ export interface Tables {
     external_updated_at: Date | null;
     placed_at: Date;
     created_at: Date;
+    billing_address: Json;
+    shipping_method: string;
+    cancel_requested_at: Date | null;
+    cancel_reason: string;
   };
   outbox: {
     id: string;
@@ -947,6 +986,11 @@ export interface Tables {
     min_price_minor: number | null;
     packaging_cost_minor: number;
     safety_stock: number;
+  };
+  visitor_requests: {
+    bucket: string;
+    hour: Date;
+    count: number;
   };
   warehouses: {
     id: string;
