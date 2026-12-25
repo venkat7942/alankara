@@ -57,9 +57,7 @@ Purchase cost, full cost, regular price, sale price with dates, and lowest price
 ```mermaid
 stateDiagram-v2
   [*] --> Draft
-  Draft --> Approved: Approve
-  Approved --> Draft: Changed before publishing
-  Approved --> Published: Publish, or on its date
+  Draft --> Published: Approve & Publish, now or on its date
   Published --> Unpublished: Unpublish
   Unpublished --> Published: Publish again
   Published --> Archived: Archive
@@ -67,7 +65,7 @@ stateDiagram-v2
   Archived --> Draft: Restore
 ```
 
-- With one administrator, Review shows "Approve and publish" as one button. Both steps are written in the history.
+- With one administrator, Review shows "Approve & Publish" as one button. The history keeps two events: approved, and published.
 - Editing a published product changes its draft only. The page says "Unpublished changes" and has **Publish Changes**, Preview and Discard. Every published version is kept and can be restored. Stock is the exception: it is always live. Old orders keep their old price and name.
 - **Four different words on the website and in Admin.** Published: customers can see it. Purchasable: they can also buy it. Coming Soon: you chose to show it without selling it. Sold Out: nothing is free to sell.
 - A product is purchasable only when it is published, has a valid price, has stock free to sell and its checkout works. With Shopify that means the product is in step with Shopify. If any of these fails the buy button is gone, and Admin says why.

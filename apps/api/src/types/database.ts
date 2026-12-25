@@ -488,6 +488,7 @@ export interface Tables {
     compliance_notes: string;
     created_at: Date;
     updated_at: Date;
+    code: string | null;
     category_id: string | null;
     slug: string | null;
     display_name: string;

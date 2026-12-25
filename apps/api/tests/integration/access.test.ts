@@ -267,6 +267,13 @@ it("every API route that is not public or for suppliers names who may use it", (
     "POST /webhooks/shopify",
     "GET /jobs/frequent",
     "GET /jobs/daily",
+    "GET /site/shop",
+    "GET /site/home",
+    "GET /site/catalog",
+    "GET /site/products/:slug",
+    "GET /site/cards",
+    "GET /site/pages/:key",
+    "GET /site/sitemap",
   ]);
   expect(new Set(routes.map((r) => `${r.method} ${r.path}`)).size).toBe(routes.length);
 });

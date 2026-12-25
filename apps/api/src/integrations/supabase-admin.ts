@@ -64,3 +64,30 @@ export async function downloadUrls(paths: string[], seconds = 600): Promise<Reco
 export async function removeFile(path: string) {
   await files().remove([path]);
 }
+/** The bytes of a private file, for making smaller public copies on the server. */
+export async function readFile(path: string): Promise<Buffer | null> {
+  const { data, error } = await files().download(path);
+  return error || !data ? null : Buffer.from(await data.arrayBuffer());
+}
+const media = () => admin().storage.from("media");
+/** Puts a public copy of a photo where the website can load it. */
+export async function putPublic(path: string, body: Buffer): Promise<void> {
+  const { error } = await media().upload(path, body, {
+    contentType: "image/webp",
+    cacheControl: "31536000",
+    upsert: true,
+  });
+  if (error) throw unavailable("File storage");
+}
+export async function removePublic(paths: string[]) {
+  if (paths.length) await media().remove(paths);
+}
+export const publicUrl = (path: string) =>
+  path ? `${env().NEXT_PUBLIC_SUPABASE_URL.replace(/\/+$/, "")}/storage/v1/object/public/media/${path}` : "";
+/** A second, independent copy of a private file. */
+export async function copyFile(from: string, to: string, mime: string): Promise<boolean> {
+  const body = await readFile(from);
+  if (!body) return false;
+  const { error } = await files().upload(to, body, { contentType: mime });
+  return !error;
+}

@@ -67,6 +67,7 @@ create table public.category_fields (
 );
 create index on public.categories (parent_id);
 alter table public.products
+  add column code text unique,
   add column category_id uuid references public.categories(id),
   add column slug text unique,
   add column display_name text not null default '',
@@ -80,7 +81,7 @@ alter table public.products
   add column width_mm int not null default 0,
   add column height_mm int not null default 0,
   add column video_url text not null default '',
-  add column web_status text not null default 'draft' check (web_status in ('draft','approved','published','unpublished')),
+  add column web_status text not null default 'draft' check (web_status in ('draft','published','unpublished')),
   add column site_mode text not null default 'sell' check (site_mode in ('sell','coming_soon')),
   add column publish_at timestamptz,
   add column published_at timestamptz,
@@ -137,7 +138,7 @@ create table public.product_images (
   id uuid primary key default gen_random_uuid(),
   product_id uuid not null references public.products(id),
   variant_id uuid references public.variants(id),
-  document_id uuid not null unique references public.documents(id),
+  document_id uuid not null unique references public.documents(id) on delete cascade,
   alt text not null default '',
   sort int not null default 0,
   public_path text not null default '',
@@ -261,7 +262,7 @@ create schema site;
 create view site.products as
   select p.id, p.slug, b.data, b.version, p.published_at, p.created_at, p.featured, p.web_sort, p.sold_out
   from public.products p join public.publications b on b.entity_type = 'product' and b.entity_id = p.id::text and b.live
-  where p.web_status = 'published' and p.status = 'active';
+  where p.web_status = 'published' and p.status = 'active' and (p.publish_at is null or p.publish_at <= now());
 create view site.stock as
   select v.id as variant_id, v.product_id, v.active, greatest(0, coalesce(s.available, 0) - v.safety_stock)::int as free
   from public.variants v join site.products p on p.id = v.product_id
@@ -283,7 +284,7 @@ create view site.content as
   select entity_id as key, data, published_at from public.publications where entity_type = 'site' and live;
 create view site.redirects as select old_path, new_path from public.url_redirects;
 create view site.shop as
-  select name, email, phone, is_demo, settings -> 'lowStockAt' as low_stock_at, settings -> 'soldOut' as sold_out, settings -> 'returnDays' as return_days from public.businesses;
+  select name, email, phone, is_demo, (settings ->> 'lowStockAt')::int as low_stock_at, (settings ->> 'exactStock')::boolean as exact_stock, settings ->> 'soldOut' as sold_out, (settings ->> 'returnDays')::int as return_days from public.businesses;
 grant usage on schema site to storefront;
 grant select on all tables in schema site to storefront;
 

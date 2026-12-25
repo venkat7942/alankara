@@ -1,10 +1,12 @@
 import type { z } from "zod";
+import { catalogAnswers } from "./catalog";
+import { siteAnswers } from "./site";
 import { rows } from "./rows";
 import { me, staffAnswers } from "./staff";
 import { supplierAnswers } from "./supplier";
 
 /** The answer of every read, by path. The API checks against it, and the screens take their types from it. */
-export const answers = { "/me": me, ...staffAnswers, ...supplierAnswers };
+export const answers = { "/me": me, ...staffAnswers, ...supplierAnswers, ...catalogAnswers, ...siteAnswers };
 export type ReadPath = keyof typeof answers;
 export type Answer<P extends ReadPath> = z.output<(typeof answers)[P]>;
 /** One table row as the API shows it. */

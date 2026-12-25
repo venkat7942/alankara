@@ -56,7 +56,16 @@ export function route(
   return { method, path, access, summary, schema: schema ?? undefined, handler, response: written, ...extra };
 }
 /** Parts of the API that are for people, the scheduler or a provider, never for a key. */
-const NO_KEYS = ["staff", "settings", "api-clients", "password-resets", "integrations", "audit-events"];
+const NO_KEYS = [
+  "staff",
+  "settings",
+  "api-clients",
+  "password-resets",
+  "integrations",
+  "audit-events",
+  "config",
+  "site",
+];
 /** Letting people in, setting prices, and moving or approving money are a person's decisions. */
 const PEOPLE_ONLY = new Set([
   "POST /suppliers/invitations",
@@ -76,6 +85,11 @@ const PEOPLE_ONLY = new Set([
   "POST /orders/:id/cancel",
   "POST /orders/:id/refunds",
   "POST /parcels/:id/label",
+  "PUT /products/:id/variants",
+  "POST /products/:id/approve-and-publish",
+  "POST /products/:id/publish-changes",
+  "POST /products/:id/unpublish",
+  "POST /products/:id/archive",
 ]);
 export const keysMayUse = (r: Route) =>
   r.access !== "public" &&

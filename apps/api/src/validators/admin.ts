@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { settingsSchema } from "@alankara/shared/dto/settings";
+import { settingsChange } from "@alankara/shared/dto/settings";
 import { ROLES } from "@alankara/shared/types/actor";
 import {
   address,
@@ -26,7 +26,7 @@ export const business = z.object({
   phone: text(40),
   tax_id: text(60),
   address,
-  settings: settingsSchema,
+  settings: settingsChange,
 });
 export type BusinessInput = z.output<typeof business>;
 export const exchangeRate = z.object({ currency, rate_date: day, usd_per_unit: rate });

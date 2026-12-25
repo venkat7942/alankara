@@ -1,0 +1,183 @@
+import { z } from "zod";
+import { stamp } from "./rows";
+/** What a visitor of the website may see. Nothing here may name a cost, a supplier, a margin or an internal note. */
+const s = z.string(),
+  n = z.number(),
+  b = z.boolean();
+const value = z.union([s, n, b, z.array(s)]);
+export const siteImage = z.object({ path: s, alt: s, variant_id: s.nullable(), width: n, height: n });
+/** One published version of a product, as stored in `publications`. */
+export const siteVersion = z.object({
+  slug: s,
+  name: s,
+  short: s,
+  description: s,
+  category_id: s.nullable(),
+  brand: s,
+  origin: s,
+  care: s,
+  unit: s,
+  video: s,
+  details: z.record(s, value),
+  tags: z.array(s),
+  keywords: z.array(s),
+  badge: s,
+  featured: b,
+  mode: z.enum(["sell", "coming_soon"]),
+  images: z.array(siteImage),
+  variants: z.array(
+    z.object({
+      id: s,
+      sku: s,
+      title: s,
+      options: z.record(s, s),
+      price_minor: n.nullable(),
+      sale_price_minor: n.nullable(),
+      sale_from: s.nullable(),
+      sale_to: s.nullable(),
+      weight_g: n,
+    }),
+  ),
+  related: z.array(s),
+  meta_title: s,
+  meta_description: s,
+});
+export type SiteVersion = z.output<typeof siteVersion>;
+export type SiteImage = z.output<typeof siteImage>;
+
+const picture = z.object({ small: s, medium: s, large: s, alt: s, width: n, height: n, variant_id: s.nullable() });
+export const REASONS = ["ok", "coming_soon", "no_price", "sold_out", "no_checkout", "not_synced"] as const;
+const siteVariant = z.object({
+  id: s,
+  sku: s,
+  title: s,
+  options: z.record(s, s),
+  price_minor: n.nullable(),
+  /** The regular price, only while a sale runs. */
+  was_minor: n.nullable(),
+  buy: z.enum(REASONS),
+  /** Units left, only when few are left or the owner shows exact numbers. */
+  left: n.nullable(),
+  /** The most one order may take. */
+  most: n,
+});
+export const siteCard = z.object({
+  id: s,
+  slug: s,
+  name: s,
+  short: s,
+  badge: s,
+  image: picture.nullable(),
+  second_image: picture.nullable(),
+  from_minor: n.nullable(),
+  to_minor: n.nullable(),
+  was_minor: n.nullable(),
+  buy: z.enum(REASONS),
+  left: n.nullable(),
+  colors: z.array(z.object({ label: s, swatch: s })),
+  /** The only variant, so a card can add it to the cart. Null when an option must be chosen. */
+  variant_id: s.nullable(),
+});
+const crumb = z.object({ name: s, slug: s });
+export const siteProduct = z.object({
+  id: s,
+  slug: s,
+  name: s,
+  short: s,
+  description: s,
+  brand: s,
+  origin: s,
+  care: s,
+  unit: s,
+  video: s,
+  badge: s,
+  crumbs: z.array(crumb),
+  images: z.array(picture),
+  options: z.array(z.object({ key: s, label: s, choices: z.array(z.object({ value: s, label: s, swatch: s })) })),
+  facts: z.array(z.object({ key: s, label: s, text: s })),
+  size_chart: s,
+  variants: z.array(siteVariant),
+  collections: z.array(crumb),
+  related: z.array(siteCard),
+  meta_title: s,
+  meta_description: s,
+  published_at: stamp.nullable(),
+});
+const link = z.object({ label: s, link: s });
+const category = z.object({
+  id: s,
+  parent_id: s.nullable(),
+  name: s,
+  name_local: s,
+  slug: s,
+  description: s,
+  image: s,
+  featured: b,
+  products: n,
+});
+const collection = z.object({ id: s, name: s, slug: s, description: s, image: s, featured: b, products: n });
+export const SORTS = ["featured", "newest", "price_up", "price_down", "name", "name_down", "discount"] as const;
+export type Sort = (typeof SORTS)[number];
+export const homeSection = z.object({
+  id: s,
+  kind: z.enum(["banner", "categories", "collection", "featured", "text"]),
+  title: s.default(""),
+  text: s.default(""),
+  button: s.default(""),
+  link: s.default(""),
+  image: s.default(""),
+  collection: s.default(""),
+  hidden: b.default(false),
+});
+export const siteAnswers = {
+  "/site/shop": z.object({
+    name: s,
+    email: s,
+    phone: s,
+    practice: b,
+    checkout: z.enum(["practice", "shopify"]).nullable(),
+    assistant: b,
+    announcement: z.object({ text: s, link: s }).nullable(),
+    navigation: z.array(link),
+    footer: z.object({ text: s, links: z.array(link), social: z.array(link) }),
+    pages: z.array(s),
+    categories: z.array(category),
+    collections: z.array(collection),
+  }),
+  "/site/home": z.object({
+    sections: z.array(homeSection.extend({ products: z.array(siteCard) })),
+  }),
+  "/site/catalog": z.object({
+    products: z.array(siteCard),
+    total: n,
+    page: n,
+    pages: n,
+    title: s,
+    title_local: s,
+    description: s,
+    crumbs: z.array(crumb),
+    price: z.object({ min: n, max: n }).nullable(),
+    in_stock: n,
+    on_sale: n,
+    subcategories: z.array(z.object({ slug: s, name: s, count: n })),
+    filters: z.array(
+      z.object({
+        key: s,
+        label: s,
+        choices: z.array(z.object({ value: s, label: s, swatch: s, count: n, chosen: b })),
+      }),
+    ),
+  }),
+  "/site/products/:slug": z.union([siteProduct, z.object({ moved_to: s })]),
+  "/site/pages/:key": z.object({ key: s, title: s, body: s, published_at: stamp }),
+  "/site/cards": z.array(siteCard),
+  "/site/sitemap": z.object({
+    products: z.array(z.object({ slug: s, updated: stamp })),
+    categories: z.array(s),
+    collections: z.array(s),
+    pages: z.array(s),
+  }),
+};
+export type SiteCard = z.output<typeof siteCard>;
+export type SiteProduct = z.output<typeof siteProduct>;
+export type SiteVariant = z.output<typeof siteVariant>;

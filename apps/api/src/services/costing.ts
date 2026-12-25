@@ -1,5 +1,6 @@
 import * as base from "@/repositories/base";
 import * as purchasing from "@/repositories/purchasing";
+import * as catalog from "@/repositories/catalog";
 import * as stock from "@/repositories/stock";
 import { read, write, type Tx } from "@/repositories/db";
 import type { Actor } from "@alankara/shared/types/actor";
@@ -177,31 +178,51 @@ export function setPrice(actor: Actor, variantId: string, input: { price_minor: 
   requireRole(actor, "sales");
   return write(actor, async (tx) => {
     const v = await base.lock(tx, "variants", variantId);
-    const e = await evaluate(tx, variantId, { price_minor: input.price_minor });
-    await base.update(tx, "variants", variantId, { price_minor: input.price_minor });
-    await base.insert(tx, "price_history", {
-      variant_id: variantId,
-      price_minor: input.price_minor,
-      currency: v.price_currency,
-      landed_cost_minor: e?.landed_cost_minor ?? null,
-      cost_status: e?.cost_status ?? null,
-      contribution_minor: e?.result.contributionMinor ?? null,
-      contribution_margin_bp: e?.result.contributionMarginBp ?? null,
-      inputs: e?.inputs ?? {},
-      set_by: actor.userId,
-    });
-    await audit(tx, actor, "price.changed", "product", v.product_id, {
-      sku: v.sku,
-      before_minor: v.price_minor,
-      after_minor: input.price_minor,
-      reason: input.reason,
-    });
-    if (
-      await base.find(tx, "integration_mappings", { provider: "shopify", entity: "product", internal_id: v.product_id })
-    )
-      await queue(tx, "shopify", "product.publish", `product:${v.product_id}:${crypto.randomUUID()}`, {
-        product_id: v.product_id,
-      });
+    const e = await recordPrice(tx, actor, v, input);
+    await resync(tx, v.product_id);
     return { variant_id: variantId, price_minor: input.price_minor, ...e };
   });
+}
+/** The one way a selling price changes: checked against the lowest price, kept in the history and audited. */
+export async function recordPrice(
+  tx: Tx,
+  actor: Actor,
+  v: base.Row<"variants">,
+  input: { price_minor: number; reason: string },
+) {
+  if (v.min_price_minor && input.price_minor < v.min_price_minor && !input.reason)
+    throw invalid(`This is below your lowest price for ${v.sku}. Write the reason, or raise the price.`);
+  const e = await evaluate(tx, v.id, { price_minor: input.price_minor });
+  await base.update(tx, "variants", v.id, { price_minor: input.price_minor });
+  await base.insert(tx, "price_history", {
+    variant_id: v.id,
+    price_minor: input.price_minor,
+    currency: v.price_currency,
+    landed_cost_minor: e?.landed_cost_minor ?? null,
+    cost_status: e?.cost_status ?? null,
+    contribution_minor: e?.result.contributionMinor ?? null,
+    contribution_margin_bp: e?.result.contributionMarginBp ?? null,
+    inputs: e?.inputs ?? {},
+    reason: input.reason,
+    set_by: actor.userId,
+  });
+  await audit(tx, actor, "price.changed", "product", v.product_id, {
+    sku: v.sku,
+    before_minor: v.price_minor,
+    after_minor: input.price_minor,
+    reason: input.reason,
+  });
+  return e;
+}
+/** Keeps Shopify in step. A product with published versions waits for Publish Changes instead. */
+export async function resync(tx: Tx, productId: string) {
+  const linked = await base.find(tx, "integration_mappings", {
+    provider: "shopify",
+    entity: "product",
+    internal_id: productId,
+  });
+  if (linked && !(await catalog.live(tx, "product", productId)))
+    await queue(tx, "shopify", "product.publish", `product:${productId}:${crypto.randomUUID()}`, {
+      product_id: productId,
+    });
 }

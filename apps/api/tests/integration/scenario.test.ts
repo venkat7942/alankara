@@ -429,6 +429,8 @@ it("29 every read answers in its stated shape, with the whole story in the datab
     "/supplier-bills/:id": billId,
     "/products/:id": variant.product_id,
     "/orders/:id": orderId,
+    "/collections/:id": await id("collections"),
+    ...Object.fromEntries(["draft", "versions", "preview"].map((x) => [`/products/:id/${x}`, variant.product_id])),
   };
   const same: Record<string, string> = {
     products: "proposals",
@@ -439,7 +441,7 @@ it("29 every read answers in its stated shape, with the whole story in the datab
     if (r.access === "public") continue;
     const name = r.path.split("/")[2]!,
       staffPath = r.path.startsWith("/supplier/") ? `/${same[name] ?? name}/:id` : r.path;
-    const path = r.path.replace(":id", record[staffPath] ?? "");
+    const path = r.path.replace(":id", record[staffPath] ?? "").replace(":entity", "product");
     const answer = await get(r.access === "supplier" ? supplier : w.boss, path);
     expect(answer.status, path).toBe(200);
   }

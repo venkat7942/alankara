@@ -536,6 +536,11 @@ export class Providers {
           this.files.set(key("/storage/v1/object/"), { body, type: String(q.headers["content-type"] ?? "") });
           return send({ Id: "1", Key: key("/storage/v1/object/") });
         }
+        const direct = /^\/storage\/v1\/object\/documents\/(.+)$/.exec(path);
+        if (direct && q.method === "POST") {
+          this.files.set(decodeURIComponent(direct[1]!), { body, type: String(q.headers["content-type"] ?? "") });
+          return send({ Id: "1", Key: `documents/${direct[1]}` });
+        }
         const read = /^\/storage\/v1\/object\/(?:public\/(media\/.+)|(?:authenticated\/)?documents\/(.+))$/.exec(path);
         if (read && q.method === "GET") {
           const f = this.files.get(decodeURIComponent(read[1] ?? read[2]!));

@@ -488,6 +488,7 @@ export const rows = {
     compliance_notes: z.string(),
     created_at: stamp,
     updated_at: stamp,
+    code: z.string().nullable(),
     category_id: z.string().nullable(),
     slug: z.string().nullable(),
     display_name: z.string(),

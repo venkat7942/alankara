@@ -7,7 +7,8 @@ import { ask, read, write } from "@/repositories/db";
 import type { BusinessInput, ProductInput, VariantInput } from "@/validators/admin";
 import { ROLES, SYSTEM, type Actor, type Role } from "@alankara/shared/types/actor";
 import { conflict, forbidden, invalid, notFound } from "@/utilities/errors";
-import { audit, business, email, queue, requireOwnerOr, requireRole, requireStaff, today } from "./common";
+import { resync } from "./costing";
+import { audit, business, email, requireOwnerOr, requireRole, requireStaff, today } from "./common";
 
 /** API clients have a hidden user with an address that cannot exist. It is no person: nobody edits it as staff. */
 export const CLIENT_EMAILS = "@api.invalid";
@@ -27,8 +28,9 @@ export function saveBusiness(actor: Actor, input: BusinessInput) {
   return write(actor, async (tx) => {
     const before = await business(tx);
     const { settings, ...profile } = input;
-    await common.setBusiness(tx, { ...profile, settings: settingsSchema.parse(settings) });
-    await audit(tx, actor, "settings.changed", "business", before.id, { before: before.settings, after: settings });
+    const after = settingsSchema.parse({ ...before.settings, ...settings });
+    await common.setBusiness(tx, { ...profile, settings: after });
+    await audit(tx, actor, "settings.changed", "business", before.id, { before: before.settings, after });
     return { ok: true };
   });
 }
@@ -154,11 +156,7 @@ export function saveProduct(actor: Actor, id: string | null, input: ProductInput
       status: row.status,
       compliance: row.compliance_status,
     });
-    if (
-      id &&
-      (await base.find(tx, "integration_mappings", { provider: "shopify", entity: "product", internal_id: id }))
-    )
-      await queue(tx, "shopify", "product.publish", `product:${id}:${crypto.randomUUID()}`, { product_id: id });
+    if (id) await resync(tx, id);
     return row;
   });
 }

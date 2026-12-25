@@ -576,7 +576,7 @@ Business profile and rules.
 
 Access: admin.
 
-Body: `{ name: string, legal_name?: string, email?: string or email, phone?: string, tax_id?: string, address?: { line1?: string, line2?: string, city?: string, state?: string, postal_code?: string, country?: string }, settings: { matchQuantityToleranceBp?: integer, matchPriceToleranceBp?: integer, matchAmountToleranceMinor?: integer, targetMarginBp?: integer, channelFeeBp?: integer, channelFeeFixedMinor?: integer, domesticShippingMinor?: integer, separateApprover?: boolean, customerEmails?: "shopify" or "alankara", agingDays?: integer } }`
+Body: `{ name: string, legal_name?: string, email?: string or email, phone?: string, tax_id?: string, address?: { line1?: string, line2?: string, city?: string, state?: string, postal_code?: string, country?: string }, settings: { matchQuantityToleranceBp?: integer, matchPriceToleranceBp?: integer, matchAmountToleranceMinor?: integer, targetMarginBp?: integer, channelFeeBp?: integer, channelFeeFixedMinor?: integer, domesticShippingMinor?: integer, separateApprover?: boolean, customerEmails?: "shopify" or "alankara", agingDays?: integer, lowStockAt?: integer, exactStock?: boolean, soldOut?: "show" or "hide", returnDays?: integer or null, assistantDays?: integer, assistantMonthlyTokens?: integer or null } }`
 
 ## POST /settings/exchange-rates
 
@@ -1007,3 +1007,317 @@ Access: admin.
 This description, as an OpenAPI file.
 
 Access: Any staff. Key: any valid key.
+
+## GET /config/statuses
+
+Status words and colors, with every status that exists.
+
+Access: Any staff.
+
+## GET /config/:entity
+
+Fields, choices and layouts of products, suppliers, purchase_orders or shipments.
+
+Access: Any staff.
+
+## POST /config/fields
+
+Add a field.
+
+Access: admin, admin.
+
+Body: `{ entity: "product" or "supplier" or "purchase_order" or "shipment", key?: string, label: string, help?: string, kind: "choice" or "multi_choice" or "text" or "long_text" or "number" or "date" or "yes_no", unit?: string, required?: boolean, default_value?: string or number or boolean or list of string or null, makes_variants?: boolean, all_categories?: boolean, show_if?: { field?: string, in?: list of string }, show_as_filter?: boolean, show_on_site?: boolean, show_in_list?: boolean, section?: string, active?: boolean, categories?: list of { category_id: uuid, required?: boolean } }`
+
+## PUT /config/fields/:id
+
+Change a field. Its key never changes.
+
+Access: admin, admin.
+
+Body: `{ entity: "product" or "supplier" or "purchase_order" or "shipment", key?: string, label: string, help?: string, kind: "choice" or "multi_choice" or "text" or "long_text" or "number" or "date" or "yes_no", unit?: string, required?: boolean, default_value?: string or number or boolean or list of string or null, makes_variants?: boolean, all_categories?: boolean, show_if?: { field?: string, in?: list of string }, show_as_filter?: boolean, show_on_site?: boolean, show_in_list?: boolean, section?: string, active?: boolean, categories?: list of { category_id: uuid, required?: boolean } }`
+
+## POST /config/fields/order
+
+Put fields in this order.
+
+Access: admin, admin.
+
+Body: `{ ids: list of uuid }`
+
+## POST /config/fields/:id/choices
+
+Add a choice.
+
+Access: admin, admin.
+
+Body: `{ label: string, group_value?: string, swatch?: string, active?: boolean }`
+
+## PUT /config/fields/:id/choices/:choice_id
+
+Rename a choice, or switch it off.
+
+Access: admin, admin.
+
+Body: `{ label: string, group_value?: string, swatch?: string, active?: boolean }`
+
+## POST /config/choices/order
+
+Put choices in this order.
+
+Access: admin, admin.
+
+Body: `{ ids: list of uuid }`
+
+## PUT /config/layouts
+
+Arrange a form, a list or the related lists.
+
+Access: admin, admin.
+
+Body: `{ entity: "product" or "supplier" or "purchase_order" or "shipment", kind: "form" or "list" or "related", items: list of { key: string, hidden?: boolean } }`
+
+## PUT /config/status-labels
+
+Give a status your own word and color.
+
+Access: admin, admin.
+
+Body: `{ entity: string, status: string, label?: string, tone?: "plain" or "wait" or "move" or "done" or "stop" }`
+
+## GET /categories
+
+All categories with their number of products.
+
+Access: Any staff. Key: scope `categories:read`.
+
+## POST /categories
+
+Add a category.
+
+Access: admin, sales. Key: scope `categories:write`.
+
+Body: `{ parent_id?: uuid or null, name: string, name_local?: string, slug?: string, description?: string, sku_prefix?: string, hs_code?: string, google_category?: string, shopify_category_id?: string, show_on_site?: boolean, featured?: boolean, active?: boolean }`
+
+## PUT /categories/:id
+
+Change a category.
+
+Access: admin, sales. Key: scope `categories:write`.
+
+Body: `{ parent_id?: uuid or null, name: string, name_local?: string, slug?: string, description?: string, sku_prefix?: string, hs_code?: string, google_category?: string, shopify_category_id?: string, show_on_site?: boolean, featured?: boolean, active?: boolean }`
+
+## POST /categories/order
+
+Put categories in this order.
+
+Access: admin, admin. Key: scope `categories:write`.
+
+Body: `{ ids: list of uuid }`
+
+## GET /collections
+
+All collections.
+
+Access: Any staff. Key: scope `collections:read`.
+
+## GET /collections/:id
+
+One collection with its products.
+
+Access: Any staff. Key: scope `collections:read`.
+
+## POST /collections
+
+Add a collection.
+
+Access: admin, sales. Key: scope `collections:write`.
+
+Body: `{ name: string, slug?: string, description?: string, kind?: "manual" or "rule", rule?: { newer_than_days?: integer, max_price_minor?: integer, min_price_minor?: integer, on_sale?: boolean }, visible_from?: date-time or null, visible_to?: date-time or null, show_on_site?: boolean, featured?: boolean, product_ids?: list of uuid }`
+
+## PUT /collections/:id
+
+Change a collection.
+
+Access: admin, sales. Key: scope `collections:write`.
+
+Body: `{ name: string, slug?: string, description?: string, kind?: "manual" or "rule", rule?: { newer_than_days?: integer, max_price_minor?: integer, min_price_minor?: integer, on_sale?: boolean }, visible_from?: date-time or null, visible_to?: date-time or null, show_on_site?: boolean, featured?: boolean, product_ids?: list of uuid }`
+
+## POST /collections/order
+
+Put collections in this order.
+
+Access: admin, admin. Key: scope `collections:write`.
+
+Body: `{ ids: list of uuid }`
+
+## POST /products/drafts
+
+Start a product draft. A name is enough.
+
+Access: admin, sales, procurement. Key: scope `products:write`.
+
+Body: `{ name: string, category_id?: uuid or null }`
+
+## GET /products/:id/draft
+
+The draft with its variants, photos, steps and checklist.
+
+Access: Any staff. Key: scope `products:read`.
+
+## PUT /products/:id/draft
+
+Save any part of the draft. Customers do not see it yet.
+
+Access: admin, sales, procurement. Key: scope `products:write`.
+
+Body: `{ name?: string, category_id?: uuid or null, slug?: string, display_name?: string, short_description?: string, description?: string, brand?: string, origin_country?: string, hs_code?: string, care_instructions?: string, tags?: list of string, search_keywords?: list of string, unit?: string, length_mm?: integer, width_mm?: integer, height_mm?: integer, video_url?: string or uri, compliance_status?: "pending" or "cleared" or "blocked", compliance_notes?: string, site_mode?: "sell" or "coming_soon", publish_at?: date-time or null, featured?: boolean, badge?: string, web_sort?: integer, meta_title?: string, meta_description?: string, sold_out?: "default" or "show" or "hide", default_supplier_id?: uuid or null, details?: object, collection_ids?: list of uuid, related_ids?: list of uuid, expected_updated_at?: date-time }`
+
+## POST /products/:id/copies
+
+Copy a product, without SKU, barcode, stock, orders or published state.
+
+Access: admin, sales, procurement. Key: scope `products:write`.
+
+Body: `{ name: string }`
+
+## POST /products/:id/variants/generate
+
+Make the variants for these options.
+
+Access: admin, sales, procurement. Key: scope `products:write`.
+
+Body: `{ combinations: list of object }`
+
+## PUT /products/:id/variants
+
+Change several variants at once.
+
+Access: admin, sales, procurement, warehouse.
+
+Body: `{ variants: list of { id: uuid, sku?: string, barcode?: string or null, weight_g?: integer, active?: boolean, reorder_level?: integer, reorder_quantity?: integer, safety_stock?: integer, packaging_cost_minor?: integer, price_minor?: integer, sale_price_minor?: integer or null, sale_from?: date-time or null, sale_to?: date-time or null, min_price_minor?: integer or null, price_reason?: string } }`
+
+## DELETE /products/:id/variants/:variant_id
+
+Remove a variant that nothing refers to.
+
+Access: admin, sales, procurement. Key: scope `products:write`.
+
+## PUT /products/:id/images
+
+Order and describe the photos.
+
+Access: admin, sales, procurement. Key: scope `products:write`.
+
+Body: `{ images: list of { document_id: uuid, alt?: string, variant_id?: uuid or null } }`
+
+## POST /products/:id/opening-stock
+
+Enter stock from before this app.
+
+Access: admin, warehouse. Key: scope `products:write`.
+
+Body: `{ idempotency_key: string, bin_id: uuid, in_books: boolean, lines: list of { variant_id: uuid, quantity: integer, unit_cost_minor: integer } }`
+
+## POST /products/:id/approve-and-publish
+
+Approve the draft and show it on the website.
+
+Access: admin, sales.
+
+Body: `{ mode: "sell" or "coming_soon", note?: string }`
+
+## POST /products/:id/publish-changes
+
+Show the changed draft on the website.
+
+Access: admin, sales.
+
+Body: `{ note?: string }`
+
+## POST /products/:id/discard-changes
+
+Go back to the published version.
+
+Access: admin, sales. Key: scope `products:write`.
+
+## GET /products/:id/versions
+
+Every published version.
+
+Access: Any staff. Key: scope `products:read`.
+
+## POST /products/:id/versions/:version/restore
+
+Put an earlier version into the draft.
+
+Access: admin, sales. Key: scope `products:write`.
+
+## POST /products/:id/unpublish
+
+Take the product off the website.
+
+Access: admin, sales.
+
+Body: `{ note?: string }`
+
+## POST /products/:id/archive
+
+Archive the product. Orders and history stay.
+
+Access: admin, sales.
+
+Body: `{ note?: string }`
+
+## POST /products/:id/unarchive
+
+Bring an archived product back as a draft.
+
+Access: admin, sales. Key: scope `products:write`.
+
+## GET /products/:id/preview
+
+The product page as customers would see it.
+
+Access: Any staff. Key: scope `products:read`.
+
+## GET /site/shop
+
+Name, menu, announcement, categories and collections of the website.
+
+Access: Anyone.
+
+## GET /site/home
+
+The sections of the home page.
+
+Access: Anyone.
+
+## GET /site/catalog
+
+Published products. Filter with q, category, collection, min, max, stock=1, sale=1, sort, page and f.<field>=a,b.
+
+Access: Anyone.
+
+## GET /site/products/:slug
+
+One published product by its web address.
+
+Access: Anyone.
+
+## GET /site/cards
+
+Published products by id, separated by commas.
+
+Access: Anyone.
+
+## GET /site/pages/:key
+
+A published page, such as about or shipping.
+
+Access: Anyone.
+
+## GET /site/sitemap
+
+Every address for search engines.
+
+Access: Anyone.

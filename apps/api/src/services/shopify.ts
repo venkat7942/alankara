@@ -3,13 +3,17 @@ import { shopify, verifyWebhook } from "@/integrations/shopify/adapter";
 import { downloadUrls } from "@/integrations/supabase-admin";
 import { ProviderError } from "@/integrations/types";
 import * as base from "@/repositories/base";
+import * as catalog from "@/repositories/catalog";
 import * as integration from "@/repositories/integration";
 import * as stock from "@/repositories/stock";
-import { read, write } from "@/repositories/db";
+import { read, write, type Tx } from "@/repositories/db";
+import type { SiteVersion } from "@alankara/shared/dto/site";
 import { SYSTEM, type Actor } from "@alankara/shared/types/actor";
 import { AppError, conflict, invalid } from "@/utilities/errors";
 import { toDecimal } from "@/utilities/money";
 import { audit, defaultWarehouse, queue, recordFinancial, requireRole } from "./common";
+import { optionWords } from "./products";
+import { priceNow } from "./site-search";
 import { completeRefund, syncChannelOrder } from "./orders";
 
 const mapping = (entity: string, internalId: string) =>
@@ -66,23 +70,44 @@ export function requestPublish(actor: Actor, productId: string) {
     return { queued: true };
   });
 }
+/** What may be sold: on the shelf, minus held for orders, minus the units you keep back. */
+async function freeToSell(tx: Tx, variantId: string, warehouseId: string) {
+  const v = await base.find(tx, "variants", { id: variantId });
+  return Math.max(0, (await stock.availableTotal(tx, variantId, warehouseId)) - (v?.safety_stock ?? 0));
+}
 async function publishNow(productId: string): Promise<string> {
   const d = await read(SYSTEM, async (tx) => {
     const p = (await base.find(tx, "products", { id: productId }))!;
-    const variants = await base.list(tx, "variants", { product_id: productId, active: true }, "sku");
+    const live = await catalog.live(tx, "product", productId),
+      site = live?.data as SiteVersion | undefined,
+      fields = site ? await catalog.fields(tx, "product") : [];
+    // A product with published versions goes to Shopify as customers see it, never as its unfinished draft.
+    const variants = (await base.list(tx, "variants", { product_id: productId, active: true }, "sku")).flatMap((v) => {
+      if (!site) return [v];
+      const shown = site.variants.find((x) => x.id === v.id);
+      if (!shown?.price_minor) return [];
+      return [
+        {
+          ...v,
+          title: shown.title,
+          attributes: optionWords(shown.options, fields),
+          price_minor: priceNow(shown).price,
+          weight_g: shown.weight_g,
+        },
+      ];
+    });
     const warehouse = await defaultWarehouse(tx);
     const link = async (entity: string, id: string) =>
       base.find(tx, "integration_mappings", { provider: "shopify", entity, internal_id: id });
     const location = await link("location", warehouse.id);
     if (!location) throw new ProviderError("Link your warehouse to a Shopify location first.", false);
-    const images = await base.list(
-      tx,
-      "documents",
-      { owner_type: "product", owner_id: productId, kind: "photo", uploaded: true },
-      "sort",
-    );
+    const images = await catalog.photos(tx, productId);
+    const hidden = site && (p.web_status !== "published" || site.mode === "coming_soon");
     return {
-      p,
+      p: site
+        ? { ...p, name: site.name, description: site.description, brand: site.brand, origin_country: site.origin }
+        : p,
+      hidden: Boolean(hidden),
       product: await link("product", productId),
       location: location.external_id,
       images,
@@ -90,13 +115,13 @@ async function publishNow(productId: string): Promise<string> {
         variants.map(async (v) => ({
           v,
           link: await link("variant", v.id),
-          available: await stock.availableTotal(tx, v.id, warehouse.id),
+          available: await freeToSell(tx, v.id, warehouse.id),
         })),
       ),
     };
   });
   // Photos are sent only when the set changed, because Shopify would otherwise import them again.
-  const fingerprint = d.images.map((i) => i.id).join(",");
+  const fingerprint = d.images.map((i) => i.document_id).join(",");
   const urls =
     fingerprint !== (d.product?.data.images ?? "")
       ? await downloadUrls(
@@ -112,18 +137,18 @@ async function publishNow(productId: string): Promise<string> {
     brand: d.p.brand,
     origin: d.p.origin_country,
     hsCode: d.p.hs_code,
-    status: d.p.status === "archived" ? "ARCHIVED" : "ACTIVE",
+    status: d.p.status === "archived" || d.hidden ? "ARCHIVED" : "ACTIVE",
     locationId: d.location,
     images:
       urls && d.images.length
-        ? d.images.filter((i) => urls[i.path]).map((i) => ({ url: urls[i.path]!, alt: d.p.name }))
+        ? d.images.filter((i) => urls[i.path]).map((i) => ({ url: urls[i.path]!, alt: i.alt || d.p.name }))
         : null,
     variants: d.variants.map(({ v, link, available }) => ({
       id: v.id,
       externalId: link?.external_id ?? null,
       sku: v.sku,
       barcode: v.barcode,
-      attributes: v.attributes,
+      attributes: v.attributes as Record<string, string>,
       title: v.title,
       price: toDecimal(v.price_minor!),
       weightGrams: v.weight_g,
@@ -160,7 +185,7 @@ async function pushInventory(variantId: string, key: string): Promise<string> {
   const warehouse = await read(SYSTEM, defaultWarehouse);
   const location = await mapping("location", warehouse.id);
   if (!location) throw new ProviderError("Link your warehouse to a Shopify location first.", false);
-  const wanted = () => read(SYSTEM, async (tx) => Math.max(0, await stock.availableTotal(tx, variantId, warehouse.id)));
+  const wanted = () => read(SYSTEM, async (tx) => freeToSell(tx, variantId, warehouse.id));
   for (let attempt = 0; attempt < 3; attempt++) {
     let actual = await shopify.getAvailable(item.external_id, location.external_id);
     if (actual !== null && actual !== item.data.last_known && actual !== (await wanted())) {
@@ -380,7 +405,7 @@ export async function reconcileInventory() {
   const different: { sku: string; shopify: number | null; alankara: number }[] = [];
   for (const r of rows) {
     const theirs = await shopify.getAvailable(r.external_id, location.external_id);
-    const ours = Math.max(0, await read(SYSTEM, (tx) => stock.availableTotal(tx, r.variant_id, warehouse.id)));
+    const ours = await read(SYSTEM, (tx) => freeToSell(tx, r.variant_id, warehouse.id));
     if (theirs === ours) continue;
     different.push({ sku: r.sku, shopify: theirs, alankara: ours });
     await write(SYSTEM, (tx) =>

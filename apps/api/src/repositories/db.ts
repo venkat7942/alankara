@@ -37,3 +37,10 @@ export function read<T>(actor: Actor, fn: (tx: Tx) => Promise<T>): Promise<T> {
     return fn(tx as Tx);
   }) as Promise<T>;
 }
+/** Runs a read for a visitor of the website. This role can read the `site` views and nothing else. */
+export function readPublic<T>(fn: (tx: Tx) => Promise<T>): Promise<T> {
+  return database().begin("read only", async (tx) => {
+    await tx`select set_config('role', 'storefront', true)`;
+    return fn(tx as Tx);
+  }) as Promise<T>;
+}
