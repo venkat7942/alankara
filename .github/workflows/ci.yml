@@ -56,7 +56,10 @@ jobs:
           expect "the API answers" 200 "$(code "$API/api/v1/health")"
           expect "orders need a key" 401 "$(code "$API/api/v1/orders")"
           expect "scheduler refuses strangers" 401 "$(code "$API/api/v1/jobs/daily")"
-          expect "forged Shopify message refused" 401 "$(code -X POST -H 'content-type: application/json' -d '{}' "$API/api/v1/webhooks/shopify")"
+          # 401 with a store connected. Before that every Shopify message is refused, with 503 and this reason.
+          forged="$(curl -s -w ' %{http_code}' -X POST -H 'content-type: application/json' -d '{}' "$API/api/v1/webhooks/shopify")"
+          echo "forged Shopify message: $forged"
+          case "$forged" in *" 401" | *'"not_connected"'*" 503") ;; *) exit 1 ;; esac
   # Waits for the API, so the screens never ask for something the live API does not have yet.
   web:
     needs: api
