@@ -341,3 +341,85 @@ it("only the right people change these", async () => {
   ] as const)
     expect((await call(who, method, path, body)).status, path).toBe(403);
 });
+
+it("keeps website changes private until they are published, and can go back", async () => {
+  const [b] = await w.sql`select id from businesses`,
+    body = await sharp({ create: { width: 900, height: 600, channels: 3, background: "#a03" } })
+      .jpeg()
+      .toBuffer(),
+    path = `internal/${crypto.randomUUID()}.jpg`;
+  w.providers.files.set(path, { body, type: "image/jpeg" });
+  const [doc] =
+    await w.sql`insert into documents (owner_type, owner_id, kind, filename, mime, size_bytes, path, uploaded) values ('site', ${b!.id}, 'photo', 'hero.jpg', 'image/jpeg', ${body.length}, ${path}, true) returning id`;
+  const guest = async (p: string) => (await call(null, "GET", p)).data;
+  const banner = (title: string, more = {}) => ({
+    data: {
+      sections: [
+        { id: "hero", kind: "banner", title, image: `site/${doc!.id}`, button: "Look", link: "/shop", ...more },
+      ],
+    },
+  });
+  const state = async (key: string) =>
+    (await boss("GET", "/website")).parts.find((p: { key: string }) => p.key === key).state;
+
+  await boss("PUT", "/website/home", banner("First"));
+  expect((await guest("/site/home")).sections).toEqual([]);
+  expect((await boss("GET", "/website/preview")).sections[0]).toMatchObject({ title: "First" });
+  await boss("POST", "/website/publish", { keys: ["home"], note: "" });
+  const first = (await guest("/site/home")).sections[0];
+  expect(first).toMatchObject({ title: "First", image: expect.stringContaining(`media/site/${doc!.id}-1600.webp`) });
+  expect(await state("home")).toBe("published");
+  // Opening and saving without a change is not a change, and publishing it again adds no version.
+  expect((await boss("POST", "/website/publish", { keys: ["home"], note: "" })).repeated).toBe(true);
+
+  await boss("PUT", "/website/home", banner("Second"));
+  expect(await state("home")).toBe("edited");
+  expect((await guest("/site/home")).sections[0].title).toBe("First");
+  await boss("POST", "/website/publish", { keys: ["home"], note: "" });
+  await boss("POST", "/website/home/versions/1/restore");
+  expect((await guest("/site/home")).sections[0].title).toBe("Second");
+  await boss("POST", "/website/home/discard-changes");
+  expect(await state("home")).toBe("published");
+
+  // A link that leads nowhere, or a script, never reaches a customer.
+  await boss("PUT", "/website/home", banner("Third", { link: "/collections/no-such" }));
+  const dead = await call(w.boss, "POST", "/website/publish", { keys: ["home"], note: "" });
+  expect(dead.status).toBe(422);
+  expect(dead.error.details[0].path).toBe("sections.0.link");
+  expect((await call(w.boss, "PUT", "/website/home", banner("X", { link: "javascript:alert(1)" }))).status).toBe(422);
+  expect((await call(w.boss, "PUT", "/website/home", banner("X", { link: "//evil.example" }))).status).toBe(422);
+  expect((await call(null, "GET", "/website")).status).toBe(401);
+});
+it("shows an announcement only in its time, and a page only once it has text", async () => {
+  const save = async (from: string | null, to: string | null) => {
+    await boss("PUT", "/website/announcement", { data: { text: "Free shipping", link: "", from, to, hidden: false } });
+    await boss("POST", "/website/publish", { keys: ["announcement"], note: "" });
+    return (await call(null, "GET", "/site/shop")).data.announcement;
+  };
+  const day = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString();
+  expect(await save(day(-1), day(1))).toMatchObject({ text: "Free shipping" });
+  expect(await save(day(1), day(2))).toBeNull();
+  expect(await save(day(-2), day(-1))).toBeNull();
+  await boss("POST", "/website/publish", { keys: ["about", "footer"], note: "" });
+  const links = async () =>
+    (await call(null, "GET", "/site/shop")).data.footer.links.map((l: { link: string }) => l.link);
+  expect(await links()).not.toContain("/pages/about");
+  expect((await call(null, "GET", "/site/pages/about")).status).toBe(404);
+  await boss("PUT", "/website/about", { data: { title: "About us", body: "We work with weavers." } });
+  await boss("POST", "/website/publish", { keys: ["about"], note: "" });
+  expect(await links()).toContain("/pages/about");
+  expect((await call(null, "GET", "/site/pages/about")).data.body).toBe("We work with weavers.");
+});
+it("filters the product list, and changes only the rules that are sent", async () => {
+  const live = await boss("GET", "/products?website=published"),
+    all = await boss("GET", "/products");
+  expect(live.rows.length).toBeGreaterThan(0);
+  expect(all.rows.length).toBeGreaterThanOrEqual(live.rows.length);
+  expect(live.rows.every((r: { web_status: string }) => r.web_status === "published")).toBe(true);
+  const names = (await boss("GET", "/products?sort=name")).rows.map((r: { name: string }) => r.name.toLowerCase());
+  expect(names).toEqual([...names].sort());
+  const before = (await boss("GET", "/settings")).business.settings;
+  await boss("PUT", "/settings/rules", { settings: { lowStockAt: 5 } });
+  expect((await boss("GET", "/settings")).business.settings).toEqual({ ...before, lowStockAt: 5 });
+  await boss("PUT", "/settings/rules", { settings: { lowStockAt: before.lowStockAt } });
+});

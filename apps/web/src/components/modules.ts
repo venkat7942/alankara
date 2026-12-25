@@ -60,6 +60,7 @@ export const MODULES: Module[] = [
       },
       { href: "/admin/inventory", label: "Stock" },
       { href: "/admin/pricing", label: "Pricing", roles: MONEY },
+      { href: "/admin/website", label: "Website", roles: ["sales"] },
     ],
   },
   {

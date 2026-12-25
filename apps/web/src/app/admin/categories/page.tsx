@@ -1,6 +1,7 @@
 import Link from "next/link";
 import ActionForm, { type Field } from "@/components/ActionForm";
 import Arrange from "@/components/Arrange";
+import { RecordPicture } from "@/components/Picture";
 import { Head } from "@/components/ui";
 import { api } from "@/client/api";
 import { staffPage } from "@/client/session";
@@ -28,7 +29,7 @@ const fields = (mains: Row[], c?: Partial<Row>): Field[] => [
 ];
 export default async function Categories() {
   await staffPage();
-  const all = await api.get("/categories"),
+  const [all, { pictures, owner_id }] = await Promise.all([api.get("/categories"), api.get("/website")]),
     mains = all.filter((c) => !c.parent_id);
   const entry = (c: Row) => ({
     id: c.id,
@@ -49,6 +50,16 @@ export default async function Categories() {
           submit="Save category"
           fields={fields(mains, c)}
         />
+        <details>
+          <summary>{c.image_path ? "Picture" : "Add a picture"}</summary>
+          <RecordPicture
+            path={`/categories/${c.id}`}
+            body={c}
+            value={c.image_path}
+            pictures={pictures}
+            owner={owner_id}
+          />
+        </details>
       </div>
     ),
   });

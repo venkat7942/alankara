@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { KINDS } from "@alankara/shared/utilities/fields";
+import { picture } from "./website";
 import { ENTITIES, LAYOUTS } from "@alankara/shared/utilities/layouts";
 import { count, country, key, minor, minorOrZero, nullable, quantity, required, text, uuid } from "./fields";
 
@@ -68,6 +69,7 @@ export const category = z.object({
   name_local: text(80),
   slug: slug.default(""),
   description: text(1000),
+  image_path: picture.optional(),
   sku_prefix: z
     .string()
     .trim()
@@ -86,6 +88,7 @@ export const collection = z
     name: required("the name", 80),
     slug: slug.default(""),
     description: text(1000),
+    image_path: picture.optional(),
     kind: z.enum(["manual", "rule"]).default("manual"),
     rule: z
       .object({

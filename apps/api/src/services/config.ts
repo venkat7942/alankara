@@ -6,6 +6,7 @@ import type { Actor } from "@alankara/shared/types/actor";
 import { checkDetails, slugOf, type Values } from "@alankara/shared/utilities/fields";
 import { BUILT_IN, type Entity, type LayoutItem, type LayoutKind } from "@alankara/shared/utilities/layouts";
 import { AppError, conflict, invalid, notFound } from "@/utilities/errors";
+import { showPictures, siteDocuments } from "./pictures";
 import type { CategoryInput, ChoiceInput, CollectionInput, FieldInput } from "@/validators/catalog";
 import { audit, requireRole, requireStaff } from "./common";
 
@@ -167,8 +168,13 @@ export const categories = (actor: Actor) => {
   requireStaff(actor);
   return read(actor, catalog.categories);
 };
-export function saveCategory(actor: Actor, id: string | null, input: CategoryInput) {
+/** Categories and collections have no draft, so their picture is public as soon as it is saved. */
+async function showNow(actor: Actor, path?: string) {
+  if (path) await showPictures(await read({ ...actor, system: true }, (tx) => siteDocuments(tx, [path])));
+}
+export async function saveCategory(actor: Actor, id: string | null, input: CategoryInput) {
   requireRole(actor, "sales");
+  await showNow(actor, input.image_path);
   return write(actor, async (tx) => {
     const before = id ? await base.lock(tx, "categories", id, "Category") : null,
       tree = await base.list(tx, "categories");
@@ -211,8 +217,9 @@ export const collection = (actor: Actor, id: string) => {
     };
   });
 };
-export function saveCollection(actor: Actor, id: string | null, { product_ids, ...input }: CollectionInput) {
+export async function saveCollection(actor: Actor, id: string | null, { product_ids, ...input }: CollectionInput) {
   requireRole(actor, "sales");
+  await showNow(actor, input.image_path);
   return write(actor, async (tx) => {
     const before = id ? await base.lock(tx, "collections", id, "Collection") : null;
     const slug = await catalog.freeSlug(

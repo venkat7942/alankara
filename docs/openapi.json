@@ -9354,7 +9354,8 @@
                       "proposal",
                       "purchase_order",
                       "order",
-                      "receipt"
+                      "receipt",
+                      "site"
                     ]
                   }
                 },
@@ -17592,6 +17593,10 @@
                     "type": "string",
                     "maxLength": 1000
                   },
+                  "image_path": {
+                    "type": "string",
+                    "pattern": "^(site\\/[0-9a-f-]{36})?$"
+                  },
                   "sku_prefix": {
                     "default": "",
                     "type": "string",
@@ -17805,6 +17810,10 @@
                     "default": "",
                     "type": "string",
                     "maxLength": 1000
+                  },
+                  "image_path": {
+                    "type": "string",
+                    "pattern": "^(site\\/[0-9a-f-]{36})?$"
                   },
                   "sku_prefix": {
                     "default": "",
@@ -18302,6 +18311,10 @@
                     "type": "string",
                     "maxLength": 1000
                   },
+                  "image_path": {
+                    "type": "string",
+                    "pattern": "^(site\\/[0-9a-f-]{36})?$"
+                  },
                   "kind": {
                     "default": "manual",
                     "type": "string",
@@ -18707,6 +18720,10 @@
                     "default": "",
                     "type": "string",
                     "maxLength": 1000
+                  },
+                  "image_path": {
+                    "type": "string",
+                    "pattern": "^(site\\/[0-9a-f-]{36})?$"
                   },
                   "kind": {
                     "default": "manual",
@@ -21959,6 +21976,1405 @@
           },
           "404": {
             "description": "There is no such record, or this key may not see it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Something in the request is wrong. `details` names the fields.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests. Wait for the seconds in `Retry-After`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/website": {
+      "get": {
+        "summary": "Every part of the website with its draft.",
+        "description": "Scope: `website:read`.",
+        "tags": ["website"],
+        "x-scope": "website:read",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data"],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "owner_id": {
+                          "type": "string"
+                        },
+                        "pictures": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "path": {
+                                "type": "string"
+                              },
+                              "url": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["path", "url", "name"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "parts": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "key": {
+                                "type": "string"
+                              },
+                              "kind": {
+                                "type": "string",
+                                "enum": ["home", "announcement", "navigation", "footer", "filters", "page"]
+                              },
+                              "title": {
+                                "type": "string"
+                              },
+                              "draft": {
+                                "type": "object",
+                                "propertyNames": {
+                                  "type": "string"
+                                },
+                                "additionalProperties": {}
+                              },
+                              "state": {
+                                "type": "string",
+                                "enum": ["published", "edited", "empty", "not_published"]
+                              },
+                              "version": {
+                                "type": ["number", "null"]
+                              },
+                              "published_at": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "format": "date-time",
+                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "updated_at": {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              }
+                            },
+                            "required": [
+                              "key",
+                              "kind",
+                              "title",
+                              "draft",
+                              "state",
+                              "version",
+                              "published_at",
+                              "updated_at"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": ["owner_id", "pictures", "parts"],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The key is missing, wrong, expired or turned off.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The key lacks the scope or the role.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Something in the request is wrong. `details` names the fields.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests. Wait for the seconds in `Retry-After`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/website/preview": {
+      "get": {
+        "summary": "The website with every draft in place.",
+        "description": "Scope: `website:read`.",
+        "tags": ["website"],
+        "x-scope": "website:read",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data"],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "shop": {
+                          "type": "object",
+                          "properties": {
+                            "name": {
+                              "type": "string"
+                            },
+                            "email": {
+                              "type": "string"
+                            },
+                            "phone": {
+                              "type": "string"
+                            },
+                            "practice": {
+                              "type": "boolean"
+                            },
+                            "checkout": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": ["practice", "shopify"]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "assistant": {
+                              "type": "boolean"
+                            },
+                            "announcement": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "text": {
+                                      "type": "string"
+                                    },
+                                    "link": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": ["text", "link"],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "navigation": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "label": {
+                                    "type": "string"
+                                  },
+                                  "link": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": ["label", "link"],
+                                "additionalProperties": false
+                              }
+                            },
+                            "footer": {
+                              "type": "object",
+                              "properties": {
+                                "text": {
+                                  "type": "string"
+                                },
+                                "links": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "label": {
+                                        "type": "string"
+                                      },
+                                      "link": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": ["label", "link"],
+                                    "additionalProperties": false
+                                  }
+                                },
+                                "social": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "label": {
+                                        "type": "string"
+                                      },
+                                      "link": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": ["label", "link"],
+                                    "additionalProperties": false
+                                  }
+                                }
+                              },
+                              "required": ["text", "links", "social"],
+                              "additionalProperties": false
+                            },
+                            "pages": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            "categories": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "parent_id": {
+                                    "type": ["string", "null"]
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "name_local": {
+                                    "type": "string"
+                                  },
+                                  "slug": {
+                                    "type": "string"
+                                  },
+                                  "description": {
+                                    "type": "string"
+                                  },
+                                  "image": {
+                                    "type": "string"
+                                  },
+                                  "featured": {
+                                    "type": "boolean"
+                                  },
+                                  "products": {
+                                    "type": "number"
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "parent_id",
+                                  "name",
+                                  "name_local",
+                                  "slug",
+                                  "description",
+                                  "image",
+                                  "featured",
+                                  "products"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "collections": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "slug": {
+                                    "type": "string"
+                                  },
+                                  "description": {
+                                    "type": "string"
+                                  },
+                                  "image": {
+                                    "type": "string"
+                                  },
+                                  "featured": {
+                                    "type": "boolean"
+                                  },
+                                  "products": {
+                                    "type": "number"
+                                  }
+                                },
+                                "required": ["id", "name", "slug", "description", "image", "featured", "products"],
+                                "additionalProperties": false
+                              }
+                            }
+                          },
+                          "required": [
+                            "name",
+                            "email",
+                            "phone",
+                            "practice",
+                            "checkout",
+                            "assistant",
+                            "announcement",
+                            "navigation",
+                            "footer",
+                            "pages",
+                            "categories",
+                            "collections"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "sections": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "kind": {
+                                "type": "string",
+                                "enum": ["banner", "categories", "collection", "featured", "text"]
+                              },
+                              "title": {
+                                "default": "",
+                                "type": "string"
+                              },
+                              "text": {
+                                "default": "",
+                                "type": "string"
+                              },
+                              "button": {
+                                "default": "",
+                                "type": "string"
+                              },
+                              "link": {
+                                "default": "",
+                                "type": "string"
+                              },
+                              "image": {
+                                "default": "",
+                                "type": "string"
+                              },
+                              "collection": {
+                                "default": "",
+                                "type": "string"
+                              },
+                              "hidden": {
+                                "default": false,
+                                "type": "boolean"
+                              },
+                              "products": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "id": {
+                                      "type": "string"
+                                    },
+                                    "slug": {
+                                      "type": "string"
+                                    },
+                                    "name": {
+                                      "type": "string"
+                                    },
+                                    "short": {
+                                      "type": "string"
+                                    },
+                                    "badge": {
+                                      "type": "string"
+                                    },
+                                    "image": {
+                                      "anyOf": [
+                                        {
+                                          "type": "object",
+                                          "properties": {
+                                            "small": {
+                                              "type": "string"
+                                            },
+                                            "medium": {
+                                              "type": "string"
+                                            },
+                                            "large": {
+                                              "type": "string"
+                                            },
+                                            "alt": {
+                                              "type": "string"
+                                            },
+                                            "width": {
+                                              "type": "number"
+                                            },
+                                            "height": {
+                                              "type": "number"
+                                            },
+                                            "variant_id": {
+                                              "type": ["string", "null"]
+                                            }
+                                          },
+                                          "required": [
+                                            "small",
+                                            "medium",
+                                            "large",
+                                            "alt",
+                                            "width",
+                                            "height",
+                                            "variant_id"
+                                          ],
+                                          "additionalProperties": false
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    },
+                                    "second_image": {
+                                      "anyOf": [
+                                        {
+                                          "type": "object",
+                                          "properties": {
+                                            "small": {
+                                              "type": "string"
+                                            },
+                                            "medium": {
+                                              "type": "string"
+                                            },
+                                            "large": {
+                                              "type": "string"
+                                            },
+                                            "alt": {
+                                              "type": "string"
+                                            },
+                                            "width": {
+                                              "type": "number"
+                                            },
+                                            "height": {
+                                              "type": "number"
+                                            },
+                                            "variant_id": {
+                                              "type": ["string", "null"]
+                                            }
+                                          },
+                                          "required": [
+                                            "small",
+                                            "medium",
+                                            "large",
+                                            "alt",
+                                            "width",
+                                            "height",
+                                            "variant_id"
+                                          ],
+                                          "additionalProperties": false
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    },
+                                    "from_minor": {
+                                      "type": ["number", "null"]
+                                    },
+                                    "to_minor": {
+                                      "type": ["number", "null"]
+                                    },
+                                    "was_minor": {
+                                      "type": ["number", "null"]
+                                    },
+                                    "buy": {
+                                      "type": "string",
+                                      "enum": ["ok", "coming_soon", "no_price", "sold_out", "no_checkout", "not_synced"]
+                                    },
+                                    "left": {
+                                      "type": ["number", "null"]
+                                    },
+                                    "colors": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "label": {
+                                            "type": "string"
+                                          },
+                                          "swatch": {
+                                            "type": "string"
+                                          }
+                                        },
+                                        "required": ["label", "swatch"],
+                                        "additionalProperties": false
+                                      }
+                                    },
+                                    "variant_id": {
+                                      "type": ["string", "null"]
+                                    }
+                                  },
+                                  "required": [
+                                    "id",
+                                    "slug",
+                                    "name",
+                                    "short",
+                                    "badge",
+                                    "image",
+                                    "second_image",
+                                    "from_minor",
+                                    "to_minor",
+                                    "was_minor",
+                                    "buy",
+                                    "left",
+                                    "colors",
+                                    "variant_id"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "kind",
+                              "title",
+                              "text",
+                              "button",
+                              "link",
+                              "image",
+                              "collection",
+                              "hidden",
+                              "products"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "pages": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "key": {
+                                "type": "string"
+                              },
+                              "title": {
+                                "type": "string"
+                              },
+                              "body": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["key", "title", "body"],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": ["shop", "sections", "pages"],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The key is missing, wrong, expired or turned off.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The key lacks the scope or the role.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Something in the request is wrong. `details` names the fields.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests. Wait for the seconds in `Retry-After`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/website/{key}": {
+      "put": {
+        "summary": "Save the draft of a part. Customers do not see it yet.",
+        "description": "Scope: `website:write`.",
+        "tags": ["website"],
+        "x-scope": "website:write",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "data": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {}
+                  }
+                },
+                "required": ["data"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data"],
+                  "properties": {
+                    "data": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": ["string", "number", "null"]
+                            },
+                            "number": {
+                              "type": ["string", "null"]
+                            },
+                            "status": {
+                              "type": ["string", "null"]
+                            },
+                            "ok": {
+                              "type": ["boolean", "null"]
+                            },
+                            "supplier_id": {
+                              "type": ["string", "null"]
+                            },
+                            "product_id": {
+                              "type": ["string", "null"]
+                            },
+                            "variant_id": {
+                              "type": ["string", "null"]
+                            },
+                            "bill_id": {
+                              "type": ["string", "null"]
+                            },
+                            "credit_id": {
+                              "type": ["string", "null"]
+                            },
+                            "user_id": {
+                              "type": ["string", "null"]
+                            },
+                            "price_minor": {
+                              "type": ["number", "null"]
+                            },
+                            "repeated": {
+                              "type": ["boolean", "null"]
+                            },
+                            "queued": {
+                              "type": ["boolean", "number", "null"]
+                            }
+                          },
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The key is missing, wrong, expired or turned off.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The key lacks the scope or the role.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such record, or this key may not see it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Not allowed in the current state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Something in the request is wrong. `details` names the fields.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests. Wait for the seconds in `Retry-After`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/website/publish": {
+      "post": {
+        "summary": "Publish the drafts of these parts.",
+        "description": "Scope: `website:write`.",
+        "tags": ["website"],
+        "x-scope": "website:write",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "keys": {
+                    "minItems": 1,
+                    "maxItems": 40,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 40
+                    }
+                  },
+                  "note": {
+                    "default": "",
+                    "type": "string",
+                    "maxLength": 500
+                  }
+                },
+                "required": ["keys"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data"],
+                  "properties": {
+                    "data": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": ["string", "number", "null"]
+                            },
+                            "number": {
+                              "type": ["string", "null"]
+                            },
+                            "status": {
+                              "type": ["string", "null"]
+                            },
+                            "ok": {
+                              "type": ["boolean", "null"]
+                            },
+                            "supplier_id": {
+                              "type": ["string", "null"]
+                            },
+                            "product_id": {
+                              "type": ["string", "null"]
+                            },
+                            "variant_id": {
+                              "type": ["string", "null"]
+                            },
+                            "bill_id": {
+                              "type": ["string", "null"]
+                            },
+                            "credit_id": {
+                              "type": ["string", "null"]
+                            },
+                            "user_id": {
+                              "type": ["string", "null"]
+                            },
+                            "price_minor": {
+                              "type": ["number", "null"]
+                            },
+                            "repeated": {
+                              "type": ["boolean", "null"]
+                            },
+                            "queued": {
+                              "type": ["boolean", "number", "null"]
+                            }
+                          },
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The key is missing, wrong, expired or turned off.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The key lacks the scope or the role.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Not allowed in the current state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Something in the request is wrong. `details` names the fields.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests. Wait for the seconds in `Retry-After`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/website/{key}/versions": {
+      "get": {
+        "summary": "Published versions of a part.",
+        "description": "Scope: `website:read`.",
+        "tags": ["website"],
+        "x-scope": "website:read",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data"],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "version": {
+                            "type": "number"
+                          },
+                          "live": {
+                            "type": "boolean"
+                          },
+                          "note": {
+                            "type": "string"
+                          },
+                          "published_at": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          "published_by": {
+                            "type": ["string", "null"]
+                          }
+                        },
+                        "required": ["version", "live", "note", "published_at", "published_by"],
+                        "additionalProperties": false
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The key is missing, wrong, expired or turned off.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The key lacks the scope or the role.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such record, or this key may not see it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Something in the request is wrong. `details` names the fields.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests. Wait for the seconds in `Retry-After`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/website/{key}/discard-changes": {
+      "post": {
+        "summary": "Put the live version back into the draft.",
+        "description": "Scope: `website:write`.",
+        "tags": ["website"],
+        "x-scope": "website:write",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data"],
+                  "properties": {
+                    "data": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": ["string", "number", "null"]
+                            },
+                            "number": {
+                              "type": ["string", "null"]
+                            },
+                            "status": {
+                              "type": ["string", "null"]
+                            },
+                            "ok": {
+                              "type": ["boolean", "null"]
+                            },
+                            "supplier_id": {
+                              "type": ["string", "null"]
+                            },
+                            "product_id": {
+                              "type": ["string", "null"]
+                            },
+                            "variant_id": {
+                              "type": ["string", "null"]
+                            },
+                            "bill_id": {
+                              "type": ["string", "null"]
+                            },
+                            "credit_id": {
+                              "type": ["string", "null"]
+                            },
+                            "user_id": {
+                              "type": ["string", "null"]
+                            },
+                            "price_minor": {
+                              "type": ["number", "null"]
+                            },
+                            "repeated": {
+                              "type": ["boolean", "null"]
+                            },
+                            "queued": {
+                              "type": ["boolean", "number", "null"]
+                            }
+                          },
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The key is missing, wrong, expired or turned off.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The key lacks the scope or the role.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such record, or this key may not see it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Not allowed in the current state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Something in the request is wrong. `details` names the fields.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests. Wait for the seconds in `Retry-After`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/website/{key}/versions/{version}/restore": {
+      "post": {
+        "summary": "Put an earlier version into the draft.",
+        "description": "Scope: `website:write`.",
+        "tags": ["website"],
+        "x-scope": "website:write",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "version",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data"],
+                  "properties": {
+                    "data": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": ["string", "number", "null"]
+                            },
+                            "number": {
+                              "type": ["string", "null"]
+                            },
+                            "status": {
+                              "type": ["string", "null"]
+                            },
+                            "ok": {
+                              "type": ["boolean", "null"]
+                            },
+                            "supplier_id": {
+                              "type": ["string", "null"]
+                            },
+                            "product_id": {
+                              "type": ["string", "null"]
+                            },
+                            "variant_id": {
+                              "type": ["string", "null"]
+                            },
+                            "bill_id": {
+                              "type": ["string", "null"]
+                            },
+                            "credit_id": {
+                              "type": ["string", "null"]
+                            },
+                            "user_id": {
+                              "type": ["string", "null"]
+                            },
+                            "price_minor": {
+                              "type": ["number", "null"]
+                            },
+                            "repeated": {
+                              "type": ["boolean", "null"]
+                            },
+                            "queued": {
+                              "type": ["boolean", "number", "null"]
+                            }
+                          },
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The key is missing, wrong, expired or turned off.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The key lacks the scope or the role.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such record, or this key may not see it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Not allowed in the current state.",
             "content": {
               "application/json": {
                 "schema": {

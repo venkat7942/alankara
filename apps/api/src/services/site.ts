@@ -12,7 +12,7 @@ import { photoLinks } from "./admin";
 import { requireStaff } from "./common";
 import { lineage } from "./config";
 import { facts, photoPath, snapshot } from "./products";
-import { copies } from "./publishing";
+import { copies } from "./pictures";
 import {
   arrange,
   followsRule,
@@ -29,7 +29,7 @@ type Shop = Awaited<ReturnType<typeof site.shop>>;
 const checkoutOf = (shop: Shop): Checkout => (connected.shopify() ? "shopify" : shop.is_demo ? "practice" : null);
 type Catalog = Awaited<ReturnType<typeof load>>;
 
-async function load(tx: Tx) {
+export async function load(tx: Tx) {
   const shop = await site.shop(tx),
     all = await site.everything(tx);
   return { shop, ...all, items: itemsOf(shop, all) };
@@ -112,48 +112,49 @@ function cardOf(c: Pick<Catalog, "shop" | "fields">, i: Item): SiteCard {
     variant_id: i.variants.length === 1 ? i.variants[0]!.id : null,
   };
 }
-type Content = Awaited<ReturnType<typeof site.content>>;
+type Content = Map<string, { key: string; data: Record<string, never>; published_at: Date }>;
+/** A picture of the website itself. Previews pass their own links, because a draft has no public copy yet. */
+const wide = (path: string) => (path ? publicUrl(copies(path)[2]!) : "");
 const part = <T extends object>(content: Content, key: string) => (content.get(key)?.data ?? {}) as Partial<T>;
 
 export const shop = (assistant: boolean) =>
-  readPublic(async (tx) => {
-    const c = await load(tx),
-      content = await site.content(tx),
-      now = new Date();
-    const news = part<{ text: string; link: string; from: string | null; to: string | null; hidden: boolean }>(
-      content,
-      "announcement",
-    );
-    const show =
-      news.text && !news.hidden && (!news.from || new Date(news.from) <= now) && (!news.to || new Date(news.to) > now);
-    const pages = [...content.keys()].filter((k) => "body" in content.get(k)!.data && content.get(k)!.data["body"]);
-    // A link to a page that is not published would lead nowhere, so it is left out.
-    const works = (l: { link: string }) => !l.link.startsWith("/pages/") || pages.includes(l.link.slice(7));
-    const counts = (slug: string) => c.items.filter((i) => i.categories.includes(slug)).length;
-    return {
-      name: c.shop.name,
-      email: c.shop.email,
-      phone: c.shop.phone,
-      practice: c.shop.is_demo,
-      checkout: checkoutOf(c.shop),
-      assistant,
-      announcement: show ? { text: news.text!, link: news.link ?? "" } : null,
-      navigation: (part<{ links: { label: string; link: string }[] }>(content, "navigation").links ?? []).filter(works),
-      footer: {
-        text: part<{ text: string }>(content, "footer").text ?? "",
-        links: (part<{ links: { label: string; link: string }[] }>(content, "footer").links ?? []).filter(works),
-        social: part<{ social: { label: string; link: string }[] }>(content, "footer").social ?? [],
-      },
-      pages,
-      categories: c.categories.map((x) => ({ ...x, image: publicUrl(x.image_path), products: counts(x.slug) })),
-      collections: c.collections.map((x) => ({
-        ...x,
-        image: publicUrl(x.image_path),
-        products: c.items.filter((i) => i.collections.includes(x.slug)).length,
-      })),
-    };
-  });
-export function sectionsOf(c: Catalog, raw: unknown[]) {
+  readPublic(async (tx) => shopOf(await load(tx), await site.content(tx), assistant));
+export function shopOf(c: Catalog, content: Content, assistant: boolean) {
+  const now = new Date();
+  const news = part<{ text: string; link: string; from: string | null; to: string | null; hidden: boolean }>(
+    content,
+    "announcement",
+  );
+  const show =
+    news.text && !news.hidden && (!news.from || new Date(news.from) <= now) && (!news.to || new Date(news.to) > now);
+  const pages = [...content.keys()].filter((k) => "body" in content.get(k)!.data && content.get(k)!.data["body"]);
+  // A link to a page that is not published would lead nowhere, so it is left out.
+  const works = (l: { link: string }) => !l.link.startsWith("/pages/") || pages.includes(l.link.slice(7));
+  const counts = (slug: string) => c.items.filter((i) => i.categories.includes(slug)).length;
+  return {
+    name: c.shop.name,
+    email: c.shop.email,
+    phone: c.shop.phone,
+    practice: c.shop.is_demo,
+    checkout: checkoutOf(c.shop),
+    assistant,
+    announcement: show ? { text: news.text!, link: news.link ?? "" } : null,
+    navigation: (part<{ links: { label: string; link: string }[] }>(content, "navigation").links ?? []).filter(works),
+    footer: {
+      text: part<{ text: string }>(content, "footer").text ?? "",
+      links: (part<{ links: { label: string; link: string }[] }>(content, "footer").links ?? []).filter(works),
+      social: part<{ social: { label: string; link: string }[] }>(content, "footer").social ?? [],
+    },
+    pages,
+    categories: c.categories.map((x) => ({ ...x, image: wide(x.image_path), products: counts(x.slug) })),
+    collections: c.collections.map((x) => ({
+      ...x,
+      image: wide(x.image_path),
+      products: c.items.filter((i) => i.collections.includes(x.slug)).length,
+    })),
+  };
+}
+export function sectionsOf(c: Catalog, raw: unknown[], pic = wide) {
   return raw.flatMap((r) => {
     const s = homeSection.safeParse(r);
     if (!s.success || s.data.hidden) return [];
@@ -167,7 +168,7 @@ export function sectionsOf(c: Catalog, raw: unknown[]) {
     return [
       {
         ...s.data,
-        image: s.data.image.startsWith("http") ? s.data.image : publicUrl(s.data.image),
+        image: pic(s.data.image),
         products: chosen.slice(0, 8).map((i) => cardOf(c, i)),
       },
     ];

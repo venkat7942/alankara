@@ -4,7 +4,7 @@ import type { Answer, ReadPath } from "@alankara/shared/dto/answers";
 import { token } from "./session";
 
 type Value = string | number | null | undefined;
-type Asked = { id?: string; entity?: string; query?: Record<string, Value | string[]> };
+type Asked = { id?: string; entity?: string; key?: string; query?: Record<string, Value | string[]> };
 /** The API's address, on the server only. */
 export const apiUrl = () => {
   const url = process.env.API_URL?.trim().replace(/\/+$/, "");
@@ -25,13 +25,16 @@ export async function call(method: string, path: string, { token, body }: { toke
   });
   return { status: r.status, body: await r.json() };
 }
-async function get<P extends ReadPath>(path: P, { id, entity, query = {} }: Asked = {}): Promise<Answer<P>> {
+async function get<P extends ReadPath>(path: P, { id, entity, key, query = {} }: Asked = {}): Promise<Answer<P>> {
   const search = new URLSearchParams(
     Object.entries(query).flatMap(([k, v]) => (v == null || v === "" ? [] : [[k, String(v)]])),
   );
   const r = await call(
     "GET",
-    `${path.replace(":id", encodeURIComponent(id ?? "")).replace(":entity", entity ?? "")}?${search}`,
+    `${path
+      .replace(":id", encodeURIComponent(id ?? ""))
+      .replace(":entity", entity ?? "")
+      .replace(":key", encodeURIComponent(key ?? ""))}?${search}`,
     {
       token: await token(),
     },

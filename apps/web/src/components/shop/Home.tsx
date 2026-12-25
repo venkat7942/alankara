@@ -8,6 +8,18 @@ type Shop = Answer<"/site/shop">;
 type Section = Answer<"/site/home">["sections"][number];
 /** The home page, from the sections in the Website Manager. */
 export default function Home({ shop, sections }: { shop: Shop; sections: Section[] }) {
+  if (!sections.length)
+    return (
+      <div className="s-in s-page">
+        <h1>{shop.name}</h1>
+        <p className="s-lead">Sarees, jewellery, home and pooja pieces from the workshops of India.</p>
+        <p>
+          <Link className="btn" href="/shop">
+            See everything
+          </Link>
+        </p>
+      </div>
+    );
   return sections.map((s, i) => {
     const Title = i ? "h2" : "h1";
     if (s.kind === "banner")

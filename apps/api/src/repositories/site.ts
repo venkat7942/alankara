@@ -1,5 +1,7 @@
 import type { SiteVersion } from "@alankara/shared/dto/site";
 import type { FieldDef } from "@alankara/shared/utilities/fields";
+import { notFound } from "@/utilities/errors";
+import type { Row } from "./base";
 import type { Tx } from "./db";
 
 /** Reads of the public website. They run as the `storefront` role, which sees only the `site` views. */
@@ -70,4 +72,29 @@ export const content = async (tx: Tx) =>
 export async function movedTo(tx: Tx, path: string) {
   const [row] = await tx<{ new_path: string }[]>`select new_path from site.redirects where old_path = ${path}`;
   return row?.new_path ?? null;
+}
+
+/** For the Website Manager, as staff: what is live now, and the drafts. */
+export const published = async (tx: Tx) => [
+  ...(await tx<Row<"publications">[]>`select * from publications where entity_type = 'site' and live`),
+];
+export async function lockPart(tx: Tx, key: string) {
+  const [row] = await tx<Row<"site_content">[]>`select * from site_content where key = ${key} for update`;
+  if (!row) throw notFound("That part of the website");
+  return row;
+}
+export async function saveDraft(tx: Tx, key: string, data: object) {
+  const [row] = await tx<
+    Row<"site_content">[]
+  >`update site_content set draft = ${tx.json(data as never)}, updated_at = now() where key = ${key} returning *`;
+  return row!.draft;
+}
+/** Every address of the website that a link may use, published or about to be. */
+export async function addresses(tx: Tx) {
+  const rows = await tx<{ path: string }[]>`
+    select '/shop/' || slug as path from categories where active and show_on_site
+    union all select '/collections/' || slug from collections where show_on_site
+    union all select '/products/' || slug from products where web_status = 'published' and status = 'active'
+    union all select '/pages/' || key from site_content where kind = 'page'`;
+  return new Set(rows.map((r) => r.path));
 }

@@ -1,39 +1,19 @@
-import sharp from "sharp";
 import type { SiteVersion } from "@alankara/shared/dto/site";
-import { putPublic, readFile, removePublic } from "@/integrations/supabase-admin";
+import { removePublic } from "@/integrations/supabase-admin";
 import * as base from "@/repositories/base";
 import * as catalog from "@/repositories/catalog";
 import { read, write, type Tx } from "@/repositories/db";
 import type { Actor } from "@alankara/shared/types/actor";
 import { AppError, conflict, notFound } from "@/utilities/errors";
 import { audit, queue, requireRole, requireStaff } from "./common";
+import { copies, publicCopy } from "./pictures";
 import { checkoutKind, differs, facts, photoPath, snapshot } from "./products";
 
-/** Widths of the public copies. The website picks the smallest one that is sharp enough. */
-export const SIZES = [480, 960, 1600] as const;
-export const copies = (path: string) => SIZES.map((w) => `${path}-${w}.webp`);
-
-/** Smaller public copies, turned upright and without the camera's hidden data. The original stays private. */
 async function publicCopies(productId: string, photos: catalog.Photo[]) {
   const made: catalog.Photo[] = [];
   for (const p of photos.filter((x) => !x.public_path)) {
-    const original = await readFile(p.path);
-    if (!original) throw conflict(`The photo ${p.filename} could not be read. Upload it again.`);
     const path = photoPath(productId, p.document_id);
-    let size = { width: 0, height: 0 };
-    for (const [n, name] of copies(path).entries()) {
-      const out = await sharp(original)
-        .rotate()
-        .resize({ width: SIZES[n], withoutEnlargement: true })
-        .webp({ quality: 82 })
-        .toBuffer({ resolveWithObject: true })
-        .catch(() => {
-          throw conflict(`The photo ${p.filename} is not a picture this app can read. Use JPG, PNG or WebP.`);
-        });
-      await putPublic(name, out.data);
-      size = { width: out.info.width, height: out.info.height };
-    }
-    made.push({ ...p, public_path: path, ...size });
+    made.push({ ...p, public_path: path, ...(await publicCopy(p, path)) });
   }
   return made;
 }

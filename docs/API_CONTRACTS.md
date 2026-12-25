@@ -414,7 +414,7 @@ Start a file upload. Returns a one-time upload address.
 
 Access: Signed in, staff role or own records. Key: scope `documents:write`.
 
-Body: `{ owner_id: uuid, kind: "photo" or "video" or "invoice" or "commercial_invoice" or "packing_list" or "airway_bill" or "customs" or "certificate" or "other", filename: string, mime: "image/jpeg" or "image/png" or "image/webp" or "application/pdf" or "video/mp4" or "video/quicktime" or "text/csv" or "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" or "application/vnd.openxmlformats-officedocument.wordprocessingml.document", size_bytes: integer, owner_type: "product" or "supplier" or "shipment" or "supplier_bill" or "proposal" or "purchase_order" or "order" or "receipt" }`
+Body: `{ owner_id: uuid, kind: "photo" or "video" or "invoice" or "commercial_invoice" or "packing_list" or "airway_bill" or "customs" or "certificate" or "other", filename: string, mime: "image/jpeg" or "image/png" or "image/webp" or "application/pdf" or "video/mp4" or "video/quicktime" or "text/csv" or "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" or "application/vnd.openxmlformats-officedocument.wordprocessingml.document", size_bytes: integer, owner_type: "product" or "supplier" or "shipment" or "supplier_bill" or "proposal" or "purchase_order" or "order" or "receipt" or "site" }`
 
 ## POST /documents/:id/complete
 
@@ -1104,7 +1104,7 @@ Add a category.
 
 Access: admin, sales. Key: scope `categories:write`.
 
-Body: `{ parent_id?: uuid or null, name: string, name_local?: string, slug?: string, description?: string, sku_prefix?: string, hs_code?: string, google_category?: string, shopify_category_id?: string, show_on_site?: boolean, featured?: boolean, active?: boolean }`
+Body: `{ parent_id?: uuid or null, name: string, name_local?: string, slug?: string, description?: string, image_path?: string, sku_prefix?: string, hs_code?: string, google_category?: string, shopify_category_id?: string, show_on_site?: boolean, featured?: boolean, active?: boolean }`
 
 ## PUT /categories/:id
 
@@ -1112,7 +1112,7 @@ Change a category.
 
 Access: admin, sales. Key: scope `categories:write`.
 
-Body: `{ parent_id?: uuid or null, name: string, name_local?: string, slug?: string, description?: string, sku_prefix?: string, hs_code?: string, google_category?: string, shopify_category_id?: string, show_on_site?: boolean, featured?: boolean, active?: boolean }`
+Body: `{ parent_id?: uuid or null, name: string, name_local?: string, slug?: string, description?: string, image_path?: string, sku_prefix?: string, hs_code?: string, google_category?: string, shopify_category_id?: string, show_on_site?: boolean, featured?: boolean, active?: boolean }`
 
 ## POST /categories/order
 
@@ -1140,7 +1140,7 @@ Add a collection.
 
 Access: admin, sales. Key: scope `collections:write`.
 
-Body: `{ name: string, slug?: string, description?: string, kind?: "manual" or "rule", rule?: { newer_than_days?: integer, max_price_minor?: integer, min_price_minor?: integer, on_sale?: boolean }, visible_from?: date-time or null, visible_to?: date-time or null, show_on_site?: boolean, featured?: boolean, product_ids?: list of uuid }`
+Body: `{ name: string, slug?: string, description?: string, image_path?: string, kind?: "manual" or "rule", rule?: { newer_than_days?: integer, max_price_minor?: integer, min_price_minor?: integer, on_sale?: boolean }, visible_from?: date-time or null, visible_to?: date-time or null, show_on_site?: boolean, featured?: boolean, product_ids?: list of uuid }`
 
 ## PUT /collections/:id
 
@@ -1148,7 +1148,7 @@ Change a collection.
 
 Access: admin, sales. Key: scope `collections:write`.
 
-Body: `{ name: string, slug?: string, description?: string, kind?: "manual" or "rule", rule?: { newer_than_days?: integer, max_price_minor?: integer, min_price_minor?: integer, on_sale?: boolean }, visible_from?: date-time or null, visible_to?: date-time or null, show_on_site?: boolean, featured?: boolean, product_ids?: list of uuid }`
+Body: `{ name: string, slug?: string, description?: string, image_path?: string, kind?: "manual" or "rule", rule?: { newer_than_days?: integer, max_price_minor?: integer, min_price_minor?: integer, on_sale?: boolean }, visible_from?: date-time or null, visible_to?: date-time or null, show_on_site?: boolean, featured?: boolean, product_ids?: list of uuid }`
 
 ## POST /collections/order
 
@@ -1329,3 +1329,49 @@ Access: Anyone.
 Every address for search engines.
 
 Access: Anyone.
+
+## GET /website
+
+Every part of the website with its draft.
+
+Access: Any staff. Key: scope `website:read`.
+
+## GET /website/preview
+
+The website with every draft in place.
+
+Access: Any staff. Key: scope `website:read`.
+
+## PUT /website/:key
+
+Save the draft of a part. Customers do not see it yet.
+
+Access: admin, sales. Key: scope `website:write`.
+
+Body: `{ data: object }`
+
+## POST /website/publish
+
+Publish the drafts of these parts.
+
+Access: admin, sales. Key: scope `website:write`.
+
+Body: `{ keys: list of string, note?: string }`
+
+## GET /website/:key/versions
+
+Published versions of a part.
+
+Access: Any staff. Key: scope `website:read`.
+
+## POST /website/:key/discard-changes
+
+Put the live version back into the draft.
+
+Access: admin, sales. Key: scope `website:write`.
+
+## POST /website/:key/versions/:version/restore
+
+Put an earlier version into the draft.
+
+Access: admin, sales. Key: scope `website:write`.

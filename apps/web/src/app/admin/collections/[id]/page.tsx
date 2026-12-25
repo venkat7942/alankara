@@ -6,7 +6,11 @@ export const metadata = { title: "Collection" };
 export default async function EditCollection({ params }: { params: Promise<{ id: string }> }) {
   await staffPage();
   const { id } = await params,
-    [c, { products }] = await Promise.all([api.get("/collections/:id", { id }), api.get("/options")]);
+    [c, { products }, { pictures, owner_id }] = await Promise.all([
+      api.get("/collections/:id", { id }),
+      api.get("/options"),
+      api.get("/website"),
+    ]);
   return (
     <div className="stack wide">
       <Head title={c.name} back={["/admin/collections", "Collections"]}>
@@ -16,7 +20,13 @@ export default async function EditCollection({ params }: { params: Promise<{ id:
           </a>
         )}
       </Head>
-      <CollectionForm id={id} products={products} first={c as unknown as Collection} />
+      <CollectionForm
+        id={id}
+        products={products}
+        pictures={pictures}
+        owner={owner_id}
+        first={c as unknown as Collection}
+      />
     </div>
   );
 }

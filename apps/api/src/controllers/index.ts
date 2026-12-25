@@ -8,6 +8,7 @@ import reads, { orderById } from "./reads";
 import sales from "./sales";
 import settings from "./settings";
 import suppliers from "./suppliers";
+import website from "./website";
 export const routes: Route[] = [
   ...suppliers,
   ...purchasing,
@@ -19,4 +20,5 @@ export const routes: Route[] = [
   ...clients,
   ...config,
   ...site,
+  ...website,
 ];

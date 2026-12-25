@@ -178,6 +178,34 @@ export const siteAnswers = {
     pages: z.array(s),
   }),
 };
+const version = z.object({ version: n, live: b, note: s, published_at: stamp, published_by: s.nullable() });
+export const PART_KINDS = ["home", "announcement", "navigation", "footer", "filters", "page"] as const;
+/** The Website Manager, for staff. */
+export const websiteAnswers = {
+  "/website": z.object({
+    owner_id: s,
+    pictures: z.array(z.object({ path: s, url: s, name: s })),
+    parts: z.array(
+      z.object({
+        key: s,
+        kind: z.enum(PART_KINDS),
+        title: s,
+        draft: z.record(s, z.unknown()),
+        state: z.enum(["published", "edited", "empty", "not_published"]),
+        version: n.nullable(),
+        published_at: stamp.nullable(),
+        updated_at: stamp,
+      }),
+    ),
+  }),
+  "/website/preview": z.object({
+    shop: siteAnswers["/site/shop"],
+    sections: siteAnswers["/site/home"].shape.sections,
+    pages: z.array(z.object({ key: s, title: s, body: s })),
+  }),
+  "/website/:key/versions": z.array(version),
+};
+export type HomeSection = z.output<typeof homeSection>;
 export type SiteCard = z.output<typeof siteCard>;
 export type SiteProduct = z.output<typeof siteProduct>;
 export type SiteVariant = z.output<typeof siteVariant>;

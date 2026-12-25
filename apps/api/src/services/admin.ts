@@ -182,6 +182,7 @@ const STAFF_OWNERS = {
   purchase_order: ["procurement"],
   order: ["sales", "fulfillment"],
   receipt: ["warehouse"],
+  site: ["sales"],
 } as const satisfies Record<string, readonly Role[]>;
 export type OwnerType = keyof typeof STAFF_OWNERS;
 export const OWNER_TYPES = Object.keys(STAFF_OWNERS) as [OwnerType, ...OwnerType[]];
@@ -194,6 +195,7 @@ const TABLE = {
   purchase_order: "purchase_orders",
   order: "orders",
   receipt: "receipts",
+  site: "businesses",
 } as const;
 /** Step 1 of an upload: checks permission and gives a one-time address to send the file to. */
 export async function startUpload(

@@ -3,12 +3,14 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { slugOf } from "@alankara/shared/utilities/fields";
 import { send } from "@/client/send";
+import Picture, { type Pictures } from "@/components/Picture";
 import { Moment, Num, Pick, Text, Tick } from "@/components/inputs";
 
 type Rule = { newer_than_days?: number; max_price_minor?: number; min_price_minor?: number; on_sale?: boolean };
 export type Collection = {
   name: string;
   slug: string;
+  image_path: string;
   description: string;
   kind: "manual" | "rule";
   rule: Rule;
@@ -22,10 +24,14 @@ export default function CollectionForm({
   id,
   first,
   products,
+  pictures,
+  owner,
 }: {
   id?: string;
   first: Collection;
   products: { id: string; name: string }[];
+  pictures: Pictures;
+  owner: string;
 }) {
   const router = useRouter(),
     [c, setC] = useState(first),
@@ -101,6 +107,13 @@ export default function CollectionForm({
         />
         <Tick label="Show on the home page" name="featured" value={c.featured} change={(v) => set({ featured: v })} />
       </div>
+      <Picture
+        value={c.image_path}
+        change={(v) => set({ image_path: v })}
+        pictures={pictures}
+        owner={owner}
+        error={errors.image_path}
+      />
       <fieldset className="group">
         <legend>What is in it?</legend>
         <label className="check">

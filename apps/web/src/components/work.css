@@ -366,17 +366,36 @@ nav:has(> .stepper) {
 .device .s-head {
   position: static;
 }
-.parts button {
-  min-height: 40px;
-  padding: 0.3rem 1rem 0.1rem;
+.subparts button {
   border: 0;
   background: none;
   cursor: pointer;
 }
-.parts button + button {
-  border-left: 1px solid var(--edge);
+.arrange .full {
+  flex: 1 0 100%;
 }
-.parts [aria-pressed="true"] {
-  background: #ece6ee;
-  font-weight: 650;
+.arrange li > .fields {
+  flex: 1 1 26rem;
+}
+.wide-shot {
+  width: min(100%, 22rem);
+  aspect-ratio: 3 / 2;
+  object-fit: cover;
+}
+.shot-pick {
+  padding: 0;
+  border: 2px solid transparent;
+  background: none;
+  cursor: pointer;
+}
+.shot-pick[aria-pressed="true"] {
+  border-color: var(--brinjal);
+}
+.shot-pick img {
+  width: 7rem;
+  aspect-ratio: 3 / 2;
+  object-fit: cover;
+}
+.page-text textarea {
+  min-height: 24rem;
 }

@@ -629,17 +629,17 @@ input[type="file"] {
   border-radius: 6px;
   overflow: hidden;
 }
-.subparts a {
+.subparts :is(a, button) {
   display: flex;
   align-items: center;
   min-height: 44px;
   padding: 0.2em 1rem 0;
   text-decoration: none;
 }
-.subparts a + a {
+.subparts :is(a + a, button + button) {
   border-left: 1px solid var(--edge);
 }
-.subparts [aria-current] {
+.subparts :is([aria-current], [aria-pressed="true"]) {
   background: #ece6ee;
   font-weight: 650;
 }
