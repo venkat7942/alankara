@@ -51,19 +51,30 @@ export async function checkoutKind(tx: Tx): Promise<{ kind: Checkout; problem: s
 
 export function create(actor: Actor, input: { name: string; category_id: string | null }) {
   requireRole(actor, "sales", "procurement");
-  return write(actor, async (tx) => {
-    const category = input.category_id ? await base.find(tx, "categories", { id: input.category_id }) : null;
-    if (input.category_id && !category) throw notFound("Category");
-    const row = await base.insert(tx, "products", {
-      name: input.name,
-      category_id: category?.id ?? null,
-      category: category?.name ?? "",
-      hs_code: category?.hs_code ?? "",
-      slug: await catalog.freeSlug(tx, "products", slugOf(input.name) || "product"),
-      status: "draft",
-    });
-    await audit(tx, actor, "product.created", "product", row.id, { name: row.name });
-    return row;
+  return write(actor, (tx) => createIn(tx, actor, input));
+}
+export async function createIn(tx: Tx, actor: Actor, input: { name: string; category_id: string | null }) {
+  const category = input.category_id ? await base.find(tx, "categories", { id: input.category_id }) : null;
+  if (input.category_id && !category) throw notFound("Category");
+  const row = await base.insert(tx, "products", {
+    name: input.name,
+    category_id: category?.id ?? null,
+    category: category?.name ?? "",
+    hs_code: category?.hs_code ?? "",
+    slug: await catalog.freeSlug(tx, "products", slugOf(input.name) || "product"),
+    status: "draft",
+  });
+  await audit(tx, actor, "product.created", "product", row.id, { name: row.name });
+  return row;
+}
+/** A product first seen on a bill: a draft with one variant, to be finished and photographed later. */
+export async function createWithVariant(tx: Tx, actor: Actor, input: { name: string; category_id: string | null }) {
+  const p = await createIn(tx, actor, input);
+  return base.insert(tx, "variants", {
+    product_id: p.id,
+    sku: await freeSku(tx, await codeOf(tx, p)),
+    title: "Default",
+    attributes: {},
   });
 }
 /** Saves any part of the draft. Customers keep seeing the published version until Publish Changes. */

@@ -8,12 +8,6 @@ const named = (rows: { id: string; name: string }[]) =>
     (r) => r.id,
     (r) => r.name,
   );
-const labelled = (rows: { id: string; label: string }[]) =>
-  options(
-    rows,
-    (r) => r.id,
-    (r) => r.label,
-  );
 /** Everything a form can choose from, asked once for each page. */
 export const choices = cache(async () => {
   const o = await api.get("/options");
@@ -24,7 +18,7 @@ export const choices = cache(async () => {
       (c) => c.code,
       (c) => `${c.code}, ${c.name}`,
     ),
-    variants: labelled(o.variants),
+    variants: o.variants.map((v) => ({ value: v.id, label: v.label, product_id: v.product_id })),
     bins: o.bins.map((b) => ({ value: b.id, label: b.label, warehouse_id: b.warehouse_id })),
     warehouses: named(o.warehouses),
     buyable: named(o.suppliers.filter((s) => ["approved", "active"].includes(s.status))),

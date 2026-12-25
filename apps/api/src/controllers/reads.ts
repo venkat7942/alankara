@@ -3,6 +3,7 @@ import type { ReadPath } from "@alankara/shared/dto/answers";
 import { answers } from "@alankara/shared/dto/answers";
 import { route, type Access, type Context } from "@/middleware/router";
 import { PRODUCT_SORTS } from "@/repositories/views";
+import * as drafts from "@/services/drafts";
 import * as reads from "@/services/reads";
 import { daysAgo, today } from "@alankara/shared/utilities/dates";
 import { invalid } from "@/utilities/errors";
@@ -67,6 +68,9 @@ const list = [
   get("/purchase-orders/:id", "staff", "One purchase order with lines, bills, payments and shipments.", (c) =>
     reads.purchaseOrder(c.actor, id(c)),
   ),
+  get("/supplier-disputes", "staff", "List disputes with suppliers.", (c) => reads.disputes(c.actor, page(c))),
+  get("/drafts", "staff", "Your own unfinished step forms.", (c) => drafts.list(c.actor)),
+  get("/drafts/:id", "staff", "One of your unfinished step forms.", (c) => drafts.get(c.actor, id(c))),
   get("/shipments", "staff", "List inbound shipments.", (c) => reads.shipments(c.actor, page(c))),
   get("/shipments/:id", "staff", "One shipment with receipts, costs and landed cost.", (c) =>
     reads.shipment(c.actor, id(c)),

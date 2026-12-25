@@ -450,6 +450,15 @@ export interface Tables {
     amount_minor: number;
     created_at: Date;
   };
+  payment_terms: {
+    id: string;
+    purchase_order_id: string;
+    sort: number;
+    label: string;
+    due_when: string;
+    due_on: string | null;
+    percent_bp: number;
+  };
   payouts: {
     id: string;
     provider: string;
@@ -631,6 +640,11 @@ export interface Tables {
     approved_at: Date | null;
     response_note: string;
     created_at: Date;
+    kind: string;
+    tax_cost_minor: number;
+    tax_recoverable_minor: number;
+    incoterm: string;
+    details: Json;
   };
   quotations: {
     id: string;
@@ -744,6 +758,18 @@ export interface Tables {
     received: number;
     missing: number;
   };
+  shipment_packages: {
+    id: string;
+    shipment_id: string;
+    kind: string;
+    number: string;
+    tracking_number: string;
+    weight_g: number;
+    length_mm: number;
+    width_mm: number;
+    height_mm: number;
+    note: string;
+  };
   shipments: {
     id: string;
     number: string;
@@ -843,6 +869,17 @@ export interface Tables {
     created_by: string | null;
     created_at: Date;
   };
+  supplier_credit_uses: {
+    id: string;
+    credit_id: string;
+    bill_id: string | null;
+    amount_minor: number;
+    reference: string;
+    used_on: string;
+    idempotency_key: string | null;
+    created_by: string | null;
+    created_at: Date;
+  };
   supplier_credits: {
     id: string;
     number: string;
@@ -856,6 +893,28 @@ export interface Tables {
     created_by: string | null;
     approved_by: string | null;
     approved_at: Date | null;
+    created_at: Date;
+  };
+  supplier_disputes: {
+    id: string;
+    number: string;
+    status: string;
+    supplier_id: string;
+    purchase_order_id: string;
+    po_line_id: string;
+    receipt_line_id: string | null;
+    reason: string;
+    quantity: number;
+    amount_minor: number;
+    currency: string;
+    outcome: string;
+    match_exception_id: string | null;
+    replacement_order_id: string | null;
+    credit_id: string | null;
+    note: string;
+    answer: string;
+    created_by: string | null;
+    closed_at: Date | null;
     created_at: Date;
   };
   supplier_invitations: {

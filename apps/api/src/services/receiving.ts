@@ -4,7 +4,7 @@ import * as stock from "@/repositories/stock";
 import { write } from "@/repositories/db";
 import type { Actor } from "@alankara/shared/types/actor";
 import { conflict, invalid } from "@/utilities/errors";
-import { toUsdMinor, unitCost } from "@/utilities/money";
+import { toUsdMinor, unitCost, withTax } from "@/utilities/money";
 import { matchBill } from "./bills";
 import { audit, recordFinancial, requireRole } from "./common";
 import { settleReceived } from "./purchase-orders";
@@ -81,7 +81,8 @@ export function receive(actor: Actor, shipmentId: string, input: ReceiptInput) {
       });
       orders.add(po.id);
       if (!l.accepted) continue;
-      const usd = toUsdMinor(l.accepted * pl.unit_cost_minor, po.fx_rate);
+      const goods = po.total_minor - po.tax_cost_minor - po.tax_recoverable_minor,
+        usd = toUsdMinor(withTax(l.accepted * pl.unit_cost_minor, po.tax_cost_minor, goods), po.fx_rate);
       const cost = unitCost(usd, l.accepted);
       const lot = await base.insert(tx, "lots", {
         variant_id: pl.variant_id,

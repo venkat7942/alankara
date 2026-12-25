@@ -25,6 +25,23 @@ export const supplierProfile = z.object({
   payment_terms: text(500),
   default_currency: currency.default("INR"),
 });
+/** A supplier as you write it down yourself. Only the name is needed. */
+export const supplier = z.object({
+  draft_id: uuid.nullish(),
+  name: required("the business name"),
+  legal_name: text(),
+  contact_name: text(),
+  email: z.union([z.literal(""), email]).default(""),
+  phone: text(40),
+  address,
+  country: country.default("IN"),
+  tax_registration: text(60),
+  payment_terms: text(500),
+  payment_terms_days: z.number().int().min(0).max(365).default(30),
+  default_currency: currency.default("INR"),
+  details: z.record(z.string().max(60), z.unknown()).optional(),
+});
+export type SupplierInput = z.output<typeof supplier>;
 export type SupplierProfile = z.output<typeof supplierProfile>;
 export const registerSupplier = supplierProfile.extend({
   token: z.string().min(20).max(200),

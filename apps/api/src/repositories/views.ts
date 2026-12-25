@@ -184,6 +184,22 @@ export const purchaseOrders = async (tx: Tx, p: Page & { supplier?: string | nul
       (Row<"purchase_orders"> & { supplier_name: string; units: number; accepted: number })[]
     >`select o.*, s.name as supplier_name, (select coalesce(sum(quantity), 0)::int from po_lines l where l.purchase_order_id = o.id) as units, (select coalesce(sum(accepted), 0)::int from po_lines l where l.purchase_order_id = o.id) as accepted from purchase_orders o join suppliers s on s.id = o.supplier_id where true ${p.status?.length ? tx`and o.status = any(${p.status})` : tx``} ${p.supplier ? tx`and o.supplier_id = ${p.supplier}` : tx``} ${p.search ? tx`and (o.number ilike ${like(p.search)} or s.name ilike ${like(p.search)})` : tx``} order by o.created_at desc, o.id ${paging(tx, p)}`,
   );
+export const disputes = async (tx: Tx, p: Page & { supplier?: string; order?: string; shipment?: string }) =>
+  split(
+    await tx<
+      (Row<"supplier_disputes"> & {
+        supplier_name: string;
+        order_number: string;
+        description: string;
+        credit_number: string | null;
+        replacement_number: string | null;
+      })[]
+    >`select d.*, s.name as supplier_name, o.number as order_number, l.description, c.number as credit_number, r.number as replacement_number
+      from supplier_disputes d join suppliers s on s.id = d.supplier_id join purchase_orders o on o.id = d.purchase_order_id join po_lines l on l.id = d.po_line_id left join supplier_credits c on c.id = d.credit_id left join purchase_orders r on r.id = d.replacement_order_id
+      where true ${p.status?.length ? tx`and d.status = any(${p.status})` : tx``} ${p.supplier ? tx`and d.supplier_id = ${p.supplier}` : tx``} ${p.order ? tx`and d.purchase_order_id = ${p.order}` : tx``}
+      ${p.shipment ? tx`and exists (select 1 from receipt_lines rl join receipts rc on rc.id = rl.receipt_id where rl.id = d.receipt_line_id and rc.shipment_id = ${p.shipment})` : tx``}
+      ${p.search ? tx`and (d.number ilike ${like(p.search)} or s.name ilike ${like(p.search)} or o.number ilike ${like(p.search)} or l.description ilike ${like(p.search)})` : tx``} order by d.created_at desc, d.id ${paging(tx, p)}`,
+  );
 export const shippable = async (tx: Tx, supplierId?: string) => [
   ...(await tx<
     { id: string; number: string; purchase_order_id: string; supplier_id: string; description: string; left: number }[]
@@ -360,7 +376,7 @@ export const categories = async (tx: Tx) =>
 export const supplierBalance = async (tx: Tx, supplierId: string) => [
   ...(await tx<
     { currency: string; billed: number; credited: number; paid: number; advances: number }[]
-  >`select c.currency, coalesce((select sum(total_minor) from supplier_bills b where b.supplier_id = ${supplierId} and b.currency = c.currency and b.status in ('approved','partially_paid','paid')), 0)::int8 as billed, coalesce((select sum(credited_minor) from supplier_bills b where b.supplier_id = ${supplierId} and b.currency = c.currency and b.status in ('approved','partially_paid','paid')), 0)::int8 as credited, coalesce((select sum(amount_minor) from supplier_payments p where p.supplier_id = ${supplierId} and p.currency = c.currency), 0)::int8 as paid, coalesce((select sum(p.amount_minor - coalesce((select sum(a.amount_minor) from payment_allocations a where a.payment_id = p.id), 0)) from supplier_payments p where p.supplier_id = ${supplierId} and p.currency = c.currency and p.kind = 'advance'), 0)::int8 as advances from (select distinct currency from purchase_orders where supplier_id = ${supplierId}) c`),
+  >`select c.currency, coalesce((select sum(total_minor) from supplier_bills b where b.supplier_id = ${supplierId} and b.currency = c.currency and b.status in ('approved','partially_paid','paid')), 0)::int8 as billed, coalesce((select sum(k.amount_minor - coalesce((select sum(u.amount_minor) from supplier_credit_uses u where u.credit_id = k.id and u.bill_id is null), 0)) from supplier_credits k join supplier_bills b on b.id = k.bill_id where k.supplier_id = ${supplierId} and k.currency = c.currency and k.status = 'approved' and b.status in ('approved','partially_paid','paid')), 0)::int8 as credited, coalesce((select sum(amount_minor) from supplier_payments p where p.supplier_id = ${supplierId} and p.currency = c.currency), 0)::int8 as paid, coalesce((select sum(p.amount_minor - coalesce((select sum(a.amount_minor) from payment_allocations a where a.payment_id = p.id), 0)) from supplier_payments p where p.supplier_id = ${supplierId} and p.currency = c.currency and p.kind = 'advance'), 0)::int8 as advances from (select distinct currency from purchase_orders where supplier_id = ${supplierId}) c`),
 ];
 export const shipmentsOfOrder = async (tx: Tx, orderId: string) => [
   ...(await tx<

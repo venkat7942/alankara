@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MOMENTS } from "@alankara/shared/utilities/buying";
 import { ROLES } from "@alankara/shared/types/actor";
 import { settingsSchema } from "./settings";
 import { list, shop } from "./responses";
@@ -24,6 +25,20 @@ const bill = rows.supplier_bills.extend({ supplier_name: s, order_number: s });
 const payment = rows.supplier_payments
   .omit({ idempotency_key: true })
   .extend({ supplier_name: s, order_number: sn, used: n });
+const dispute = rows.supplier_disputes.extend({
+  supplier_name: s,
+  order_number: s,
+  description: s,
+  credit_number: sn,
+  replacement_number: sn,
+});
+const part = rows.payment_terms.pick({ label: true, due_when: true, due_on: true, percent_bp: true }).extend({
+  due_when: z.enum(MOMENTS),
+  amount_minor: n,
+  left_minor: n,
+  since: sn,
+  state: z.enum(["paid", "due", "later"]),
+});
 const movement = rows.inventory_movements.omit({ idempotency_key: true }).extend({ sku: s, bin: s, batch_number: s });
 const bin = z.object({ id: s, warehouse_id: s, label: s });
 const parcel = rows.fulfillments.extend({
@@ -113,6 +128,12 @@ export const staffAnswers = {
     products: many(supplierPrice),
     balance: many(z.object({ currency: s, billed: n, credited: n, paid: n, advances: n })),
     notes: many(rows.supplier_notes),
+    bills: many(bill),
+    payments: many(payment),
+    disputes: many(dispute),
+    free_credits: many(z.object({ id: s, number: s, bill_number: s, currency: s, free: n })),
+    /** True when the supplier has a login of its own. */
+    portal: b,
     documents: many(document),
     history,
   }),
@@ -150,6 +171,10 @@ export const staffAnswers = {
     bills: many(bill),
     payments: many(payment),
     shipments: many(z.object({ id: s, number: s, status: s, expected_at: sn })),
+    schedule: many(part),
+    disputes: many(dispute),
+    documents: many(document),
+    portal: b,
     history,
   }),
   "/shipments": list(rows.shipments.extend({ supplier_name: s, units: n, orders: sn })),
@@ -161,10 +186,16 @@ export const staffAnswers = {
     lines: many(rows.shipment_lines.extend({ description: s, order_number: s, purchase_order_id: s, variant_id: s })),
     receipts: many(rows.receipt_lines.extend({ number: s, description: s, created_at: stamp })),
     costs: many(rows.shipment_costs),
+    packages: many(rows.shipment_packages),
+    disputes: many(dispute),
+    terms: many(z.object({ number: s, incoterm: s })),
     bins: many(bin),
     documents: many(document),
     history,
   }),
+  "/supplier-disputes": list(dispute),
+  "/drafts": many(rows.drafts),
+  "/drafts/:id": rows.drafts.extend({ documents: many(document) }),
   "/shippable-lines": many(
     z.object({
       id: s,

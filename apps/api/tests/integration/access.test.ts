@@ -103,6 +103,9 @@ describe("supplier isolation, enforced by the database", () => {
       payment_terms: "",
       notes: "",
       requisition_ids: [],
+      incoterm: "",
+      tax_cost_minor: 0,
+      tax_recoverable_minor: 0,
       lines: [{ variant_id: variant!.id, quantity: 1, unit_cost_minor: 1 }],
     });
     expect(await visible(a, "purchase_orders")).toBe(1);

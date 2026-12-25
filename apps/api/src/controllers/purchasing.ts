@@ -1,6 +1,9 @@
 import { z } from "zod";
 import { route } from "@/middleware/router";
 import * as bills from "@/services/bills";
+import * as disputes from "@/services/disputes";
+import * as drafts from "@/services/drafts";
+import { create as quickPurchase } from "@/services/quick-purchase";
 import * as costing from "@/services/costing";
 import { purchaseOrderPdf } from "@/services/documents";
 import * as orders from "@/services/purchase-orders";
@@ -54,6 +57,80 @@ const list = [
     null,
     async (c) => pdf(await purchaseOrderPdf(c.actor, c.params.id!)),
     { file: true },
+  ),
+  route(
+    "PUT",
+    "/purchase-orders/:id/payment-terms",
+    ["procurement", "finance"],
+    "Replace the payment schedule. The parts add up to 100%.",
+    z.object({ terms: v.terms }),
+    (c) => orders.setTerms(c.actor, c.params.id!, c.body.terms),
+  ),
+  route(
+    "POST",
+    "/quick-purchases",
+    ["procurement"],
+    "Record something already bought in a shop: order, bill, payment and, if you carry it, the shipment.",
+    v.quickPurchase,
+    (c) => quickPurchase(c.actor, c.body),
+    {
+      flush: true,
+      response: z.object({
+        id: z.string(),
+        number: z.string(),
+        bill_id: z.string().optional(),
+        shipment_id: z.string().nullish(),
+        repeated: z.boolean(),
+      }),
+    },
+  ),
+  route(
+    "POST",
+    "/supplier-disputes",
+    ["procurement", "warehouse"],
+    "Open a dispute about damaged, missing, wrong or overpriced units.",
+    v.dispute,
+    (c) => disputes.open(c.actor, c.body),
+  ),
+  route(
+    "POST",
+    "/supplier-disputes/:id/answer",
+    ["procurement", "finance"],
+    "End a dispute: credit note, free replacement, not billed or refused.",
+    v.disputeAnswer,
+    (c) => disputes.answer(c.actor, c.params.id!, c.body),
+    f,
+  ),
+  route("POST", "/drafts", ["procurement", "warehouse"], "Start a step form.", v.draftStart, (c) =>
+    drafts.start(c.actor, c.body),
+  ),
+  route(
+    "PUT",
+    "/drafts/:id",
+    ["procurement", "warehouse"],
+    "Save an unfinished step form. This makes no record.",
+    v.draftSave,
+    (c) => drafts.save(c.actor, c.params.id!, c.body),
+  ),
+  route("DELETE", "/drafts/:id", ["procurement", "warehouse"], "Throw an unfinished form away.", null, (c) =>
+    drafts.drop(c.actor, c.params.id!),
+  ),
+  route(
+    "PUT",
+    "/shipments/:id/packages",
+    ["procurement", "warehouse"],
+    "Replace the list of cartons, pallets or bags.",
+    v.packages,
+    (c) => shipments.setPackages(c.actor, c.params.id!, c.body.packages),
+  ),
+  route(
+    "POST",
+    "/supplier-credits/:id/returned",
+    ["finance"],
+    "Write down money a supplier paid back. This moves no money.",
+    v.moneyReturned,
+    (c) => bills.returnMoney(c.actor, c.params.id!, c.body),
+    f,
   ),
   route("POST", "/shipments", "signed_in", "Create a shipment from one or more ready orders.", v.shipment, (c) =>
     shipments.create(c.actor, c.body),

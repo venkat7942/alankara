@@ -302,7 +302,7 @@ describe("purchasing", () => {
       );
     const good = await bill("M1", 60, 10000);
     expect(good.status).toBe("matched");
-    await expect(bill("M1", 1, 1)).rejects.toMatchObject({ code: "23505" });
+    await expect(bill("M1", 1, 1)).rejects.toThrow("already entered");
     const dear = await bill("M2", 40, 10100, 5000);
     expect(dear.status).toBe("on_hold");
     expect(

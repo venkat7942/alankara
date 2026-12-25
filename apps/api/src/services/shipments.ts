@@ -1,63 +1,112 @@
 import type { ShipmentInput } from "@/validators/purchasing";
 import * as base from "@/repositories/base";
-import { write } from "@/repositories/db";
-import { setCompliance } from "@/repositories/purchasing";
+import { write, type Tx } from "@/repositories/db";
+import { setCompliance, termsInShipment } from "@/repositories/purchasing";
 import type { Actor } from "@alankara/shared/types/actor";
-import { conflict, invalid } from "@/utilities/errors";
+import { alreadyPaid } from "@alankara/shared/utilities/buying";
+import type { Values } from "@alankara/shared/utilities/fields";
+import { AppError, conflict, invalid } from "@/utilities/errors";
 import { toUsdMinor } from "@/utilities/money";
 import { audit, rateFor, recordFinancial, requireOwnerOr, requireRole, today } from "./common";
+import { details } from "./config";
+import { finish, madeFrom } from "./drafts";
 
-export function create(actor: Actor, input: ShipmentInput) {
-  const { lines, ...header } = input;
-  return write(actor, async (tx) => {
-    const rows = await base.lockAll(tx, "po_lines", { id: lines.map((l) => l.po_line_id) });
-    if (rows.length !== lines.length) throw invalid("Pick each purchase order line once.");
-    const orders = await base.lockAll(tx, "purchase_orders", {
-      id: [...new Set(rows.map((r) => r.purchase_order_id))],
-    });
-    const first = orders[0]!;
-    requireOwnerOr(actor, first.supplier_id, "procurement", "warehouse");
-    if (orders.some((o) => o.supplier_id !== first.supplier_id || o.warehouse_id !== first.warehouse_id))
-      throw invalid("One shipment can join orders from one supplier going to one warehouse.");
-    if (orders.some((o) => !["ready_to_ship", "shipped", "partially_received"].includes(o.status)))
-      throw conflict("Mark every order in this shipment as ready to ship first.");
-    const shipment = await base.insert(tx, "shipments", {
-      ...header,
-      supplier_id: first.supplier_id,
-      warehouse_id: first.warehouse_id,
-      number: await base.nextNumber(tx, "SHP"),
-      created_by: actor.userId,
-    });
-    await base.insert(tx, "shipment_compliance", { shipment_id: shipment.id });
-    for (const line of lines) {
-      const row = rows.find((r) => r.id === line.po_line_id)!;
-      if (row.shipped + line.quantity > row.quantity)
-        throw conflict(`Only ${row.quantity - row.shipped} of ${row.description} are left to ship.`);
-      await base.increment(tx, "po_lines", row.id, { shipped: line.quantity });
-      await base.insert(tx, "shipment_lines", {
-        shipment_id: shipment.id,
-        po_line_id: row.id,
-        quantity: line.quantity,
-      });
-    }
-    await audit(tx, actor, "shipment.created", "shipment", shipment.id, {
-      number: shipment.number,
-      units: lines.reduce((n, l) => n + l.quantity, 0),
-    });
-    return shipment;
+export const create = (actor: Actor, input: ShipmentInput) => write(actor, (tx) => createIn(tx, actor, input));
+export async function createIn(tx: Tx, actor: Actor, input: ShipmentInput) {
+  const { lines, draft_id, details: given, carried_by, ...header } = input;
+  const before = actor.supplierId ? null : await madeFrom(tx, actor, draft_id);
+  if (before) return (await base.find(tx, "shipments", { id: before }))!;
+  const rows = await base.lockAll(tx, "po_lines", { id: lines.map((l) => l.po_line_id) });
+  if (rows.length !== lines.length) throw invalid("Pick each purchase order line once.");
+  const orders = await base.lockAll(tx, "purchase_orders", {
+    id: [...new Set(rows.map((r) => r.purchase_order_id))],
   });
+  const first = orders[0]!;
+  requireOwnerOr(actor, first.supplier_id, "procurement", "warehouse");
+  if (orders.some((o) => o.supplier_id !== first.supplier_id || o.warehouse_id !== first.warehouse_id))
+    throw invalid("One shipment can join orders from one supplier going to one warehouse.");
+  if (orders.some((o) => !["ready_to_ship", "shipped", "partially_received"].includes(o.status)))
+    throw conflict("Mark every order in this shipment as ready to ship first.");
+  const shipment = await base.insert(tx, "shipments", {
+    ...header,
+    // Only you decide these two; a supplier's own shipment never has them.
+    ...(!actor.supplierId && {
+      carried_by: carried_by ?? "",
+      details: await details(tx, "shipment", given ?? {}, {}, given !== undefined),
+    }),
+    supplier_id: first.supplier_id,
+    warehouse_id: first.warehouse_id,
+    number: await base.nextNumber(tx, "SHP"),
+    created_by: actor.userId,
+  });
+  await base.insert(tx, "shipment_compliance", { shipment_id: shipment.id });
+  for (const line of lines) {
+    const row = rows.find((r) => r.id === line.po_line_id)!;
+    if (row.shipped + line.quantity > row.quantity)
+      throw conflict(`Only ${row.quantity - row.shipped} of ${row.description} are left to ship.`);
+    await base.increment(tx, "po_lines", row.id, { shipped: line.quantity });
+    await base.insert(tx, "shipment_lines", {
+      shipment_id: shipment.id,
+      po_line_id: row.id,
+      quantity: line.quantity,
+    });
+  }
+  await audit(tx, actor, "shipment.created", "shipment", shipment.id, {
+    number: shipment.number,
+    units: lines.reduce((n, l) => n + l.quantity, 0),
+  });
+  if (!actor.supplierId) await finish(tx, draft_id, shipment.id);
+  return shipment;
 }
 export function edit(
   actor: Actor,
   id: string,
-  input: Partial<Omit<ShipmentInput, "lines">> & { exception_note?: string },
+  {
+    details: given,
+    carried_by,
+    ...input
+  }: Partial<Omit<ShipmentInput, "lines" | "draft_id">> & {
+    exception_note?: string;
+  },
 ) {
   return write(actor, async (tx) => {
     const row = await base.lock(tx, "shipments", id);
     requireOwnerOr(actor, row.supplier_id, "procurement", "warehouse");
     if (["inspected", "cancelled"].includes(row.status)) throw conflict("This shipment is finished.");
     await audit(tx, actor, input.exception_note ? "shipment.exception" : "shipment.updated", "shipment", id, input);
-    return base.update(tx, "shipments", id, input);
+    return base.update(tx, "shipments", id, {
+      ...input,
+      ...(!actor.supplierId && {
+        carried_by,
+        ...(given && { details: await details(tx, "shipment", given, row.details as Values) }),
+      }),
+    });
+  });
+}
+export type PackageInput = {
+  kind: "carton" | "pallet" | "container" | "bag";
+  number: string;
+  tracking_number: string;
+  weight_g: number;
+  length_mm: number;
+  width_mm: number;
+  height_mm: number;
+  note: string;
+};
+/** Replaces the list of packages. The shipment's own count and weight follow it. */
+export function setPackages(actor: Actor, id: string, packages: PackageInput[]) {
+  requireRole(actor, "procurement", "warehouse");
+  return write(actor, async (tx) => {
+    const row = await base.lock(tx, "shipments", id);
+    if (["inspected", "cancelled"].includes(row.status)) throw conflict("This shipment is finished.");
+    if (new Set(packages.map((p) => p.number)).size !== packages.length)
+      throw invalid("Give every package its own number.");
+    for (const old of await base.list(tx, "shipment_packages", { shipment_id: id }))
+      await base.remove(tx, "shipment_packages", old.id);
+    for (const p of packages) await base.insert(tx, "shipment_packages", { ...p, shipment_id: id });
+    const weight = packages.reduce((n, p) => n + p.weight_g, 0);
+    await audit(tx, actor, "shipment.packages", "shipment", id, { packages: packages.length, weight_g: weight });
+    return base.update(tx, "shipments", id, { cartons: packages.length, ...(weight && { weight_g: weight }) });
   });
 }
 const BY_SUPPLIER = ["dispatched", "in_transit", "cancelled"];
@@ -67,7 +116,8 @@ export function move(actor: Actor, id: string, status: string, note: string) {
     requireOwnerOr(actor, s.supplier_id, "procurement", "warehouse");
     if (actor.supplierId && !BY_SUPPLIER.includes(status)) throw conflict("The warehouse team records this step.");
     if (status === "inspected") throw conflict("A shipment becomes inspected when all of its goods are received.");
-    if (status === "dispatched") {
+    // Goods in your own luggage have no carrier and no airline papers. The import check below stays.
+    if (status === "dispatched" && !s.carried_by) {
       if (!s.carrier || !(s.tracking_number || s.airway_bill))
         throw invalid("Enter the carrier and a tracking number or airway bill first.");
       const docs = await base.list(tx, "documents", { owner_type: "shipment", owner_id: id, uploaded: true });
@@ -122,6 +172,7 @@ export type CostInput = {
   allocation: "quantity" | "weight" | "value" | "manual";
   manual_shares: Record<string, number> | null;
   cost_date: string;
+  even_so?: boolean;
 };
 export function addCost(actor: Actor, id: string, input: CostInput) {
   return write(actor, async (tx) => {
@@ -129,7 +180,14 @@ export function addCost(actor: Actor, id: string, input: CostInput) {
     requireOwnerOr(actor, s.supplier_id, "procurement", "finance");
     if (await base.find(tx, "landed_cost_runs", { shipment_id: id, status: "final" }))
       throw conflict("Landed cost is final for this shipment.");
-    const { cost_date, ...values } = input;
+    const { cost_date, even_so, ...values } = input,
+      included = (await termsInShipment(tx, id)).filter((o) => alreadyPaid(o.incoterm, input.type));
+    if (included.length && !even_so)
+      throw new AppError(
+        409,
+        "already_in_price",
+        `The price of ${included.map((o) => `${o.number} (${o.incoterm})`).join(", ")} already includes this cost. Tick "Add it even so" if you really paid it again.`,
+      );
     const fx = await rateFor(tx, input.currency, cost_date);
     const usd = toUsdMinor(input.amount_minor, fx.rate);
     if (input.allocation === "manual" && Object.values(input.manual_shares ?? {}).reduce((a, b) => a + b, 0) !== usd)

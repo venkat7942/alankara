@@ -1,6 +1,7 @@
 /** The 28 steps of the definition of done, run through the real services against a real Postgres database. */
 import { afterAll, beforeAll, expect, it } from "vitest";
 import * as bills from "@/services/bills";
+import * as drafts from "@/services/drafts";
 import * as costing from "@/services/costing";
 import * as jobs from "@/services/jobs";
 import * as orders from "@/services/orders";
@@ -425,6 +426,7 @@ it("29 every read answers in its stated shape, with the whole story in the datab
       )
       .then((r) => r.id),
     "/purchase-orders/:id": poId,
+    "/drafts/:id": (await drafts.start(w.boss, { kind: "shipment", title: "", data: {} })).id,
     "/shipments/:id": shipmentId,
     "/supplier-bills/:id": billId,
     "/products/:id": variant.product_id,

@@ -5,7 +5,7 @@ import * as stock from "@/repositories/stock";
 import { read, write, type Tx } from "@/repositories/db";
 import type { Actor } from "@alankara/shared/types/actor";
 import { conflict, invalid } from "@/utilities/errors";
-import { allocate, toUsdMinor, unitCost } from "@/utilities/money";
+import { allocate, toUsdMinor, unitCost, withTax } from "@/utilities/money";
 import { audit, business, queue, recordFinancial, requireRole } from "./common";
 import { analyse, suggestPrice } from "./pricing-math";
 
@@ -33,9 +33,11 @@ export function computeLanded(
 ): Computed[] {
   const lots = rows.filter((r) => r.accepted > 0);
   if (!lots.length) throw invalid("No accepted units to cost yet. Receive the shipment first.");
-  const purchase = lots.map((l) => toUsdMinor(l.accepted * l.unit_cost_minor, l.fx_rate));
+  const paid = (r: purchasing.ShipmentLot, units: number) =>
+    toUsdMinor(withTax(units * r.unit_cost_minor, r.tax_cost_minor, r.goods_minor), r.fx_rate);
+  const purchase = lots.map((l) => paid(l, l.accepted));
   if (absorbLosses) {
-    const lost = rows.reduce((n, r) => n + toUsdMinor(r.lost * r.unit_cost_minor, r.fx_rate), 0);
+    const lost = rows.reduce((n, r) => n + paid(r, r.lost), 0);
     if (lost)
       allocate(lost, purchase).forEach((x, i) => {
         purchase[i]! += x;

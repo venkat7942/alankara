@@ -78,6 +78,7 @@ type EventType =
   | "order.fulfilled"
   | "customer.refund.completed"
   | "supplier.credit.created"
+  | "supplier.refund.received"
   | "shopify.fee.recorded"
   | "shopify.payout.received"
   | "foreign_exchange.adjustment";

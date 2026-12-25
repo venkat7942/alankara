@@ -1,28 +1,67 @@
 import Link from "next/link";
-import { day, Find, Head, one, pageOf, Pages, Status, Table, Tabs, type Search } from "@/components/ui";
-import { api } from "@/client/api";
+import type { Answer } from "@alankara/shared/dto/answers";
+import KeepScroll from "@/components/KeepScroll";
+import Unfinished from "@/components/Unfinished";
+import { day, Find, Head, one, pageOf, Pages, Status, Table, Tabs, type Column, type Search } from "@/components/ui";
+import { columnsOf } from "@/client/columns";
+import { opened } from "@/client/lists";
 import { staffPage } from "@/client/session";
+import { shipmentList } from "./list";
 export const metadata = { title: "Inbound shipments" };
-const SETS: Record<string, string[] | undefined> = {
-  "": undefined,
-  moving: ["dispatched", "in_transit", "customs_clearance", "released"],
-  preparing: ["preparing"],
-  delivered: ["delivered"],
-  inspected: ["inspected"],
-};
 export default async function Shipments({ searchParams }: { searchParams: Promise<Search> }) {
   await staffPage();
   const s = await searchParams,
     status = one(s, "status"),
     q = one(s, "q"),
-    { rows, more } = await api.get("/shipments", { query: { status: SETS[status], search: q, page: pageOf(s) } });
+    { rows, more } = await shipmentList({ ...s, page: String(pageOf(s)) });
+  const cells: Record<string, Column<Answer<"/shipments">["rows"][number]>> = {
+    number: {
+      label: "Shipment",
+      cell: (r) => (
+        <>
+          <Link href={opened(`/admin/shipments/${r.id}`, s)}>{r.number}</Link>
+          <br />
+          <span className="soft">{r.orders}</span>
+        </>
+      ),
+    },
+    supplier: { label: "Supplier", cell: (r) => r.supplier_name },
+    status: {
+      label: "Status",
+      cell: (r) => (
+        <>
+          <Status value={r.status} entity="shipment" />
+          {r.exception_note && (
+            <>
+              <br />
+              <span className="error">{r.exception_note}</span>
+            </>
+          )}
+        </>
+      ),
+    },
+    units: { label: "Units", right: true, cell: (r) => r.units },
+    carrier: {
+      label: "Travels with",
+      cell: (r) => (
+        <>
+          {r.carried_by || r.carrier}
+          <br />
+          <span className="soft">{r.tracking_number || r.airway_bill}</span>
+        </>
+      ),
+    },
+    expected: { label: "Expected", cell: (r) => day(r.expected_at) },
+  };
   return (
     <div className="stack">
+      <KeepScroll />
       <Head title="Inbound shipments">
         <Link className="btn" href="/admin/shipments/new">
           New shipment
         </Link>
       </Head>
+      <Unfinished kinds={["shipment"]} />
       <Tabs
         path="/admin/shipments"
         name="status"
@@ -39,46 +78,18 @@ export default async function Shipments({ searchParams }: { searchParams: Promis
       <Table
         rows={rows}
         id={(r) => r.id}
-        empty="No shipments here."
-        columns={[
-          {
-            label: "Shipment",
-            cell: (r) => (
-              <>
-                <Link href={`/admin/shipments/${r.id}`}>{r.number}</Link>
-                <br />
-                <span className="soft">{r.orders}</span>
-              </>
-            ),
-          },
-          { label: "Supplier", cell: (r) => r.supplier_name },
-          {
-            label: "Status",
-            cell: (r) => (
-              <>
-                <Status value={r.status} entity="shipment" />
-                {r.exception_note && (
-                  <>
-                    <br />
-                    <span className="error">{r.exception_note}</span>
-                  </>
-                )}
-              </>
-            ),
-          },
-          { label: "Units", right: true, cell: (r) => r.units },
-          {
-            label: "Tracking",
-            cell: (r) => (
-              <>
-                {r.carrier}
-                <br />
-                <span className="soft">{r.tracking_number || r.airway_bill}</span>
-              </>
-            ),
-          },
-          { label: "Expected", cell: (r) => day(r.expected_at) },
-        ]}
+        empty={
+          status || q ? (
+            <>
+              No shipment fits. <Link href="/admin/shipments">Show all shipments</Link>
+            </>
+          ) : (
+            <>
+              Nothing on its way. <Link href="/admin/shipments/new">Make the first shipment</Link>
+            </>
+          )
+        }
+        columns={await columnsOf("shipment", cells)}
       />
       <Pages path="/admin/shipments" search={s} more={more} />
     </div>

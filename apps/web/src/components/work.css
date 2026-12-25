@@ -404,3 +404,21 @@ nav:has(> .stepper) {
 .page-text textarea {
   min-height: 24rem;
 }
+/* Repeated rows of a step form: the product takes the width, the short values share a line. */
+.line.goods {
+  grid-template-columns: repeat(3, minmax(7rem, 1fr)) auto;
+  align-items: start;
+}
+.line.goods > .link {
+  align-self: center;
+  justify-self: end;
+}
+.line.goods > .field > .num {
+  padding: 0.55rem 0;
+  font-weight: 400;
+}
+@media (max-width: 599px) {
+  .line.goods {
+    grid-template-columns: 1fr 1fr;
+  }
+}

@@ -1,31 +1,67 @@
 import Link from "next/link";
-import { day, Find, Head, money, one, pageOf, Pages, Status, Table, Tabs, type Search } from "@/components/ui";
-import { api } from "@/client/api";
+import type { Answer } from "@alankara/shared/dto/answers";
+import KeepScroll from "@/components/KeepScroll";
+import Unfinished from "@/components/Unfinished";
+import {
+  day,
+  Find,
+  Head,
+  money,
+  one,
+  pageOf,
+  Pages,
+  Status,
+  Table,
+  Tabs,
+  type Column,
+  type Search,
+} from "@/components/ui";
+import { columnsOf } from "@/client/columns";
+import { opened } from "@/client/lists";
 import { staffPage } from "@/client/session";
+import { orderList } from "./list";
 export const metadata = { title: "Purchase orders" };
-const SETS: Record<string, string[] | undefined> = {
-  "": undefined,
-  open: ["approved", "sent", "accepted", "in_procurement", "ready_to_ship"],
-  draft: ["draft"],
-  shipped: ["shipped", "partially_received"],
-  received: ["received"],
-  closed: ["closed", "cancelled", "rejected"],
-};
+const KIND: Record<string, string> = { direct: "Quick purchase", replacement: "Free replacement" };
 export default async function Orders({ searchParams }: { searchParams: Promise<Search> }) {
   await staffPage();
   const s = await searchParams,
     status = one(s, "status"),
     q = one(s, "q");
-  const { rows, more } = await api.get("/purchase-orders", {
-    query: { status: SETS[status], search: q, page: pageOf(s) },
-  });
+  const { rows, more } = await orderList({ ...s, page: String(pageOf(s)) });
+  const cells: Record<string, Column<Answer<"/purchase-orders">["rows"][number]>> = {
+    number: {
+      label: "Order",
+      cell: (r) => (
+        <>
+          <Link href={opened(`/admin/purchase-orders/${r.id}`, s)}>{r.number}</Link>
+          {r.kind !== "order" && (
+            <>
+              <br />
+              <span className="soft">{KIND[r.kind]}</span>
+            </>
+          )}
+        </>
+      ),
+    },
+    supplier: { label: "Supplier", cell: (r) => r.supplier_name },
+    status: { label: "Status", cell: (r) => <Status value={r.status} entity="purchase_order" /> },
+    units: { label: "Units", right: true, cell: (r) => r.units },
+    accepted: { label: "Accepted", right: true, cell: (r) => r.accepted },
+    total: { label: "Total", right: true, cell: (r) => money(r.total_minor, r.currency) },
+    expected: { label: "Ready by", cell: (r) => day(r.expected_ship_date) },
+  };
   return (
     <div className="stack">
+      <KeepScroll />
       <Head title="Purchase orders">
+        <Link className="btn plain" href="/admin/purchase-orders/quick">
+          Quick purchase
+        </Link>
         <Link className="btn" href="/admin/purchase-orders/new">
           New purchase order
         </Link>
       </Head>
+      <Unfinished kinds={["purchase_order", "quick_purchase"]} />
       <Tabs
         path="/admin/purchase-orders"
         name="status"
@@ -43,16 +79,19 @@ export default async function Orders({ searchParams }: { searchParams: Promise<S
       <Table
         rows={rows}
         id={(r) => r.id}
-        empty="No purchase orders here."
-        columns={[
-          { label: "Order", cell: (r) => <Link href={`/admin/purchase-orders/${r.id}`}>{r.number}</Link> },
-          { label: "Supplier", cell: (r) => r.supplier_name },
-          { label: "Status", cell: (r) => <Status value={r.status} entity="purchase_order" /> },
-          { label: "Units", right: true, cell: (r) => r.units },
-          { label: "Accepted", right: true, cell: (r) => r.accepted },
-          { label: "Total", right: true, cell: (r) => money(r.total_minor, r.currency) },
-          { label: "Ship by", cell: (r) => day(r.expected_ship_date) },
-        ]}
+        empty={
+          status || q ? (
+            <>
+              No order fits. <Link href="/admin/purchase-orders">Show all orders</Link>
+            </>
+          ) : (
+            <>
+              Nothing bought yet. <Link href="/admin/purchase-orders/quick">Record something you already bought</Link>,
+              or <Link href="/admin/purchase-orders/new">order from a supplier</Link>.
+            </>
+          )
+        }
+        columns={await columnsOf("purchase_order", cells)}
       />
       <Pages path="/admin/purchase-orders" search={s} more={more} />
     </div>

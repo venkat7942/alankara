@@ -40,6 +40,9 @@ export function allocate(total: number, weights: number[]): number[] {
 }
 export const unitCost = (totalMinor: number, quantity: number) =>
   (Math.round((totalMinor * 10000) / quantity) / 10000).toFixed(4);
+/** The value of some goods with their share of a tax that belongs to the cost. */
+export const withTax = (value: number, tax = 0, goods = 0) =>
+  tax && goods ? value + Number(divide(BigInt(value) * BigInt(tax), BigInt(goods))) : value;
 export const percentOf = (amount: number, bp: number) => Number(divide(BigInt(amount) * BigInt(bp), 10000n));
 /** "12.50" from a provider becomes 1250. Refuses anything that is not a plain decimal. */
 export function parseDecimal(text: string, digits = 2): number {

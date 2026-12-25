@@ -8,38 +8,45 @@ import { percentOf, toUsdMinor } from "@/utilities/money";
 import { addDays } from "@alankara/shared/utilities/dates";
 import { audit, business, rateFor, recordFinancial, requireOwnerOr, requireRole, today } from "./common";
 
-export function submit(actor: Actor, input: BillInput) {
+export const submit = (actor: Actor, input: BillInput) => write(actor, (tx) => submitIn(tx, actor, input));
+export async function submitIn(tx: Tx, actor: Actor, input: BillInput) {
   const { lines, ...header } = input;
-  return write(actor, async (tx) => {
-    const po = await base.lock(tx, "purchase_orders", input.purchase_order_id);
-    requireOwnerOr(actor, po.supplier_id, "finance", "procurement");
-    if (["draft", "approved", "sent", "rejected", "cancelled", "closed"].includes(po.status))
-      throw conflict("A bill can be added after the order is accepted.");
-    const poLines = await base.list(tx, "po_lines", { purchase_order_id: po.id });
-    if (lines.some((l) => !poLines.some((p) => p.id === l.po_line_id)))
-      throw invalid("Every bill line must belong to this purchase order.");
-    const supplier = (await base.find(tx, "suppliers", { id: po.supplier_id }))!;
-    const fx = await rateFor(tx, po.currency, input.invoice_date);
-    const due = input.due_date ?? addDays(input.invoice_date, supplier.payment_terms_days);
-    const bill = await base.insert(tx, "supplier_bills", {
-      ...header,
-      due_date: due,
+  const po = await base.lock(tx, "purchase_orders", input.purchase_order_id);
+  requireOwnerOr(actor, po.supplier_id, "finance", "procurement");
+  if (["draft", "approved", "sent", "rejected", "cancelled", "closed"].includes(po.status))
+    throw conflict("A bill can be added after the order is accepted.");
+  if (po.kind === "replacement") throw conflict("A replacement is free, so it has no bill.");
+  if (
+    await base.find(tx, "supplier_bills", {
       supplier_id: po.supplier_id,
-      currency: po.currency,
-      number: await base.nextNumber(tx, "BILL"),
-      total_minor: lines.reduce((n, l) => n + l.quantity * l.unit_cost_minor, input.other_charges_minor),
-      fx_rate: fx.rate,
-      fx_date: fx.date,
-      created_by: actor.userId,
-    });
-    for (const l of lines) await base.insert(tx, "supplier_bill_lines", { ...l, bill_id: bill.id });
-    await audit(tx, actor, "supplier_bill.submitted", "supplier_bill", bill.id, {
-      number: bill.number,
-      total_minor: bill.total_minor,
-    });
-    await matchBill(tx, bill.id, false);
-    return (await base.find(tx, "supplier_bills", { id: bill.id }))!;
+      supplier_invoice_number: input.supplier_invoice_number,
+    })
+  )
+    throw conflict(`Bill ${input.supplier_invoice_number} was already entered.`);
+  const poLines = await base.list(tx, "po_lines", { purchase_order_id: po.id });
+  if (lines.some((l) => !poLines.some((p) => p.id === l.po_line_id)))
+    throw invalid("Every bill line must belong to this purchase order.");
+  const supplier = (await base.find(tx, "suppliers", { id: po.supplier_id }))!;
+  const fx = await rateFor(tx, po.currency, input.invoice_date);
+  const due = input.due_date ?? addDays(input.invoice_date, supplier.payment_terms_days);
+  const bill = await base.insert(tx, "supplier_bills", {
+    ...header,
+    due_date: due,
+    supplier_id: po.supplier_id,
+    currency: po.currency,
+    number: await base.nextNumber(tx, "BILL"),
+    total_minor: lines.reduce((n, l) => n + l.quantity * l.unit_cost_minor, input.other_charges_minor),
+    fx_rate: fx.rate,
+    fx_date: fx.date,
+    created_by: actor.userId,
   });
+  for (const l of lines) await base.insert(tx, "supplier_bill_lines", { ...l, bill_id: bill.id });
+  await audit(tx, actor, "supplier_bill.submitted", "supplier_bill", bill.id, {
+    number: bill.number,
+    total_minor: bill.total_minor,
+  });
+  await matchBill(tx, bill.id, false);
+  return (await base.find(tx, "supplier_bills", { id: bill.id }))!;
 }
 
 /**
@@ -67,7 +74,8 @@ export async function matchBill(tx: Tx, billId: string, force: boolean) {
     const p = poLines.find((x) => x.id === l.po_line_id)!;
     const elsewhere = await purchasing.billedElsewhere(tx, l.po_line_id, billId);
     if (p.received + p.missing < Math.min(p.quantity, elsewhere + l.quantity)) waiting = true; // more goods can still arrive
-    const billable = Math.max(0, p.accepted - elsewhere);
+    // Units that are being replaced for free are paid for with this bill.
+    const billable = Math.max(0, p.accepted + (await purchasing.replacedUnits(tx, p.id)) - elsewhere);
     const over = l.quantity - billable;
     if (over > 0 && over > percentOf(billable, settings.matchQuantityToleranceBp))
       found.push({
@@ -87,13 +95,16 @@ export async function matchBill(tx: Tx, billId: string, force: boolean) {
         difference_minor: priceGap * Math.min(l.quantity, billable),
       });
   }
-  if (bill.other_charges_minor > 0)
+  const po = (await base.find(tx, "purchase_orders", { id: bill.purchase_order_id }))!,
+    tax = po.tax_cost_minor + po.tax_recoverable_minor,
+    charges = Math.max(0, tax && tax - (await purchasing.chargesElsewhere(tx, po.id, billId)));
+  if (bill.other_charges_minor > charges)
     found.push({
       po_line_id: null,
       type: "other_charges",
-      expected: "0",
+      expected: String(charges),
       actual: String(bill.other_charges_minor),
-      difference_minor: bill.other_charges_minor,
+      difference_minor: bill.other_charges_minor - charges,
     });
   if (waiting && !force && bill.status === "submitted") return bill;
   await purchasing.supersedeOpen(tx, billId);
@@ -157,6 +168,16 @@ export function resolve(actor: Actor, exceptionId: string, input: { resolution: 
         resolution: "credit",
         resolution_note: input.note,
       });
+      // A dispute about the same units ends with this credit too.
+      const dispute = (
+        await base.list(tx, "supplier_disputes", { po_line_id: e.po_line_id, status: "open" }, "created_at")
+      ).find((d) => (d.reason === "price") === (e.type === "price"));
+      if (e.po_line_id && dispute)
+        await base.setStatus(tx, "supplier_disputes", dispute.id, "agreed", credit.number, {
+          outcome: "credit",
+          credit_id: credit.id,
+          match_exception_id: e.id,
+        });
       return { bill_id: bill.id, credit_id: credit.id, status: "waiting for credit approval" };
     }
     await base.update(tx, "match_exceptions", e.id, {
@@ -190,8 +211,16 @@ export function decideCredit(actor: Actor, id: string, approve: boolean) {
     const bill = await base.lock(tx, "supplier_bills", c.bill_id, "Bill");
     if (approve && c.created_by === actor.userId && (await business(tx)).settings.separateApprover)
       throw conflict("Someone else must approve a credit you created.");
-    if (approve && c.amount_minor > bill.total_minor - bill.credited_minor - bill.paid_minor)
+    // On a bill that is already approved, what does not fit waits for the next bill or comes back as money.
+    const booked = ["approved", "partially_paid", "paid"].includes(bill.status),
+      here = Math.min(c.amount_minor, owed(bill));
+    if (approve && !booked && here < c.amount_minor)
       throw conflict("The credit is larger than what is still owed on the bill.");
+    if (approve) {
+      const given = await base.list(tx, "supplier_credits", { bill_id: bill.id, status: "approved" });
+      if (c.amount_minor + given.reduce((n, x) => n + x.amount_minor, 0) > bill.total_minor)
+        throw conflict("The credits of a bill cannot be larger than the bill itself.");
+    }
     await base.setStatus(
       tx,
       "supplier_credits",
@@ -206,12 +235,22 @@ export function decideCredit(actor: Actor, id: string, approve: boolean) {
     });
     const linked = await base.find(tx, "match_exceptions", { credit_id: id });
     if (approve) {
-      const updated = await base.increment(tx, "supplier_bills", bill.id, { credited_minor: c.amount_minor });
-      if (["approved", "partially_paid"].includes(bill.status)) {
+      const updated = here ? await spendCredit(tx, actor, c.id, bill, here) : bill;
+      if (booked) {
         await creditEvent(tx, bill, c);
         await settlePaid(tx, updated);
       }
     }
+    const dispute = await base.find(tx, "supplier_disputes", { credit_id: id });
+    if (dispute)
+      await base.setStatus(
+        tx,
+        "supplier_disputes",
+        dispute.id,
+        approve ? "closed" : "open",
+        c.number,
+        approve ? { closed_at: new Date() } : { outcome: "", credit_id: null, match_exception_id: null },
+      );
     if (linked) {
       await base.update(
         tx,
@@ -223,7 +262,51 @@ export function decideCredit(actor: Actor, id: string, approve: boolean) {
       );
       if (bill.status === "on_hold") await settleHold(tx, bill.id);
     }
-    return { id, bill_id: bill.id };
+    return { id, bill_id: bill.id, left_minor: approve ? c.amount_minor - here : 0 };
+  });
+}
+async function spendCredit(tx: Tx, actor: Actor, creditId: string, bill: base.Row<"supplier_bills">, amount: number) {
+  await base.insert(tx, "supplier_credit_uses", {
+    credit_id: creditId,
+    bill_id: bill.id,
+    amount_minor: amount,
+    created_by: actor.userId,
+  });
+  return base.increment(tx, "supplier_bills", bill.id, { credited_minor: amount });
+}
+/** The supplier paid a credit back to you. This writes it down; it moves no money. */
+export function returnMoney(
+  actor: Actor,
+  creditId: string,
+  input: { idempotency_key: string; amount_minor: number; reference: string; used_on: string },
+) {
+  requireRole(actor, "finance");
+  return write(actor, async (tx) => {
+    const c = await base.lock(tx, "supplier_credits", creditId, "Credit");
+    const before = await base.find(tx, "supplier_credit_uses", { idempotency_key: input.idempotency_key });
+    if (before) return before;
+    const free =
+      (await purchasing.freeCredits(tx, { supplier: c.supplier_id })).find((x) => x.id === creditId)?.free ?? 0;
+    if (input.amount_minor > free) throw conflict(`Only ${free / 100} ${c.currency} of this credit is unused.`);
+    const fx = await rateFor(tx, c.currency, input.used_on),
+      row = await base.insert(tx, "supplier_credit_uses", { ...input, credit_id: creditId, created_by: actor.userId });
+    await recordFinancial(tx, {
+      type: "supplier.refund.received",
+      sourceType: "supplier_credit",
+      sourceId: creditId,
+      key: row.id,
+      date: input.used_on,
+      currency: c.currency,
+      amount: input.amount_minor,
+      rate: fx.rate,
+      refs: { credit: c.number, bank_reference: input.reference },
+    });
+    await audit(tx, actor, "supplier_credit.money_returned", "supplier_bill", c.bill_id, {
+      credit: c.number,
+      amount_minor: input.amount_minor,
+      reference: input.reference,
+    });
+    return row;
   });
 }
 /** A credit that is not tied to a difference, for example after goods are sent back. */
@@ -235,7 +318,7 @@ export function addCredit(
   requireRole(actor, "finance", "procurement");
   return write(actor, async (tx) => {
     const bill = await base.lock(tx, "supplier_bills", billId, "Bill");
-    if (["rejected", "paid"].includes(bill.status)) throw conflict("This bill cannot take a credit any more.");
+    if (bill.status === "rejected") throw conflict("A rejected bill cannot take a credit.");
     const c = await base.insert(tx, "supplier_credits", {
       ...input,
       number: await base.nextNumber(tx, "SCN"),
@@ -269,13 +352,31 @@ async function allocate(
     bill_id: bill.id,
     amount_minor: amount,
   });
-  const difference = toUsdMinor(amount, paymentRate) - toUsdMinor(amount, bill.fx_rate);
+  await exchangeDifference(
+    tx,
+    bill,
+    amount,
+    paymentRate,
+    { type: "payment_allocation", id: row.id },
+    { payment_id: paymentId },
+  );
+  return base.increment(tx, "supplier_bills", bill.id, { paid_minor: amount });
+}
+async function exchangeDifference(
+  tx: Tx,
+  bill: base.Row<"supplier_bills">,
+  amount: number,
+  rate: string,
+  source: { type: string; id: string },
+  refs: object,
+) {
+  const difference = toUsdMinor(amount, rate) - toUsdMinor(amount, bill.fx_rate);
   if (difference)
     await recordFinancial(tx, {
       type: "foreign_exchange.adjustment",
-      sourceType: "payment_allocation",
-      sourceId: row.id,
-      key: row.id,
+      sourceType: source.type,
+      sourceId: source.id,
+      key: source.id,
       currency: "USD",
       amount: difference,
       lines: [
@@ -286,14 +387,13 @@ async function allocate(
       ],
       refs: {
         bill: bill.number,
-        payment_id: paymentId,
+        ...refs,
         bill_rate: bill.fx_rate,
-        payment_rate: paymentRate,
+        payment_rate: rate,
         original_currency: bill.currency,
         original_amount_minor: amount,
       },
     });
-  return base.increment(tx, "supplier_bills", bill.id, { paid_minor: amount });
 }
 export function approve(actor: Actor, id: string) {
   requireRole(actor, "finance");
@@ -325,7 +425,14 @@ export function approve(actor: Actor, id: string) {
           unit_cost_minor: l.unit_cost_minor,
           amount_minor: l.quantity * l.unit_cost_minor,
         })),
-        ...(bill.other_charges_minor ? [{ description: "Other charges", amount_minor: bill.other_charges_minor }] : []),
+        ...(po.tax_recoverable_minor && bill.other_charges_minor === po.tax_cost_minor + po.tax_recoverable_minor
+          ? [
+              { description: "Tax to claim back", amount_minor: po.tax_recoverable_minor },
+              ...(po.tax_cost_minor ? [{ description: "Tax in the cost", amount_minor: po.tax_cost_minor }] : []),
+            ]
+          : bill.other_charges_minor
+            ? [{ description: "Other charges", amount_minor: bill.other_charges_minor }]
+            : []),
       ],
       refs: {
         bill: bill.number,
@@ -340,6 +447,20 @@ export function approve(actor: Actor, id: string) {
     for (const a of await purchasing.freeAdvances(tx, bill.purchase_order_id)) {
       const amount = Math.min(a.free, owed(bill));
       if (amount > 0) bill = await allocate(tx, bill, a.id, amount, a.fx_rate);
+    }
+    for (const c of await purchasing.freeCredits(tx, { supplier: bill.supplier_id, currency: bill.currency })) {
+      const amount = Math.min(c.free, owed(bill));
+      if (amount <= 0) continue;
+      bill = await spendCredit(tx, actor, c.id, bill, amount);
+      const use = (await base.find(tx, "supplier_credit_uses", { credit_id: c.id, bill_id: bill.id }))!;
+      await exchangeDifference(
+        tx,
+        bill,
+        amount,
+        c.fx_rate,
+        { type: "supplier_credit_use", id: use.id },
+        { credit: c.number },
+      );
     }
     await audit(tx, actor, "supplier_bill.approved", "supplier_bill", id, {
       total_minor: bill.total_minor,
@@ -370,78 +491,78 @@ export type PaymentInput = {
   fx_rate: string | null;
 };
 /** Writes down a payment you already made at your bank. This never sends money. */
-export function recordPayment(actor: Actor, input: PaymentInput) {
+export const recordPayment = (actor: Actor, input: PaymentInput) =>
+  write(actor, (tx) => recordPaymentIn(tx, actor, input));
+export async function recordPaymentIn(tx: Tx, actor: Actor, input: PaymentInput) {
   requireRole(actor, "finance");
-  return write(actor, async (tx) => {
-    await base.advisoryLock(tx, `payment:${input.idempotency_key}`);
-    const before = await base.find(tx, "supplier_payments", { idempotency_key: input.idempotency_key });
-    if (before) return before;
-    if (input.paid_on > addDays(today(), 1)) throw invalid("Record a payment after it is made, not before.");
-    const bill = input.bill_id ? await base.lock(tx, "supplier_bills", input.bill_id, "Bill") : null;
-    const poId = bill?.purchase_order_id ?? input.purchase_order_id;
-    if (!poId) throw invalid("Choose a purchase order or a bill.");
-    const po = await base.lock(tx, "purchase_orders", poId);
-    if (bill) {
-      if (!["approved", "partially_paid"].includes(bill.status))
-        throw conflict("Approve the bill before you record a payment for it.");
-      if (input.amount_minor > owed(bill)) throw conflict(`Only ${owed(bill) / 100} ${bill.currency} is still owed.`);
-    } else {
-      if (["draft", "approved", "sent", "rejected", "cancelled", "closed"].includes(po.status))
-        throw conflict("Record an advance after the supplier accepts the order.");
-      if ((await purchasing.advancesTotal(tx, poId)) + input.amount_minor > po.total_minor)
-        throw conflict("Advances cannot be more than the order total.");
-    }
-    const fx =
-      input.fx_rate && po.currency !== "USD"
-        ? { rate: input.fx_rate, date: input.paid_on }
-        : await rateFor(tx, po.currency, input.paid_on);
-    const usd = toUsdMinor(input.amount_minor, fx.rate);
-    const row = await base.insert(tx, "supplier_payments", {
-      number: await base.nextNumber(tx, "PAY"),
-      kind: bill ? "bill" : "advance",
-      supplier_id: po.supplier_id,
-      purchase_order_id: poId,
-      bill_id: bill?.id ?? null,
-      currency: po.currency,
-      amount_minor: input.amount_minor,
-      fx_rate: fx.rate,
-      fx_date: fx.date,
-      base_minor: usd,
-      method: input.method,
-      reference: input.reference,
-      paid_on: input.paid_on,
-      idempotency_key: input.idempotency_key,
-      recorded_by: actor.userId,
-    });
-    await recordFinancial(tx, {
-      type: bill ? "supplier.payment.recorded" : "supplier.advance.recorded",
-      sourceType: "supplier_payment",
-      sourceId: row.id,
-      key: row.id,
-      date: input.paid_on,
-      currency: po.currency,
-      amount: input.amount_minor,
-      rate: fx.rate,
-      usd,
-      refs: {
-        payment: row.number,
-        purchase_order: po.number,
-        bill: bill?.number ?? null,
-        method: input.method,
-        bank_reference: input.reference,
-      },
-    });
-    if (bill) await settlePaid(tx, await allocate(tx, bill, row.id, input.amount_minor, fx.rate));
-    await audit(
-      tx,
-      actor,
-      bill ? "supplier_payment.recorded" : "supplier_advance.recorded",
-      bill ? "supplier_bill" : "purchase_order",
-      bill?.id ?? poId,
-      { payment: row.number, amount_minor: input.amount_minor, currency: po.currency, reference: input.reference },
-    );
-    return row;
+  await base.advisoryLock(tx, `payment:${input.idempotency_key}`);
+  const before = await base.find(tx, "supplier_payments", { idempotency_key: input.idempotency_key });
+  if (before) return before;
+  if (input.paid_on > addDays(today(), 1)) throw invalid("Record a payment after it is made, not before.");
+  const bill = input.bill_id ? await base.lock(tx, "supplier_bills", input.bill_id, "Bill") : null;
+  const poId = bill?.purchase_order_id ?? input.purchase_order_id;
+  if (!poId) throw invalid("Choose a purchase order or a bill.");
+  const po = await base.lock(tx, "purchase_orders", poId);
+  if (bill) {
+    if (!["approved", "partially_paid"].includes(bill.status))
+      throw conflict("Approve the bill before you record a payment for it.");
+    if (input.amount_minor > owed(bill)) throw conflict(`Only ${owed(bill) / 100} ${bill.currency} is still owed.`);
+  } else {
+    if (["draft", "approved", "sent", "rejected", "cancelled", "closed"].includes(po.status))
+      throw conflict("Record an advance after the supplier accepts the order.");
+    if ((await purchasing.advancesTotal(tx, poId)) + input.amount_minor > po.total_minor)
+      throw conflict("Advances cannot be more than the order total.");
+  }
+  const fx =
+    input.fx_rate && po.currency !== "USD"
+      ? { rate: input.fx_rate, date: input.paid_on }
+      : await rateFor(tx, po.currency, input.paid_on);
+  const usd = toUsdMinor(input.amount_minor, fx.rate);
+  const row = await base.insert(tx, "supplier_payments", {
+    number: await base.nextNumber(tx, "PAY"),
+    kind: bill ? "bill" : "advance",
+    supplier_id: po.supplier_id,
+    purchase_order_id: poId,
+    bill_id: bill?.id ?? null,
+    currency: po.currency,
+    amount_minor: input.amount_minor,
+    fx_rate: fx.rate,
+    fx_date: fx.date,
+    base_minor: usd,
+    method: input.method,
+    reference: input.reference,
+    paid_on: input.paid_on,
+    idempotency_key: input.idempotency_key,
+    recorded_by: actor.userId,
   });
+  await recordFinancial(tx, {
+    type: bill ? "supplier.payment.recorded" : "supplier.advance.recorded",
+    sourceType: "supplier_payment",
+    sourceId: row.id,
+    key: row.id,
+    date: input.paid_on,
+    currency: po.currency,
+    amount: input.amount_minor,
+    rate: fx.rate,
+    usd,
+    refs: {
+      payment: row.number,
+      purchase_order: po.number,
+      bill: bill?.number ?? null,
+      method: input.method,
+      bank_reference: input.reference,
+    },
+  });
+  if (bill) await settlePaid(tx, await allocate(tx, bill, row.id, input.amount_minor, fx.rate));
+  await audit(
+    tx,
+    actor,
+    bill ? "supplier_payment.recorded" : "supplier_advance.recorded",
+    bill ? "supplier_bill" : "purchase_order",
+    bill?.id ?? poId,
+    { payment: row.number, amount_minor: input.amount_minor, currency: po.currency, reference: input.reference },
+  );
+  return row;
 }
 export function createReturn(
   actor: Actor,

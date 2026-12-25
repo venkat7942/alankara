@@ -147,7 +147,10 @@ erDiagram
   purchase_orders ||--o{ supplier_disputes : "purchase_order_id"
   receipt_lines |o--o{ supplier_disputes : "receipt_line_id"
   purchase_orders |o--o{ supplier_disputes : "replacement_order_id"
-  supplier_credits |o--o{ supplier_disputes : "credit_id"
+  supplier_credits |o--o| supplier_disputes : "credit_id"
+  supplier_credits ||--o{ supplier_credit_uses : "credit_id"
+  supplier_bills |o--o{ supplier_credit_uses : "bill_id"
+  po_lines ||--o{ supplier_disputes : "po_line_id"
   suppliers ||--o{ supplier_credits : "supplier_id"
   supplier_bills ||--o{ supplier_credits : "bill_id"
   suppliers {
@@ -812,20 +815,20 @@ Also: `unique (purchase_order_id, sort)`.
 
 #### `shipment_packages`
 
-Cartons, pallets and containers of an inbound shipment.
+Cartons, bags, pallets and containers of an inbound shipment.
 
-| Column            | Type | Rule                                             | Meaning                         | Standard or source                |
-| ----------------- | ---- | ------------------------------------------------ | ------------------------------- | --------------------------------- |
-| `id`              | uuid | key                                              | Internal ID                     |                                   |
-| `shipment_id`     | uuid | required, links to `shipments`                   | Shipment                        |                                   |
-| `kind`            | text | required, one of `carton`, `pallet`, `container` | What it is                      | GS1 logistic unit                 |
-| `number`          | text | required                                         | Carton mark or container number | ISO 6346 for containers; GS1 SSCC |
-| `tracking_number` | text |                                                  | Its own tracking number         |                                   |
-| `weight_g`        | int  | starts as `0`, must be 0 or more                 | Weight in grams                 |                                   |
-| `length_mm`       | int  | starts as `0`                                    | Millimetres                     |                                   |
-| `width_mm`        | int  | starts as `0`                                    | Millimetres                     |                                   |
-| `height_mm`       | int  | starts as `0`                                    | Millimetres                     |                                   |
-| `note`            | text |                                                  | What is inside                  |                                   |
+| Column            | Type | Rule                                                    | Meaning                         | Standard or source                |
+| ----------------- | ---- | ------------------------------------------------------- | ------------------------------- | --------------------------------- |
+| `id`              | uuid | key                                                     | Internal ID                     |                                   |
+| `shipment_id`     | uuid | required, links to `shipments`                          | Shipment                        |                                   |
+| `kind`            | text | required, one of `carton`, `pallet`, `container`, `bag` | What it is                      | GS1 logistic unit                 |
+| `number`          | text | required                                                | Carton mark or container number | ISO 6346 for containers; GS1 SSCC |
+| `tracking_number` | text |                                                         | Its own tracking number         |                                   |
+| `weight_g`        | int  | starts as `0`, must be 0 or more                        | Weight in grams                 |                                   |
+| `length_mm`       | int  | starts as `0`                                           | Millimetres                     |                                   |
+| `width_mm`        | int  | starts as `0`                                           | Millimetres                     |                                   |
+| `height_mm`       | int  | starts as `0`                                           | Millimetres                     |                                   |
+| `note`            | text |                                                         | What is inside                  |                                   |
 
 Also: `unique (shipment_id, number)`.
 
@@ -840,18 +843,37 @@ A problem raised with a supplier: damaged, missing or wrong goods.
 | `status`               | text        | one of `open`, `agreed`, `refused`, `closed`, starts as `open`          | Where it stands                                                            |                       |
 | `supplier_id`          | uuid        | required, links to `suppliers`                                          | Supplier                                                                   |                       |
 | `purchase_order_id`    | uuid        | required, links to `purchase_orders`                                    | Purchase order                                                             |                       |
+| `po_line_id`           | uuid        | required, links to `po_lines`                                           | The product it is about                                                    |                       |
 | `receipt_line_id`      | uuid        | links to `receipt_lines`                                                | The count that showed it                                                   |                       |
 | `reason`               | text        | required, one of `damaged`, `missing`, `wrong_item`, `quality`, `price` | What is wrong                                                              |                       |
 | `quantity`             | int         | required, must be above 0                                               | Units affected                                                             |                       |
 | `amount_minor`         | bigint      | starts as `0`                                                           | Value claimed                                                              |                       |
 | `currency`             | text        | required, links to `currencies`                                         | Currency                                                                   | ISO 4217              |
+| `outcome`              | text        | one of empty, `credit`, `replacement`, `not_billed`                     | How it was settled                                                         |                       |
 | `match_exception_id`   | uuid        | unique, links to `match_exceptions`                                     | The bill difference about the same units, so they are never credited twice |                       |
 | `replacement_order_id` | uuid        | unique, links to `purchase_orders`                                      | The free order that brings the replacement                                 |                       |
 | `credit_id`            | uuid        | links to `supplier_credits`                                             | Credit note that settled it                                                | Zoho `vendor_credits` |
 | `note`                 | text        |                                                                         | Details                                                                    |                       |
+| `answer`               | text        |                                                                         | What the supplier answered                                                 |                       |
 | `created_by`           | uuid        |                                                                         | Who raised it                                                              |                       |
 | `closed_at`            | timestamptz |                                                                         | When it ended                                                              |                       |
 | `created_at`           | timestamptz |                                                                         | When it was added                                                          |                       |
+
+#### `supplier_credit_uses`
+
+Where an approved credit went: to its own bill, to a later bill, or back to you as money. What is left can still be used.
+
+| Column            | Type        | Rule                                  | Meaning                                             | Standard or source |
+| ----------------- | ----------- | ------------------------------------- | --------------------------------------------------- | ------------------ |
+| `id`              | uuid        | key                                   | Internal ID                                         |                    |
+| `credit_id`       | uuid        | required, links to `supplier_credits` | The credit                                          |                    |
+| `bill_id`         | uuid        | links to `supplier_bills`             | The bill it lowered. Empty when the money came back |                    |
+| `amount_minor`    | bigint      | required, must be above 0             | Amount used                                         |                    |
+| `reference`       | text        | required when there is no bill        | Bank reference of the money received                |                    |
+| `used_on`         | date        | starts as today                       | When                                                |                    |
+| `idempotency_key` | text        | unique                                | Stops the same entry from being saved twice         |                    |
+| `created_by`      | uuid        |                                       | Who wrote it down                                   |                    |
+| `created_at`      | timestamptz |                                       | When it was added                                   |                    |
 
 ### Settings
 

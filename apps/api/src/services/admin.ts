@@ -183,6 +183,7 @@ const STAFF_OWNERS = {
   order: ["sales", "fulfillment"],
   receipt: ["warehouse"],
   site: ["sales"],
+  draft: ["procurement", "warehouse"],
 } as const satisfies Record<string, readonly Role[]>;
 export type OwnerType = keyof typeof STAFF_OWNERS;
 export const OWNER_TYPES = Object.keys(STAFF_OWNERS) as [OwnerType, ...OwnerType[]];
@@ -196,6 +197,7 @@ const TABLE = {
   order: "orders",
   receipt: "receipts",
   site: "businesses",
+  draft: "drafts",
 } as const;
 /** Step 1 of an upload: checks permission and gives a one-time address to send the file to. */
 export async function startUpload(
@@ -204,7 +206,7 @@ export async function startUpload(
 ) {
   const row = await write(actor, async (tx) => {
     const owner = await base.find(tx, TABLE[input.owner_type], { id: input.owner_id });
-    if (!owner) throw notFound("That record");
+    if (!owner || ("user_id" in owner && owner.user_id !== actor.userId)) throw notFound("That record");
     const supplierId =
       input.owner_type === "supplier" ? owner.id : "supplier_id" in owner ? (owner.supplier_id as string) : null;
     if (actor.supplierId && !supplierId) throw forbidden();

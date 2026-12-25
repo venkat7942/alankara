@@ -8,7 +8,7 @@ const s = z.string(),
 const document = rows.documents
   .pick({ id: true, kind: true, filename: true, mime: true, size_bytes: true, uploaded_by: true, created_at: true })
   .extend({ url: s.nullable() });
-const profile = rows.suppliers.omit({ created_at: true, updated_at: true });
+const profile = rows.suppliers.omit({ created_at: true, updated_at: true, details: true });
 const product = rows.proposals.omit({ supplier_id: true });
 const request = rows.sourcing_requests.pick({
   id: true,

@@ -2,12 +2,14 @@ import { connected, env } from "@/config/env";
 import * as base from "@/repositories/base";
 import { read, type Tx } from "@/repositories/db";
 import * as reports from "@/repositories/reports";
+import * as purchasing from "@/repositories/purchasing";
 import * as views from "@/repositories/views";
 import type { Actor } from "@alankara/shared/types/actor";
 import { notFound } from "@/utilities/errors";
 import { photoLinks } from "./admin";
 import { business, requireSupplier } from "./common";
 import { analyse } from "./pricing-math";
+import { scheduleOf } from "./payment-schedule";
 import { check } from "./shopify";
 
 /** Every read of the API. The database decides which rows a person sees; the answer's shape decides which fields. */
@@ -92,6 +94,11 @@ export const supplier = async (actor: Actor, id: string) =>
       balance: await views.supplierBalance(tx, id),
       notes: await base.list(tx, "supplier_notes", { supplier_id: id }, "created_at", true),
       documents: await documents(tx, "supplier", id),
+      bills: (await views.bills(tx, { supplier: id })).rows,
+      payments: (await views.payments(tx, { supplier: id })).rows,
+      disputes: (await views.disputes(tx, { supplier: id })).rows,
+      free_credits: await purchasing.freeCredits(tx, { supplier: id }),
+      portal: Boolean(await base.find(tx, "supplier_users", { supplier_id: id })),
       history: await history(tx, "supplier", id),
     })),
   );
@@ -142,11 +149,16 @@ export const purchaseOrder = (actor: Actor, id: string) =>
     return {
       ...p,
       supplier: await base.find(tx, "suppliers", { id: p.supplier_id }),
+      schedule: await scheduleOf(tx, p),
+      disputes: (await views.disputes(tx, { order: id })).rows,
+      documents: (await documents(tx, "purchase_order", id)).map((d) => ({ ...d, url: null })),
+      portal: Boolean(await base.find(tx, "supplier_users", { supplier_id: p.supplier_id })),
       shipments: await views.shipmentsOfOrder(tx, id),
       history: await history(tx, "purchase_order", id),
     };
   });
 
+export const disputes = (actor: Actor, p: Page) => read(actor, (tx) => views.disputes(tx, p));
 export const shippable = (actor: Actor) => read(actor, (tx) => views.shippable(tx));
 export const shipments = (actor: Actor, p: Page) => read(actor, (tx) => views.shipments(tx, p));
 const shipmentFile = async (tx: Tx, id: string) => ({
@@ -169,6 +181,9 @@ export const shipment = async (actor: Actor, id: string) =>
         supplier: await base.find(tx, "suppliers", { id: h.supplier_id }),
         compliance: await base.find(tx, "shipment_compliance", { shipment_id: id }),
         receipts: await views.receiptLines(tx, { shipment: id }),
+        packages: await base.list(tx, "shipment_packages", { shipment_id: id }, "number"),
+        disputes: (await views.disputes(tx, { shipment: id })).rows,
+        terms: await purchasing.termsInShipment(tx, id),
         bins: await views.binOptions(tx, h.warehouse_id),
         history: await history(tx, "shipment", id),
       };

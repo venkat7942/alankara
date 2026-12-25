@@ -1,13 +1,16 @@
 import { createHash, randomBytes } from "node:crypto";
 import { env } from "@/config/env";
-import type { SupplierProfile } from "@/validators/suppliers";
+import type { SupplierInput, SupplierProfile } from "@/validators/suppliers";
 import { createLogin } from "@/integrations/supabase-admin";
 import * as base from "@/repositories/base";
 import * as common from "@/repositories/common";
 import { read, write, type Tx } from "@/repositories/db";
 import { SYSTEM, type Actor } from "@alankara/shared/types/actor";
 import { conflict, invalid, notFound } from "@/utilities/errors";
+import type { Values } from "@alankara/shared/utilities/fields";
 import { audit, business, email, requireRole, requireSupplier } from "./common";
+import { details } from "./config";
+import { finish, madeFrom } from "./drafts";
 
 const hash = (token: string) => createHash("sha256").update(token).digest("hex");
 
@@ -45,11 +48,62 @@ export function invite(actor: Actor, input: { name: string; email: string; conta
     return sendInvitation(tx, actor, await base.insert(tx, "suppliers", input));
   });
 }
+async function emailFree(tx: Tx, address: string, id?: string) {
+  const other = address && (await base.find(tx, "suppliers", { email: address }));
+  if (other && other.id !== id)
+    throw invalid(`${other.name} already uses this email.`, [{ path: "email", message: "Already used" }]);
+}
+/** A supplier you deal with yourself. No invitation, no portal, ready to buy from. */
+export async function addIn(tx: Tx, actor: Actor, { draft_id, details: given, ...input }: SupplierInput) {
+  const before = await madeFrom(tx, actor, draft_id);
+  if (before) return (await base.find(tx, "suppliers", { id: before }))!;
+  await emailFree(tx, input.email);
+  const row = await base.insert(tx, "suppliers", {
+    ...input,
+    status: "active",
+    details: await details(tx, "supplier", given ?? {}, {}, given !== undefined),
+  });
+  await audit(tx, actor, "supplier.added", "supplier", row.id, { name: row.name });
+  await finish(tx, draft_id, row.id);
+  return row;
+}
+export function add(actor: Actor, input: SupplierInput) {
+  requireRole(actor, "procurement");
+  return write(actor, (tx) => addIn(tx, actor, input));
+}
+export function edit(actor: Actor, id: string, { draft_id, details: given, ...input }: SupplierInput) {
+  void draft_id;
+  requireRole(actor, "procurement");
+  return write(actor, async (tx) => {
+    const before = await base.lock(tx, "suppliers", id);
+    const login = await base.find(tx, "supplier_users", { supplier_id: id });
+    if (login && input.email !== before.email)
+      throw invalid("This supplier signs in with this email, so it cannot change here.", [
+        { path: "email", message: "Used to sign in" },
+      ]);
+    await emailFree(tx, input.email, id);
+    const row = await base.update(tx, "suppliers", id, {
+      ...input,
+      ...(given && { details: await details(tx, "supplier", given, before.details as Values) }),
+      updated_at: new Date(),
+    });
+    await audit(tx, actor, "supplier.updated", "supplier", id, {
+      changed: Object.keys(input).filter(
+        (k) => JSON.stringify(before[k as keyof typeof before]) !== JSON.stringify(input[k as keyof typeof input]),
+      ),
+    });
+    return row;
+  });
+}
+/** Sends a new link, or the first one to a supplier you added yourself. */
 export function reinvite(actor: Actor, supplierId: string) {
   requireRole(actor, "procurement");
   return write(actor, async (tx) => {
     const supplier = await base.lock(tx, "suppliers", supplierId);
-    if (supplier.status !== "invited") throw conflict("This supplier has already registered.");
+    if (await base.find(tx, "supplier_users", { supplier_id: supplierId }))
+      throw conflict("This supplier has already registered.");
+    if (!supplier.email) throw invalid("Add the supplier's email first.");
+    if (supplier.status === "suspended") throw conflict("This supplier is suspended.");
     for (const old of await base.list(tx, "supplier_invitations", {
       supplier_id: supplierId,
       accepted_at: null,
@@ -90,8 +144,11 @@ export async function register(input: { token: string; password: string } & Supp
     await common.upsertProfile(tx, userId, invitation.email, profile.contact_name);
     await base.insert(tx, "supplier_users", { user_id: userId, supplier_id: invitation.supplier_id });
     await base.update(tx, "supplier_invitations", invitation.id, { accepted_at: new Date() });
-    await base.setStatus(tx, "suppliers", invitation.supplier_id, "registered", "", profile);
-    await base.setStatus(tx, "suppliers", invitation.supplier_id, "under_review");
+    const supplier = await base.lock(tx, "suppliers", invitation.supplier_id);
+    if (supplier.status === "invited") {
+      await base.setStatus(tx, "suppliers", supplier.id, "registered", "", profile);
+      await base.setStatus(tx, "suppliers", supplier.id, "under_review");
+    } else await base.update(tx, "suppliers", supplier.id, { ...profile, updated_at: new Date() });
     await audit(tx, actor, "supplier.registered", "supplier", invitation.supplier_id);
     return { registered: true };
   });

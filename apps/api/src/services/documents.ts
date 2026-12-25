@@ -200,7 +200,18 @@ export function purchaseOrderPdf(actor: Actor, id: string): Promise<Pdf> {
         m(l.quantity * l.unit_cost_minor),
       ]),
     );
-    s.totals([["Total", m(po.total_minor)]]);
+    const tax = po.tax_cost_minor + po.tax_recoverable_minor;
+    s.totals([
+      ...(tax
+        ? ([
+            ["Goods", m(poLines.reduce((n, l) => n + l.quantity * l.unit_cost_minor, 0))],
+            ["Tax", m(tax)],
+          ] as [string, string][])
+        : []),
+      ["Total", m(po.total_minor)],
+    ]);
+    if (po.kind === "replacement") s.text("Free replacement. Nothing is to be paid.", { gap: 6 });
+    if (po.incoterm) s.text(`Delivery terms: ${po.incoterm}`, { gap: 6 });
     if (po.payment_terms) s.text(`Payment terms: ${po.payment_terms}`, { gap: 6 });
     if (po.notes) s.text(po.notes, { gap: 6 });
     if (["draft", "approved"].includes(po.status)) s.text("Not sent yet. This copy is not an order.", { bold: true });

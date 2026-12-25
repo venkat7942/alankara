@@ -1,7 +1,12 @@
 import Link from "next/link";
+import type { Answer } from "@alankara/shared/dto/answers";
 import ActionForm from "@/components/ActionForm";
-import { day, Find, Head, one, pageOf, Pages, Status, Table, Tabs, type Search } from "@/components/ui";
-import { api } from "@/client/api";
+import KeepScroll from "@/components/KeepScroll";
+import Unfinished from "@/components/Unfinished";
+import { day, Find, Head, one, pageOf, Pages, Status, Table, Tabs, type Column, type Search } from "@/components/ui";
+import { columnsOf } from "@/client/columns";
+import { opened } from "@/client/lists";
+import { supplierList } from "./list";
 import { staffPage } from "@/client/session";
 export const metadata = { title: "Suppliers" };
 export default async function Suppliers({ searchParams }: { searchParams: Promise<Search> }) {
@@ -9,10 +14,32 @@ export default async function Suppliers({ searchParams }: { searchParams: Promis
   const s = await searchParams,
     status = one(s, "status"),
     q = one(s, "q");
-  const { rows, more } = await api.get("/suppliers", { query: { status, search: q, page: pageOf(s) } });
+  const { rows, more } = await supplierList({ ...s, page: String(pageOf(s)) });
+  const cells: Record<string, Column<Answer<"/suppliers">["rows"][number]>> = {
+    name: { label: "Business", cell: (r) => <Link href={opened(`/admin/suppliers/${r.id}`, s)}>{r.name}</Link> },
+    place: { label: "Place", cell: (r) => (r.address as Record<string, string>).city },
+    status: { label: "Status", cell: (r) => <Status value={r.status} entity="supplier" /> },
+    contact: {
+      label: "Contact",
+      cell: (r) => (
+        <>
+          {r.contact_name}
+          <br />
+          <span className="soft">{r.email || r.phone}</span>
+        </>
+      ),
+    },
+    orders: { label: "Orders", right: true, cell: (r) => r.orders },
+    added: { label: "Added", cell: (r) => day(r.created_at) },
+  };
   return (
     <div className="stack">
-      <Head title="Suppliers" />
+      <KeepScroll />
+      <Head title="Suppliers">
+        <Link className="btn" href="/admin/suppliers/new">
+          Add a supplier
+        </Link>
+      </Head>
       <ActionForm
         path="/suppliers/invitations"
         label="Invite a supplier"
@@ -25,6 +52,7 @@ export default async function Suppliers({ searchParams }: { searchParams: Promis
           { name: "email", label: "Email", type: "email", required: true },
         ]}
       />
+      <Unfinished kinds={["supplier"]} />
       <Tabs
         path="/admin/suppliers"
         name="status"
@@ -38,27 +66,22 @@ export default async function Suppliers({ searchParams }: { searchParams: Promis
           ["suspended", "Suspended"],
         ]}
       />
-      <Find value={q} label="Name or email" />
+      <Find value={q} label="Name or email" keep={{ status }} />
       <Table
         rows={rows}
         id={(r) => r.id}
-        empty="No suppliers here. Invite the first one."
-        columns={[
-          { label: "Supplier", cell: (r) => <Link href={`/admin/suppliers/${r.id}`}>{r.name}</Link> },
-          { label: "Status", cell: (r) => <Status value={r.status} entity="supplier" /> },
-          {
-            label: "Contact",
-            cell: (r) => (
-              <>
-                {r.contact_name}
-                <br />
-                <span className="soft">{r.email}</span>
-              </>
-            ),
-          },
-          { label: "Orders", right: true, cell: (r) => r.orders },
-          { label: "Added", cell: (r) => day(r.created_at) },
-        ]}
+        empty={
+          status || q ? (
+            <>
+              No supplier fits. <Link href="/admin/suppliers">Show all suppliers</Link>
+            </>
+          ) : (
+            <>
+              No suppliers yet. <Link href="/admin/suppliers/new">Add your first supplier</Link>
+            </>
+          )
+        }
+        columns={await columnsOf("supplier", cells)}
       />
       <Pages path="/admin/suppliers" search={s} more={more} />
     </div>

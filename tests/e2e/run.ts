@@ -13,6 +13,7 @@ import { freshDatabase } from "../../apps/api/tests/support/database";
 import { Providers, SECRET, SHOP } from "../../apps/api/tests/support/providers";
 import { buying } from "./buying";
 import { catalog } from "./catalog";
+import { purchasing } from "./purchasing";
 import { website } from "./website";
 
 const PORT = 3210,
@@ -208,10 +209,15 @@ const shop = async () => {
     const [w] =
       await sql2`insert into warehouses (code, name, address, is_default) values ('PHX', 'Phoenix', ${sql2.json({ line1: "1 Main St", city: "Phoenix", state: "AZ", postal_code: "85001", country: "US" })}, true) returning id`;
     await sql2`insert into bins (warehouse_id, code) values (${w!.id}, 'MAIN')`;
+    await sql2`insert into exchange_rates (currency, rate_date, usd_per_unit) values ('INR', '2026-01-01', 0.012)`;
     providers.users.set(email, { id: u!.id, email, password: "owner-password-1" });
     await login(p, email, "owner-password-1", APP2);
     await catalog(p, APP2, check);
-    await Promise.all([website(p, APP2, check), buying(await p.context().newPage(), APP2, check)]);
+    await Promise.all([
+      website(p, APP2, check),
+      buying(await p.context().newPage(), APP2, check),
+      purchasing(await p.context().newPage(), APP2, check),
+    ]);
   } catch (e) {
     problems.push(`Practice shop: ${(e as Error).stack}`);
     await p.screenshot({ path: `${OUT}/error-shop.png`, fullPage: true });
@@ -371,12 +377,21 @@ try {
   await form(a, "Approve product", { "SKU for this product": "KON-DOLL" });
   const [v] = await sql`select id, product_id from variants`;
   await go(a, "/admin/purchase-orders/new");
-  await form(
-    a,
-    "Order details",
-    { Supplier: "Hyderabad", Product: "KON-DOLL", Quantity: "100", "Unit cost": "340" },
-    "Save draft",
-  );
+  const who = a.getByRole("combobox", { name: /^Supplier/ });
+  await who.selectOption((await who.locator("option", { hasText: "Hyderabad" }).getAttribute("value"))!);
+  await a.getByRole("button", { name: "Next", exact: true }).click();
+  const doll = a.getByRole("group", { name: "Product 1" });
+  await doll
+    .getByLabel("Product")
+    .fill((await doll.locator('datalist option[value*="Kondapalli dancing doll"]').first().getAttribute("value"))!);
+  await doll.getByText("In your catalog.").waitFor();
+  await doll.getByLabel("Quantity").fill("100");
+  await doll.getByLabel(/^Price for one/).fill("340");
+  await a
+    .getByRole("navigation", { name: /^Steps/ })
+    .getByRole("button", { name: "Review" })
+    .click();
+  await a.getByRole("button", { name: "Make the order" }).click();
   await a.waitForURL(/purchase-orders\/[0-9a-f-]{36}/);
   const poUrl = new URL(a.url()).pathname,
     poId = poUrl.split("/").pop()!;

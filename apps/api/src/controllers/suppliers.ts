@@ -7,6 +7,12 @@ import { z } from "zod";
 
 const f = { flush: true };
 const list = [
+  route("POST", "/suppliers", ["procurement"], "Add a supplier yourself, without an invitation.", v.supplier, (c) =>
+    suppliers.add(c.actor, c.body),
+  ),
+  route("PUT", "/suppliers/:id", ["procurement"], "Change a supplier's details.", v.supplier, (c) =>
+    suppliers.edit(c.actor, c.params.id!, c.body),
+  ),
   route(
     "POST",
     "/suppliers/invitations",
