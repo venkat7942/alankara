@@ -26,8 +26,8 @@ Readiness % is passed checks divided by all checks. Blocked and untested checks 
 | 11. Returns              | 13           | 12     | 0      | 1       | 0          | 92.3%       | 0            |
 | 12. Finance              | 29           | 26     | 0      | 2       | 1          | 89.7%       | 2            |
 | 13. Mobile               | 11           | 9      | 0      | 0       | 2          | 81.8%       | 0            |
-| 14. Security             | 60           | 56     | 0      | 1       | 3          | 93.3%       | 0            |
-| **15. Overall**          | 500          | 469    | 0      | 23      | 8          | 93.8%       | 5            |
+| 14. Security             | 60           | 57     | 0      | 0       | 3          | 95.0%       | 0            |
+| **15. Overall**          | 500          | 470    | 0      | 22      | 8          | 94.0%       | 5            |
 
 A high percentage does not mean "open". It counts checks and does not weigh them. The blocked ones below are few and decide everything.
 
@@ -35,39 +35,38 @@ The defects are in the [defect register](defect-register.md), every single check
 
 ### What is blocked or not tested
 
-| Module                | Check                                                                 | Result     |
-| --------------------- | --------------------------------------------------------------------- | ---------- |
-| Admin Portal          | The deployed copy on Vercel answers                                   | Blocked    |
-| Admin Portal          | Sign-in with the real sign-in service                                 | Not tested |
-| Admin Portal          | The real AI model understands requests                                | Blocked    |
-| Admin Portal          | The real AI model reads a photo of a bill                             | Blocked    |
-| Product Management    | Upload to the real file storage                                       | Not tested |
-| Product Management    | Product, variants and photos in a real Shopify development store      | Blocked    |
-| Customer Website      | The website at its public address                                     | Blocked    |
-| Customer Website      | Real product photos                                                   | Blocked    |
-| Customer Website      | Text of the policy pages                                              | Blocked    |
-| Inventory             | Stock equal in Alankara and a real Shopify store                      | Blocked    |
-| Purchase and Supplier | Invitation email reaches a real supplier                              | Blocked    |
-| Shipment              | A label from the real Shippo account                                  | Blocked    |
-| Checkout              | Redirect to the real Shopify checkout                                 | Blocked    |
-| Checkout              | Price and stock equal at the real checkout                            | Blocked    |
-| Checkout              | Shipping and tax at the real checkout                                 | Blocked    |
-| Payment               | Test payment in the Shopify development store                         | Blocked    |
-| Payment               | Declined card in the Shopify development store                        | Blocked    |
-| Payment               | A real payment message sent twice counts once                         | Blocked    |
-| Order Fulfillment     | Order from a real, signed Shopify message                             | Blocked    |
-| Order Fulfillment     | Tracking arrives in the real Shopify order                            | Blocked    |
-| Order Fulfillment     | Emails reach a real customer                                          | Blocked    |
-| Returns               | Cancel and refund in the Shopify development store                    | Blocked    |
-| Finance               | Druthion Books accepts the messages                                   | Blocked    |
-| Finance               | Real Shopify payouts                                                  | Blocked    |
-| Finance               | Review of the figures by an accountant                                | Not tested |
-| Mobile                | A real iPhone and a real Android phone                                | Not tested |
-| Mobile                | Safari and Firefox                                                    | Not tested |
-| Security              | The five new migrations and their access rules on the hosted database | Blocked    |
-| Security              | Sign-up closed and password length on the hosted project              | Not tested |
-| Security              | Security test by an outside person                                    | Not tested |
-| Security              | Load test on the hosted address                                       | Not tested |
+| Module                | Check                                                            | Result     |
+| --------------------- | ---------------------------------------------------------------- | ---------- |
+| Admin Portal          | The deployed copy on Vercel answers                              | Blocked    |
+| Admin Portal          | Sign-in with the real sign-in service                            | Not tested |
+| Admin Portal          | The real AI model understands requests                           | Blocked    |
+| Admin Portal          | The real AI model reads a photo of a bill                        | Blocked    |
+| Product Management    | Upload to the real file storage                                  | Not tested |
+| Product Management    | Product, variants and photos in a real Shopify development store | Blocked    |
+| Customer Website      | The website at its public address                                | Blocked    |
+| Customer Website      | Real product photos                                              | Blocked    |
+| Customer Website      | Text of the policy pages                                         | Blocked    |
+| Inventory             | Stock equal in Alankara and a real Shopify store                 | Blocked    |
+| Purchase and Supplier | Invitation email reaches a real supplier                         | Blocked    |
+| Shipment              | A label from the real Shippo account                             | Blocked    |
+| Checkout              | Redirect to the real Shopify checkout                            | Blocked    |
+| Checkout              | Price and stock equal at the real checkout                       | Blocked    |
+| Checkout              | Shipping and tax at the real checkout                            | Blocked    |
+| Payment               | Test payment in the Shopify development store                    | Blocked    |
+| Payment               | Declined card in the Shopify development store                   | Blocked    |
+| Payment               | A real payment message sent twice counts once                    | Blocked    |
+| Order Fulfillment     | Order from a real, signed Shopify message                        | Blocked    |
+| Order Fulfillment     | Tracking arrives in the real Shopify order                       | Blocked    |
+| Order Fulfillment     | Emails reach a real customer                                     | Blocked    |
+| Returns               | Cancel and refund in the Shopify development store               | Blocked    |
+| Finance               | Druthion Books accepts the messages                              | Blocked    |
+| Finance               | Real Shopify payouts                                             | Blocked    |
+| Finance               | Review of the figures by an accountant                           | Not tested |
+| Mobile                | A real iPhone and a real Android phone                           | Not tested |
+| Mobile                | Safari and Firefox                                               | Not tested |
+| Security              | Sign-up closed and password length on the hosted project         | Not tested |
+| Security              | Security test by an outside person                               | Not tested |
+| Security              | Load test on the hosted address                                  | Not tested |
 
 ## Your 22 questions
 
@@ -102,7 +101,7 @@ The defects are in the [defect register](defect-register.md), every single check
 
 | #   | What                                                                                                                                                         | Who                 | Opens                             |
 | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------- | --------------------------------- |
-| 1   | Read the [data dictionary](../commerce/04-data-dictionary.md) and say yes to the five database files                                                         | You, then me        | Everything on the hosted database |
+| 1   | Done on December 25, 2026: the five database files are on the hosted database                                                                                | You said yes        | Everything on the hosted database |
 | 2   | `VERCEL_TOKEN` in GitHub, so the apps can go online. Vercel's free plan is for non-commercial use, so selling needs a paid plan or another host              | You                 | The website's address             |
 | 3   | Sign-up off and passwords of 10 letters in the Supabase settings                                                                                             | You                 | Real sign-in                      |
 | 4   | A Shopify development store with the app from [SHOPIFY.md](../SHOPIFY.md) and the Headless channel                                                           | You. It is free     | Payment, orders, refunds, stock   |
@@ -115,7 +114,14 @@ The defects are in the [defect register](defect-register.md), every single check
 
 ## Database changes and the way back
 
-Five new files wait for your yes. None was applied to the hosted database.
+The five new files were applied to the hosted database on December 25, 2026, with your yes. From now on they are never edited; a change needs a new file.
+
+- What was applied is letter for letter the file in this repository, for all five.
+- Every row you had is still there with the same values, compared table by table with the copy made before.
+- All 96 tables have their access rules. A visitor can read and write none of them, and a signed-in browser can write none. The website's reader sees only the published part.
+- `is_demo` is off, so sample data and practice payments cannot get in.
+
+**The copy made before** is in the same database, in the closed area `backup_20261225`. It helps when records are damaged, not when the whole project is lost. It does not hold sign-ins, which the files did not touch. Take a full `pg_dump` before real orders arrive.
 
 | File                                     | Adds                                                                       |
 | ---------------------------------------- | -------------------------------------------------------------------------- |
@@ -129,11 +135,9 @@ They add tables and columns. They delete no table, no column and no record of yo
 
 This was tried on December 25, 2026 on two databases that the app of today had filled with suppliers, orders, bills, stock and refunds. After the five files, all 65 old tables held the same rows with the same values. Then the app of today ran on the new database, and its 75 database tests passed. So going back to it is possible.
 
-**Before:** a backup with `pg_dump`, because the free Supabase plan has none to restore from. Then the files are tried on a copy of that backup first.
-**Each file** runs in one transaction: it goes in completely or not at all.
 **If something is wrong afterwards:** go back to the earlier version of the apps. It works with the new tables. Repair the database with a new file. Restore the backup only when records are damaged, because it also removes what was entered since.
 **Sample data** never enters the real database: the app refuses it there.
 
 ## Recommendation
 
-**NOT READY** for customers. Next step: the development store. It is free, and it turns 12 of the 23 blocked checks into real answers.
+**NOT READY** for customers. Next step: the development store. It is free, and it turns 12 of the 22 blocked checks into real answers.

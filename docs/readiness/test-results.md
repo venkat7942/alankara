@@ -619,3 +619,4 @@ The numbers in [go-live readiness](go-live-readiness.md) count each check below 
 - the API takes no cookie (browser)
 - page scripts cannot read the sign-in, and never call the API's address (browser)
 - a sign-in that ran out is renewed in the middle of a form (browser)
+- The five new migrations and their access rules on the hosted database (hosted database)

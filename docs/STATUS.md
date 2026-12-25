@@ -14,7 +14,7 @@ None. The one outside check: every Shopify request, variables included, is valid
 
 ## Waiting for credentials
 
-- Supabase: the first six migrations are applied (24 December 2026, free plan) and match the files. **The five of 25 December are not applied. They wait for the owner's yes**, see `readiness/go-live-readiness.md`. 65 tables, all with row level security; anonymous visitors read nothing, browsers write nothing, file storage is private. Still to do: turn off public sign-up, set the minimum password length to 10, real sign-in and real file storage. The history in Supabase uses the time each file was applied, not the number in its name, so align it with `supabase migration repair` before anyone runs `supabase db push`
+- Supabase: all eleven migrations are applied (six on 24, five on 25 December 2026, free plan) and match the files. A copy of the records from before the last five is in the closed schema `backup_20261225`. 96 tables, all with row level security; anonymous visitors read nothing, browsers write nothing, uploaded files are private, and only the resized product photos in the bucket `media` are public. Still to do: turn off public sign-up, set the minimum password length to 10, real sign-in and real file storage. The history in Supabase uses the time each file was applied, not the number in its name, so align it with `supabase migration repair` before anyone runs `supabase db push`
 - Shopify: a development store and app
 - Resend, for invitations and password emails. Until then, invitation links are shown on screen to copy
 - Shippo, for buying labels. Tracking numbers can be typed in without it
