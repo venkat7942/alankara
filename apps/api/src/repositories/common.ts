@@ -38,17 +38,15 @@ export async function otherAdmins(tx: Tx, userId: string) {
 }
 export async function setBusiness(
   tx: Tx,
-  values: {
-    name: string;
-    legal_name: string;
-    email: string;
-    phone: string;
-    tax_id: string;
-    address: object;
-    settings: object;
-  },
+  { address, settings, ...rest }: { address?: object; settings: object; [profile: string]: unknown },
 ) {
-  await tx`update businesses set name = ${values.name}, legal_name = ${values.legal_name}, email = ${values.email}, phone = ${values.phone}, tax_id = ${values.tax_id}, address = ${tx.json(values.address as never)}, settings = ${tx.json(values.settings as never)}, updated_at = now()`;
+  const values = {
+    ...rest,
+    ...(address && { address: tx.json(address as never) }),
+    settings: tx.json(settings as never),
+    updated_at: new Date(),
+  };
+  await tx`update businesses set ${tx(values as never)}`;
 }
 export async function clearDefaultWarehouse(tx: Tx) {
   await tx`update warehouses set is_default = false where is_default`;

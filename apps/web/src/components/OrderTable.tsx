@@ -24,7 +24,7 @@ export default function OrderTable({ rows, empty }: { rows: Answer<"/orders">["r
           label: "Status",
           cell: (o) => (
             <>
-              <Status value={o.status} />
+              <Status value={o.status} entity="order" />
               {o.exception && (
                 <>
                   <br />

@@ -6714,7 +6714,7 @@
         }
       },
       "get": {
-        "summary": "List products with stock and price.",
+        "summary": "List products with stock and price. Filter with category, website, stock and supplier, order with sort.",
         "description": "Scope: `products:read`.",
         "tags": ["products"],
         "x-scope": "products:read",
@@ -6776,6 +6776,23 @@
                               "compliance_status": {
                                 "type": "string"
                               },
+                              "web_status": {
+                                "type": "string"
+                              },
+                              "site_mode": {
+                                "type": "string"
+                              },
+                              "edited": {
+                                "type": "boolean"
+                              },
+                              "slug": {
+                                "type": ["string", "null"]
+                              },
+                              "updated_at": {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              },
                               "skus": {
                                 "type": ["string", "null"]
                               },
@@ -6807,6 +6824,11 @@
                               "category",
                               "status",
                               "compliance_status",
+                              "web_status",
+                              "site_mode",
+                              "edited",
+                              "slug",
+                              "updated_at",
                               "skus",
                               "on_hand",
                               "available",
@@ -7761,6 +7783,94 @@
                               "type": "null"
                             }
                           ]
+                        },
+                        "purchase_orders": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "number": {
+                                "type": "string"
+                              },
+                              "supplier_name": {
+                                "type": "string"
+                              },
+                              "status": {
+                                "type": "string"
+                              },
+                              "quantity": {
+                                "type": "number"
+                              },
+                              "created_at": {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              }
+                            },
+                            "required": ["id", "number", "supplier_name", "status", "quantity", "created_at"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "orders": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "number": {
+                                "type": "string"
+                              },
+                              "status": {
+                                "type": "string"
+                              },
+                              "quantity": {
+                                "type": "number"
+                              },
+                              "placed_at": {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              }
+                            },
+                            "required": ["id", "number", "status", "quantity", "placed_at"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "history": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "number"
+                              },
+                              "action": {
+                                "type": "string"
+                              },
+                              "actor_label": {
+                                "type": "string"
+                              },
+                              "details": {
+                                "type": "object",
+                                "propertyNames": {
+                                  "type": "string"
+                                },
+                                "additionalProperties": {}
+                              },
+                              "created_at": {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              }
+                            },
+                            "required": ["id", "action", "actor_label", "details", "created_at"],
+                            "additionalProperties": false
+                          }
                         }
                       },
                       "required": [
@@ -7810,7 +7920,10 @@
                         "lots",
                         "movements",
                         "prices",
-                        "shopify"
+                        "shopify",
+                        "purchase_orders",
+                        "orders",
+                        "history"
                       ],
                       "additionalProperties": false
                     }

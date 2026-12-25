@@ -47,7 +47,7 @@ export default async function Proposals({ searchParams }: { searchParams: Promis
             ),
           },
           { label: "Supplier", cell: (r) => r.supplier_name },
-          { label: "Status", cell: (r) => <Status value={r.status} /> },
+          { label: "Status", cell: (r) => <Status value={r.status} entity="proposal" /> },
           { label: "Cost", right: true, cell: (r) => money(r.unit_cost_minor, r.currency) },
           { label: "Minimum", right: true, cell: (r) => r.moq },
         ]}

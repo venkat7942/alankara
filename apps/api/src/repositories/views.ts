@@ -36,7 +36,22 @@ export const comparable = async (tx: Tx, id: string) => [
   >`select o.id, o.name, s.name as supplier_name, o.status, o.currency, o.unit_cost_minor, o.moq, o.lead_time_days, round(o.unit_cost_minor * case when o.currency = 'USD' then 1 else (select usd_per_unit from exchange_rates r where r.currency = o.currency order by rate_date desc limit 1) end)::int8 as usd
   from proposals p join proposals o on o.category = p.category and o.id <> p.id and o.status not in ('draft','withdrawn','rejected') join suppliers s on s.id = o.supplier_id where p.id = ${id} and p.category <> '' order by usd nulls last limit 20`),
 ];
-export const products = async (tx: Tx, p: Page) =>
+export const PRODUCT_SORTS = {
+  newest: "p.created_at desc",
+  name: "lower(p.name)",
+  edited: "p.updated_at desc",
+  stock: "available",
+  price: "price_minor nulls last",
+} as const;
+export type ProductPage = Page & {
+  category?: string | null;
+  website?: string | null;
+  stock?: string | null;
+  supplier?: string | null;
+  sort?: keyof typeof PRODUCT_SORTS;
+};
+/** `website`: draft, published, coming_soon, changed or unpublished. `stock`: low or out. */
+export const products = async (tx: Tx, p: ProductPage) =>
   split(
     await tx<
       {
@@ -45,6 +60,10 @@ export const products = async (tx: Tx, p: Page) =>
         category: string;
         status: string;
         compliance_status: string;
+        web_status: string;
+        site_mode: string;
+        edited: boolean;
+        slug: string | null;
         skus: string;
         on_hand: number;
         available: number;
@@ -53,11 +72,27 @@ export const products = async (tx: Tx, p: Page) =>
         unpriced: boolean;
         published: boolean;
         photo: string | null;
+        updated_at: Date;
       }[]
-    >`select p.id, p.name, p.category, p.status, p.compliance_status, string_agg(distinct v.sku, ', ') as skus, coalesce(sum(s.on_hand), 0)::int as on_hand, coalesce(sum(s.available), 0)::int as available, bool_or(coalesce(s.available, 0) <= v.reorder_level) as low, min(v.price_minor)::int8 as price_minor, bool_or(v.price_minor is null) as unpriced,
-  exists (select 1 from integration_mappings m where m.entity = 'product' and m.internal_id = p.id) as published, (select path from documents d where d.owner_id = p.id and d.owner_type = 'product' and d.kind = 'photo' and d.uploaded order by sort, created_at limit 1) as photo
+    >`with recursive under as (select id from categories where id = ${p.category ?? null}::uuid union select c.id from categories c join under u on c.parent_id = u.id)
+  select * from (select p.id, p.name, p.category, p.status, p.compliance_status, p.web_status, p.site_mode, p.slug, p.created_at, p.updated_at, coalesce(p.updated_at > b.published_at, false) as edited,
+  string_agg(distinct v.sku, ', ') as skus, coalesce(sum(s.on_hand), 0)::int as on_hand, coalesce(sum(s.available), 0)::int as available, bool_or(coalesce(s.available, 0) <= v.reorder_level) as low, min(v.price_minor)::int8 as price_minor, bool_or(v.price_minor is null) as unpriced,
+  exists (select 1 from integration_mappings m where m.entity = 'product' and m.internal_id = p.id) as published, (select path from documents d left join product_images i on i.document_id = d.id where d.owner_id = p.id and d.owner_type = 'product' and d.kind = 'photo' and d.uploaded order by coalesce(i.sort, 1000 + d.sort), d.created_at limit 1) as photo
   from products p left join variants v on v.product_id = p.id and v.active left join (select variant_id, sum(on_hand) as on_hand, sum(available) as available from variant_stock group by 1) s on s.variant_id = v.id
-  where true ${p.status?.length ? tx`and p.status = any(${p.status})` : tx``} ${p.search ? tx`and (p.name ilike ${like(p.search)} or p.category ilike ${like(p.search)} or exists (select 1 from variants z where z.product_id = p.id and (z.sku ilike ${like(p.search)} or z.barcode = ${p.search})))` : tx``} group by p.id order by p.created_at desc, p.id ${paging(tx, p)}`,
+  left join publications b on b.entity_type = 'product' and b.entity_id = p.id::text and b.live
+  where true ${p.status?.length ? tx`and p.status = any(${p.status})` : tx``} ${p.category ? tx`and p.category_id in (select id from under)` : tx``}
+  ${p.supplier ? tx`and (p.default_supplier_id = ${p.supplier} or exists (select 1 from supplier_products x join variants y on y.id = x.variant_id where y.product_id = p.id and x.supplier_id = ${p.supplier}))` : tx``}
+  ${p.search ? tx`and (p.name ilike ${like(p.search)} or p.category ilike ${like(p.search)} or exists (select 1 from variants z where z.product_id = p.id and (z.sku ilike ${like(p.search)} or z.barcode = ${p.search})))` : tx``} group by p.id, b.published_at) p
+  where true ${
+    p.website === "changed"
+      ? tx`and web_status = 'published' and edited`
+      : p.website === "coming_soon"
+        ? tx`and web_status = 'published' and site_mode = 'coming_soon'`
+        : p.website
+          ? tx`and web_status = ${p.website}`
+          : tx``
+  } ${p.stock === "out" ? tx`and available <= 0 and skus is not null` : p.stock === "low" ? tx`and low and available > 0` : tx``}
+  order by ${tx.unsafe(PRODUCT_SORTS[p.sort ?? "newest"])}, p.id ${paging(tx, p)}`,
   );
 export const variantOptions = async (tx: Tx) => [
   ...(await tx<
@@ -337,4 +372,23 @@ export const landedLines = async (tx: Tx, runId: string) => [
   ...(await tx<
     LandedLine[]
   >`select l.*, v.sku, p.name from landed_cost_lines l join variants v on v.id = l.variant_id join products p on p.id = v.product_id where run_id = ${runId} order by v.sku`),
+];
+/** Purchase orders and customer orders that hold this product, newest first. */
+export const productPurchases = async (tx: Tx, productId: string) => [
+  ...(await tx<
+    { id: string; number: string; supplier_name: string; status: string; quantity: number; created_at: Date }[]
+  >`select o.id, o.number, s.name as supplier_name, o.status, sum(l.quantity)::int as quantity, o.created_at from po_lines l join purchase_orders o on o.id = l.purchase_order_id join suppliers s on s.id = o.supplier_id join variants v on v.id = l.variant_id
+  where v.product_id = ${productId} group by o.id, s.name order by o.created_at desc limit 50`),
+];
+export const productOrders = async (tx: Tx, productId: string) => [
+  ...(await tx<
+    { id: string; number: string; status: string; quantity: number; placed_at: Date }[]
+  >`select o.id, o.number, o.status, sum(l.quantity)::int as quantity, o.placed_at from order_lines l join orders o on o.id = l.order_id join variants v on v.id = l.variant_id
+  where v.product_id = ${productId} group by o.id order by o.placed_at desc limit 50`),
+];
+/** What happened to one record, for its History list. */
+export const recordEvents = async (tx: Tx, type: string, id: string) => [
+  ...(await tx<
+    { id: number; action: string; actor_label: string; details: Record<string, unknown>; created_at: Date }[]
+  >`select id, action, actor_label, details, created_at from audit_events where entity_type = ${type} and entity_id = ${id} order by id desc limit 50`),
 ];

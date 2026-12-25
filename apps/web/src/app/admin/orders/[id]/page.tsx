@@ -38,7 +38,7 @@ export default async function Order({ params }: { params: Promise<{ id: string }
     left = o.paid_minor - o.refunded_minor;
   return (
     <div className="stack wide">
-      <Head title={o.external_name || o.number} back={["/admin/orders", "Orders"]} status={o.status}>
+      <Head title={o.external_name || o.number} back={["/admin/orders", "Orders"]} status={o.status} entity="order">
         {o.invoice_number && (
           <a className="btn plain" href={`/api/v1/orders/${id}/invoice`} target="_blank" rel="noopener">
             Invoice PDF
@@ -160,7 +160,7 @@ export default async function Order({ params }: { params: Promise<{ id: string }
               <div key={p.id} className="box stack">
                 <div className="row between">
                   <h3>
-                    {p.number} <Status value={p.status} />
+                    {p.number} <Status value={p.status} entity="fulfillment" />
                   </h3>
                   <a href={`/api/v1/orders/${id}/parcels/${p.id}/packing-slip`} target="_blank" rel="noopener">
                     Packing slip PDF
@@ -226,7 +226,7 @@ export default async function Order({ params }: { params: Promise<{ id: string }
               {d.returns.map((r) => (
                 <div key={r.id} className="box stack">
                   <h3>
-                    {r.number} <Status value={r.status} />
+                    {r.number} <Status value={r.status} entity="customer_return" />
                   </h3>
                   <p>
                     {r.lines?.map((l) => `${l.quantity} x ${l.title}`).join(", ")}
@@ -401,7 +401,7 @@ export default async function Order({ params }: { params: Promise<{ id: string }
                   label: "Status",
                   cell: (r) => (
                     <>
-                      <Status value={r.status} />
+                      <Status value={r.status} entity="refund" />
                       <br />
                       <span className="error">{r.error}</span>
                     </>

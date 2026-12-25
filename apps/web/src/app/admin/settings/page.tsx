@@ -19,7 +19,6 @@ export default async function SettingsPage() {
   const actor = await staffPage(),
     admin = actor.roles.includes("admin"),
     [d, { currencies }] = await Promise.all([api.get("/settings"), choices()]),
-    s = d.business.settings,
     roles = ROLES.map((r) => ({ value: r, label: ROLE_HELP[r]! }));
   const fields: Field[] = [
     { name: "name", label: "Business name", value: d.business.name, required: true },
@@ -28,93 +27,18 @@ export default async function SettingsPage() {
     { name: "phone", label: "Phone", value: d.business.phone },
     { name: "tax_id", label: "Tax ID", value: d.business.tax_id },
     ...addressFields(d.business.address),
-    {
-      name: "settings.targetMarginBp",
-      label: "Target contribution margin, %",
-      type: "percent",
-      value: s.targetMarginBp,
-      required: true,
-    },
-    {
-      name: "settings.channelFeeBp",
-      label: "Shopify payment fee, %",
-      type: "percent",
-      value: s.channelFeeBp,
-      required: true,
-    },
-    {
-      name: "settings.channelFeeFixedMinor",
-      label: "Fixed fee per order, USD",
-      type: "money",
-      value: s.channelFeeFixedMinor,
-      required: true,
-    },
-    {
-      name: "settings.domesticShippingMinor",
-      label: "Shipping you pay per order, USD",
-      type: "money",
-      value: s.domesticShippingMinor,
-      required: true,
-    },
-    {
-      name: "settings.matchQuantityToleranceBp",
-      label: "Bill quantity tolerance, %",
-      type: "percent",
-      value: s.matchQuantityToleranceBp,
-      required: true,
-    },
-    {
-      name: "settings.matchPriceToleranceBp",
-      label: "Bill price tolerance, %",
-      type: "percent",
-      value: s.matchPriceToleranceBp,
-      required: true,
-    },
-    {
-      name: "settings.matchAmountToleranceMinor",
-      label: "Ignore bill differences up to",
-      type: "money",
-      value: s.matchAmountToleranceMinor,
-      required: true,
-      help: "In the bill's own currency.",
-    },
-    {
-      name: "settings.agingDays",
-      label: "Stock is old after, days",
-      type: "number",
-      min: 1,
-      value: s.agingDays,
-      required: true,
-    },
-    {
-      name: "settings.customerEmails",
-      label: "Who emails customers",
-      type: "select",
-      value: s.customerEmails,
-      required: true,
-      options: [
-        { value: "shopify", label: "Shopify" },
-        { value: "alankara", label: "Alankara" },
-      ],
-    },
-    {
-      name: "settings.separateApprover",
-      label: "A different person must approve orders, bills and credits",
-      type: "checkbox",
-      value: s.separateApprover,
-      full: true,
-    },
   ];
   return (
     <div className="stack wide">
       <Head title="Business" />
-      <Section title="Profile and rules">
+      <Section title="Profile">
         {admin ? (
           <ActionForm
             path="/settings/business"
             method="PUT"
-            label="Edit business and rules"
-            submit="Save settings"
+            label="Edit business profile"
+            body={{ settings: {} }}
+            submit="Save profile"
             fields={fields}
           />
         ) : (

@@ -25,10 +25,13 @@ export default function Upload({
   ownerType,
   ownerId,
   kinds,
+  done,
 }: {
   ownerType: string;
   ownerId: string;
   kinds: { value: string; label: string }[];
+  /** Called after the files arrived, by screens that load their own data. */
+  done?: () => unknown;
 }) {
   const router = useRouter();
   const [kind, setKind] = useState(kinds[0]!.value),
@@ -70,7 +73,8 @@ export default function Upload({
       }
     }
     setStatus("");
-    router.refresh();
+    if (done) await done();
+    else router.refresh();
   }
   return (
     <div className="stack tight">

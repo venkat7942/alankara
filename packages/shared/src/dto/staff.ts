@@ -13,6 +13,8 @@ const many = <T extends z.ZodType>(row: T) => z.array(row);
 /** A document without its storage path. Photos carry a link that works for an hour. */
 export const document = rows.documents.omit({ path: true }).extend({ url: sn });
 const history = many(rows.status_history);
+/** One line of a record's own history. */
+const event = z.object({ id: n, action: s, actor_label: s, details: z.record(s, z.unknown()), created_at: stamp });
 
 const supplier = rows.suppliers;
 const proposal = rows.proposals.extend({ supplier_name: s, photo: sn });
@@ -199,6 +201,11 @@ export const staffAnswers = {
       category: s,
       status: s,
       compliance_status: s,
+      web_status: s,
+      site_mode: s,
+      edited: b,
+      slug: sn,
+      updated_at: stamp,
       skus: sn,
       on_hand: n,
       available: n,
@@ -230,6 +237,9 @@ export const staffAnswers = {
     movements: many(movement),
     prices: many(rows.price_history),
     shopify: rows.integration_mappings.nullable(),
+    purchase_orders: many(z.object({ id: s, number: s, supplier_name: s, status: s, quantity: n, created_at: stamp })),
+    orders: many(z.object({ id: s, number: s, status: s, quantity: n, placed_at: stamp })),
+    history: many(event),
   }),
   "/pricing": z.object({
     rows: many(

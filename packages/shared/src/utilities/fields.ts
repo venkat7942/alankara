@@ -117,3 +117,11 @@ export const slugOf = (text: string) =>
     .replace(/^-|-$/g, "")
     .slice(0, 80)
     .replace(/-$/, "");
+/** Stored answers in words: { color: "red", size: "s" } becomes "Red, S". Older names without a field stay as they are. */
+export const optionText = (values: Record<string, Value>, fields: FieldDef[]) =>
+  Object.entries(values)
+    .map(([k, v]) => {
+      const f = fields.find((x) => x.key === k);
+      return f ? showValue(f, v) : `${k}: ${v}`;
+    })
+    .join(", ");

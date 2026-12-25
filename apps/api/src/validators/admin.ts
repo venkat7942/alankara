@@ -28,6 +28,8 @@ export const business = z.object({
   address,
   settings: settingsChange,
 });
+/** One area of the settings screen. Only the rules that are sent change. */
+export const rules = z.object({ settings: settingsChange });
 export type BusinessInput = z.output<typeof business>;
 export const exchangeRate = z.object({ currency, rate_date: day, usd_per_unit: rate });
 export const newCurrency = z.object({ code: currency, name: required("the currency name", 60) });

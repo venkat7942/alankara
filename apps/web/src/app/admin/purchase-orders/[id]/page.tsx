@@ -51,7 +51,12 @@ export default async function Order({ params }: { params: Promise<{ id: string }
   const edit = p.status === "draft" ? purchaseOrderFields(await choices(), p, d.lines) : null;
   return (
     <div className="stack wide">
-      <Head title={p.number} back={["/admin/purchase-orders", "Purchase orders"]} status={p.status}>
+      <Head
+        title={p.number}
+        back={["/admin/purchase-orders", "Purchase orders"]}
+        status={p.status}
+        entity="purchase_order"
+      >
         <a className="btn plain" href={`/api/v1/purchase-orders/${id}/pdf`} target="_blank" rel="noopener">
           Open PDF
         </a>
@@ -198,7 +203,7 @@ export default async function Order({ params }: { params: Promise<{ id: string }
               empty="Nothing shipped yet."
               columns={[
                 { label: "Shipment", cell: (h) => <Link href={`/admin/shipments/${h.id}`}>{h.number}</Link> },
-                { label: "Status", cell: (h) => <Status value={h.status} /> },
+                { label: "Status", cell: (h) => <Status value={h.status} entity="shipment" /> },
                 { label: "Expected", cell: (h) => day(h.expected_at) },
               ]}
             />
@@ -211,7 +216,7 @@ export default async function Order({ params }: { params: Promise<{ id: string }
               columns={[
                 { label: "Bill", cell: (b) => <Link href={`/admin/bills/${b.id}`}>{b.number}</Link> },
                 { label: "Supplier's number", cell: (b) => b.supplier_invoice_number },
-                { label: "Status", cell: (b) => <Status value={b.status} /> },
+                { label: "Status", cell: (b) => <Status value={b.status} entity="supplier_bill" /> },
                 { label: "Total", right: true, cell: (b) => m(b.total_minor) },
               ]}
             />

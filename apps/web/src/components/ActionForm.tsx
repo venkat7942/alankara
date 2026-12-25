@@ -33,6 +33,8 @@ export type ActionProps = {
   /** Asked in a dialog first. A plain string is the title; the buttons are named after the action. */
   confirm?: string | { title: string; text?: string; action?: string; keep?: string };
   open?: boolean;
+  /** One or two lines under the title of an open form. */
+  intro?: React.ReactNode;
   submit?: string;
   done?: string;
   once?: boolean;
@@ -182,6 +184,7 @@ export default function ActionForm({
   tone,
   confirm: question,
   open,
+  intro,
   submit,
   done,
   once,
@@ -398,6 +401,11 @@ export default function ActionForm({
         <h2 id={id} style={{ marginBottom: "1rem" }}>
           {label}
         </h2>
+        {intro && (
+          <p className="soft" style={{ marginBottom: "1rem" }}>
+            {intro}
+          </p>
+        )}
         {inside}
         {dialog}
       </form>

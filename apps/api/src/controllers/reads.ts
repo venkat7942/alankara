@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { ReadPath } from "@alankara/shared/dto/answers";
 import { answers } from "@alankara/shared/dto/answers";
 import { route, type Access, type Context } from "@/middleware/router";
+import { PRODUCT_SORTS } from "@/repositories/views";
 import * as reads from "@/services/reads";
 import { daysAgo, today } from "@alankara/shared/utilities/dates";
 import { invalid } from "@/utilities/errors";
@@ -77,7 +78,25 @@ const list = [
   ),
   get("/supplier-payments", "staff", "List payments made to suppliers.", (c) => reads.payments(c.actor, page(c))),
   get("/supplier-returns", "staff", "The latest 200 returns to suppliers.", (c) => reads.supplierReturns(c.actor)),
-  get("/products", "staff", "List products with stock and price.", (c) => reads.products(c.actor, page(c))),
+  get(
+    "/products",
+    "staff",
+    "List products with stock and price. Filter with category, website, stock and supplier, order with sort.",
+    (c) => {
+      const q = c.query,
+        sort = q.get("sort") ?? "newest";
+      for (const k of ["category", "supplier"])
+        if (q.get(k) && !uuid.safeParse(q.get(k)).success) throw invalid(`Check ${k}.`);
+      return reads.products(c.actor, {
+        ...page(c),
+        category: q.get("category") || null,
+        supplier: q.get("supplier") || null,
+        website: q.get("website") || null,
+        stock: q.get("stock") || null,
+        sort: sort in PRODUCT_SORTS ? (sort as keyof typeof PRODUCT_SORTS) : "newest",
+      });
+    },
+  ),
   get("/products/:id", "staff", "One product with variants, stock, lots and prices.", (c) =>
     reads.product(c.actor, id(c)),
   ),

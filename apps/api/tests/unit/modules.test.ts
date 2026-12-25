@@ -34,5 +34,5 @@ it("a person sees only the tabs of their roles", () => {
   expect(w).not.toHaveProperty("Reports");
   expect(w.Orders).toEqual(["Returns"]);
   expect(w.Suppliers).not.toContain("Bills and payments");
-  expect(w.Settings).toEqual(["Business", "Warehouses", "Connections"]);
+  expect(w.Settings).toEqual(["Business", "Rules", "Warehouses", "Connections"]);
 });

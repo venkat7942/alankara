@@ -1,12 +1,13 @@
+import Link from "next/link";
 export default function NotFound() {
   return (
     <main className="gate stack">
       <h1>This page is not here</h1>
-      <p>The record may have been removed, or your role cannot open it.</p>
+      <p>The address may have a typo, the page may be gone, or your sign-in may not open it.</p>
       <div>
-        <a className="btn" href="/admin">
+        <Link className="btn" href="/">
           Go to the start
-        </a>
+        </Link>
       </div>
     </main>
   );

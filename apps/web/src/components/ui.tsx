@@ -4,6 +4,7 @@ import type { Row } from "@alankara/shared/dto/answers";
 import { timezone } from "@alankara/shared/utilities/dates";
 import { formatMoney } from "@alankara/shared/utilities/money";
 import ActionForm from "./ActionForm";
+import StatusPill from "./StatusPill";
 
 export { formatMoney as money };
 export const words = (s: string) => {
@@ -47,6 +48,7 @@ const WAIT = new Set([
   "received",
 ]);
 const DONE = new Set([
+  "published",
   "approved",
   "active",
   "accepted",
@@ -78,12 +80,10 @@ const STOP = new Set([
   "failed",
   "withdrawn",
 ]);
-export function Status({ value }: { value: string }) {
-  return (
-    <span className={`pill ${STOP.has(value) ? "stop" : DONE.has(value) ? "done" : WAIT.has(value) ? "wait" : ""}`}>
-      {words(value)}
-    </span>
-  );
+/** `entity` names the kind of record, so your own word from Configurations is used. */
+export function Status({ value, entity }: { value: string; entity?: string }) {
+  const tone = STOP.has(value) ? "stop" : DONE.has(value) ? "done" : WAIT.has(value) ? "wait" : "";
+  return <StatusPill value={value} entity={entity} label={words(value)} tone={tone} />;
 }
 
 export type Column<T> = { label: string; right?: boolean; cell: (row: T) => ReactNode };
@@ -95,10 +95,10 @@ export function Table<T>({
 }: {
   rows: T[];
   columns: Column<T>[];
-  empty: string;
+  empty: ReactNode;
   id: (row: T) => string | number;
 }) {
-  if (!rows.length) return <p className="soft">{empty}</p>;
+  if (!rows.length) return <div className="soft">{empty}</div>;
   return (
     <div className="scroll">
       <table>
@@ -145,11 +145,13 @@ export function Head({
   back,
   children,
   status,
+  entity,
 }: {
   title: string;
   back?: [string, string];
   children?: ReactNode;
   status?: string;
+  entity?: string;
 }) {
   return (
     <header className="stack tight">
@@ -161,7 +163,7 @@ export function Head({
       <div className="row between">
         <div className="row">
           <h1>{title}</h1>
-          {status && <Status value={status} />}
+          {status && <Status value={status} entity={entity} />}
         </div>
         {children && <div className="row">{children}</div>}
       </div>

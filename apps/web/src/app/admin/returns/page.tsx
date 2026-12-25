@@ -44,7 +44,7 @@ export default async function Returns() {
                 </>
               ),
             },
-            { label: "Status", cell: (r) => <Status value={r.status} /> },
+            { label: "Status", cell: (r) => <Status value={r.status} entity="customer_return" /> },
             { label: "Opened", cell: (r) => day(r.created_at) },
           ]}
         />
@@ -99,7 +99,7 @@ export default async function Returns() {
                 </>
               ),
             },
-            { label: "Status", cell: (r) => <Status value={r.status} /> },
+            { label: "Status", cell: (r) => <Status value={r.status} entity="supplier_return" /> },
             {
               label: "",
               cell: (r) => (

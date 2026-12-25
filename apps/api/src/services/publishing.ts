@@ -184,7 +184,7 @@ export function restore(actor: Actor, id: string, version: number | "live") {
       site_mode: d.mode,
       meta_title: d.meta_title,
       meta_description: d.meta_description,
-      updated_at: new Date(),
+      updated_at: version === "live" ? row.published_at : new Date(),
     });
     for (const v of await base.list(tx, "variants", { product_id: id })) {
       const then = d.variants.find((x) => x.id === v.id);

@@ -45,7 +45,7 @@ export default async function Suppliers({ searchParams }: { searchParams: Promis
         empty="No suppliers here. Invite the first one."
         columns={[
           { label: "Supplier", cell: (r) => <Link href={`/admin/suppliers/${r.id}`}>{r.name}</Link> },
-          { label: "Status", cell: (r) => <Status value={r.status} /> },
+          { label: "Status", cell: (r) => <Status value={r.status} entity="supplier" /> },
           {
             label: "Contact",
             cell: (r) => (

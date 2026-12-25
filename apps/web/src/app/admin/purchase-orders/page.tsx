@@ -47,7 +47,7 @@ export default async function Orders({ searchParams }: { searchParams: Promise<S
         columns={[
           { label: "Order", cell: (r) => <Link href={`/admin/purchase-orders/${r.id}`}>{r.number}</Link> },
           { label: "Supplier", cell: (r) => r.supplier_name },
-          { label: "Status", cell: (r) => <Status value={r.status} /> },
+          { label: "Status", cell: (r) => <Status value={r.status} entity="purchase_order" /> },
           { label: "Units", right: true, cell: (r) => r.units },
           { label: "Accepted", right: true, cell: (r) => r.accepted },
           { label: "Total", right: true, cell: (r) => money(r.total_minor, r.currency) },

@@ -50,7 +50,7 @@ export default async function Shipment({ params }: { params: Promise<{ id: strin
   type Lot = (typeof d.run_lines)[number];
   return (
     <div className="stack wide">
-      <Head title={h.number} back={["/admin/shipments", "Inbound shipments"]} status={h.status} />
+      <Head title={h.number} back={["/admin/shipments", "Inbound shipments"]} status={h.status} entity="shipment" />
       <Steps all={PATH} at={h.status} />
       {h.exception_note && <p className="error">Problem: {h.exception_note}</p>}
       <div className="row">

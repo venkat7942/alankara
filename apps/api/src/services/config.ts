@@ -46,6 +46,7 @@ export const configuration = (actor: Actor, entity: Entity) => {
   return read(actor, async (tx) => ({
     fields: await catalog.fields(tx, entity),
     layouts: await base.list(tx, "layouts", { entity }),
+    lists: await base.list(tx, "choice_lists", { active: true }, "sort"),
   }));
 };
 export const statusWords = (actor: Actor) => {

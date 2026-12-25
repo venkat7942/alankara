@@ -23,7 +23,7 @@ export async function loadActor(userId: string, emailAddress: string): Promise<A
     supplierId: row.supplier_id,
   };
 }
-export function saveBusiness(actor: Actor, input: BusinessInput) {
+export function saveBusiness(actor: Actor, input: BusinessInput | Pick<BusinessInput, "settings">) {
   requireRole(actor);
   return write(actor, async (tx) => {
     const before = await business(tx);

@@ -570,6 +570,14 @@ Is the service up.
 
 Access: Anyone.
 
+## PUT /settings/rules
+
+Change some of the business rules.
+
+Access: admin.
+
+Body: `{ settings: { matchQuantityToleranceBp?: integer, matchPriceToleranceBp?: integer, matchAmountToleranceMinor?: integer, targetMarginBp?: integer, channelFeeBp?: integer, channelFeeFixedMinor?: integer, domesticShippingMinor?: integer, separateApprover?: boolean, customerEmails?: "shopify" or "alankara", agingDays?: integer, lowStockAt?: integer, exactStock?: boolean, soldOut?: "show" or "hide", returnDays?: integer or null, assistantDays?: integer, assistantMonthlyTokens?: integer or null } }`
+
 ## PUT /settings/business
 
 Business profile and rules.
@@ -822,7 +830,7 @@ Access: Any staff. Key: scope `supplier-returns:read`.
 
 ## GET /products
 
-List products with stock and price.
+List products with stock and price. Filter with category, website, stock and supplier, order with sort.
 
 Access: Any staff. Key: scope `products:read`.
 

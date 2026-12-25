@@ -82,6 +82,8 @@ export const catalogAnswers = {
   "/config/:entity": z.object({
     fields: many(fieldShape),
     layouts: many(z.object({ entity: s, kind: s, config: z.object({ items: many(layoutItem).default([]) }) })),
+    /** Short lists used on many screens: unit, payment_method, return_reason. */
+    lists: many(z.object({ list: s, value: s, label: s })),
   }),
   "/config/statuses": z.object({
     labels: many(z.object({ entity: s, status: s, label: s, tone: s })),

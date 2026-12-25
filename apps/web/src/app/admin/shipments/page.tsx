@@ -56,7 +56,7 @@ export default async function Shipments({ searchParams }: { searchParams: Promis
             label: "Status",
             cell: (r) => (
               <>
-                <Status value={r.status} />
+                <Status value={r.status} entity="shipment" />
                 {r.exception_note && (
                   <>
                     <br />

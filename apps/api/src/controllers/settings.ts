@@ -23,6 +23,9 @@ const job = z.looseObject({ job: z.string() });
 const queue = z.enum(["outbox", "financial_events", "webhook_inbox"]);
 const list = [
   route("GET", "/health", "public", "Is the service up.", null, async () => ({ ok: true })),
+  route("PUT", "/settings/rules", [], "Change some of the business rules.", v.rules, (c) =>
+    admin.saveBusiness(c.actor, c.body),
+  ),
   route("PUT", "/settings/business", [], "Business profile and rules.", v.business, (c) =>
     admin.saveBusiness(c.actor, c.body),
   ),

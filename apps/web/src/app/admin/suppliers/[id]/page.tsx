@@ -34,7 +34,7 @@ export default async function Supplier({ params }: { params: Promise<{ id: strin
       )[s.status] ?? [];
   return (
     <div className="stack wide">
-      <Head title={s.name} back={["/admin/suppliers", "Suppliers"]} status={s.status} />
+      <Head title={s.name} back={["/admin/suppliers", "Suppliers"]} status={s.status} entity="supplier" />
       <Steps all={["invited", "registered", "under_review", "approved", "active"]} at={s.status} />
       <div className="row">
         {next.map(([to, label]) => (
@@ -113,7 +113,7 @@ export default async function Supplier({ params }: { params: Promise<{ id: strin
               empty="No orders yet."
               columns={[
                 { label: "Order", cell: (o) => <Link href={`/admin/purchase-orders/${o.id}`}>{o.number}</Link> },
-                { label: "Status", cell: (o) => <Status value={o.status} /> },
+                { label: "Status", cell: (o) => <Status value={o.status} entity="purchase_order" /> },
                 { label: "Total", right: true, cell: (o) => money(o.total_minor, o.currency) },
               ]}
             />

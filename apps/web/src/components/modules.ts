@@ -49,7 +49,15 @@ export const MODULES: Module[] = [
     label: "Inventory",
     icon: "inventory",
     tabs: [
-      { href: "/admin/products", label: "Catalog" },
+      {
+        href: "/admin/products",
+        label: "Catalog",
+        pages: [
+          { href: "/admin/products", label: "Products" },
+          { href: "/admin/categories", label: "Categories" },
+          { href: "/admin/collections", label: "Collections" },
+        ],
+      },
       { href: "/admin/inventory", label: "Stock" },
       { href: "/admin/pricing", label: "Pricing", roles: MONEY },
     ],
@@ -83,6 +91,16 @@ export const MODULES: Module[] = [
     icon: "settings",
     tabs: [
       { href: "/admin/settings", label: "Business" },
+      { href: "/admin/settings/rules", label: "Rules" },
+      {
+        href: "/admin/settings/fields",
+        label: "Configurations",
+        pages: [
+          { href: "/admin/settings/fields", label: "Fields", roles: NOBODY_ELSE },
+          { href: "/admin/settings/layouts", label: "Forms and lists", roles: NOBODY_ELSE },
+          { href: "/admin/settings/statuses", label: "Status words", roles: NOBODY_ELSE },
+        ],
+      },
       { href: "/admin/settings/warehouses", label: "Warehouses" },
       { href: "/admin/settings/connections", label: "Connections" },
       {

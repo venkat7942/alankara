@@ -201,7 +201,8 @@ export const bill = async (actor: Actor, id: string) =>
 export const payments = (actor: Actor, p: Page) => read(actor, (tx) => views.payments(tx, p));
 export const supplierReturns = (actor: Actor) => read(actor, (tx) => views.supplierReturns(tx));
 
-export const products = async (actor: Actor, p: Page) => withPhotos(await read(actor, (tx) => views.products(tx, p)));
+export const products = async (actor: Actor, p: views.ProductPage) =>
+  withPhotos(await read(actor, (tx) => views.products(tx, p)));
 export const product = async (actor: Actor, id: string) =>
   linked(
     await read(actor, async (tx) => {
@@ -218,6 +219,9 @@ export const product = async (actor: Actor, id: string) =>
         movements: (await views.movements(tx, { product: id })).rows.slice(0, 15),
         prices: await base.list(tx, "price_history", { variant_id: ids }, "id", true, 20),
         shopify: await base.find(tx, "integration_mappings", { entity: "product", internal_id: id }),
+        purchase_orders: await views.productPurchases(tx, id),
+        orders: await views.productOrders(tx, id),
+        history: await views.recordEvents(tx, "product", id),
       };
     }),
   );

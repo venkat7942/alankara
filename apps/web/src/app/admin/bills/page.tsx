@@ -60,7 +60,7 @@ export default async function Bills({ searchParams }: { searchParams: Promise<Se
               </>
             ),
           },
-          { label: "Status", cell: (b) => <Status value={b.status} /> },
+          { label: "Status", cell: (b) => <Status value={b.status} entity="supplier_bill" /> },
           { label: "Total", right: true, cell: (b) => money(b.total_minor, b.currency) },
           {
             label: "Still owed",

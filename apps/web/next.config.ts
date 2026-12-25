@@ -7,7 +7,6 @@ const config: NextConfig = {
   headers,
   async redirects() {
     return [
-      { source: "/", destination: "/admin", permanent: false },
       { source: "/admin/logistics", destination: "/admin/logistics/book", permanent: false },
       // The queue used to be on the Shopify page itself.
       {

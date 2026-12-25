@@ -52,7 +52,7 @@ export default async function Sourcing({ searchParams }: { searchParams: Promise
                 </>
               ),
             },
-            { label: "Status", cell: (r) => <Status value={r.status} /> },
+            { label: "Status", cell: (r) => <Status value={r.status} entity="sourcing_request" /> },
             { label: "Quantity", right: true, cell: (r) => r.quantity },
             { label: "Quotes", right: true, cell: (r) => `${r.quotes} of ${r.invited}` },
             { label: "Needed by", cell: (r) => day(r.needed_by) },
@@ -88,7 +88,7 @@ export default async function Sourcing({ searchParams }: { searchParams: Promise
             },
             { label: "Product", cell: (r) => `${r.sku}, ${r.name}` },
             { label: "Quantity", right: true, cell: (r) => r.quantity },
-            { label: "Status", cell: (r) => <Status value={r.status} /> },
+            { label: "Status", cell: (r) => <Status value={r.status} entity="requisition" /> },
             {
               label: "",
               cell: (r) =>

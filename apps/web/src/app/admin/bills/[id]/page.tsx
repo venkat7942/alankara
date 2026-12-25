@@ -30,7 +30,7 @@ export default async function Bill({ params }: { params: Promise<{ id: string }>
     amount = (t: string, type: string) => (type === "quantity" ? t : m(Number(t)));
   return (
     <div className="stack wide">
-      <Head title={b.number} back={["/admin/bills", "Supplier bills"]} status={b.status} />
+      <Head title={b.number} back={["/admin/bills", "Supplier bills"]} status={b.status} entity="supplier_bill" />
       <Steps
         all={["submitted", "matched", "approved", "paid"]}
         at={{ on_hold: "submitted", partially_paid: "approved" }[b.status] ?? b.status}
