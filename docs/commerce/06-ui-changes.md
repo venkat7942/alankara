@@ -1,15 +1,16 @@
 # Screen changes
 
-The pictures are drawings made with the app's own colors, fonts and components. Nothing in them works yet, and every name and number is a sample. The product pictures are placeholders until you add photos.
+The pictures are drawings made with the app's own colors, fonts and components. They show the direction you approved. Working screens replace them, and [Decisions](00-decisions.md) lists what changed since. The product pictures are placeholders until you add photos.
 
 **What stays:** the colors, the two fonts, the temple border, the eight items in the menu, and all screens you have.
 
 ## 1. Dashboard
 
-Today it opens with numbers. It will open with what to do.
+Today it opens with numbers. It will open with a box where you say what you want, then what to do next, then your numbers.
 
 ![Dashboard with quick actions, recommended next steps and unfinished work](img/01-dashboard.png)
 
+- The assistant's box, suggestions and topics.
 - Quick actions for the things you start most.
 - Recommended next steps, most urgent first. A line disappears when its records are done.
 - Unfinished drafts to continue.
@@ -54,7 +55,7 @@ New.
 
 ![Website home page](img/06-site-home.png)
 
-You change the hero, the order of sections and the announcement in Inventory, Website.
+You change every part in the Website Manager: Inventory, Website. The look follows direction F: _muggu_ line drawings, original to this site, in the existing colors.
 
 ## 7. Website: category with filters
 
@@ -91,9 +92,3 @@ The middle screen is the practice checkout. For real sales, Shopify's page takes
 | Returns            | Requests from customers, What's next                                                    |
 | Reports            | Business readiness, end-of-day totals                                                   |
 | Settings           | Sold-out rule, announcement, policies, choice lists. Demo data, only in a demo database |
-
-## My suggestions beyond what you asked
-
-1. **Show the Telugu name under each category**, as in the picture. It is yours to edit or switch off.
-2. **Show "Only 2 left" for 3 units or fewer.** It is true, because it comes from the shelf.
-3. **Skip the optional board view for now.** The dashboard and order filters do the same job with less to look after.

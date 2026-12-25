@@ -1,6 +1,6 @@
 # Data dictionary and ER diagrams
 
-The database has 65 tables today. This plan adds 21 tables and 45 columns, and removes nothing. The full list of today's tables is in [Tables you have today](05-existing-tables.md).
+The database has 65 tables today. This plan adds 28 tables and 50 columns, and removes nothing. The full list of today's tables is in [Tables you have today](05-existing-tables.md).
 
 These definitions were run against a local copy of the database and then undone, so they are known to fit the current tables. Nothing was applied to your Supabase project.
 
@@ -19,9 +19,9 @@ erDiagram
   documents |o--o{ categories : "image_document_id"
   categories |o--o{ products : "category_id"
   products ||--o{ variants : "product_id"
-  attributes ||--o{ attribute_choices : "attribute_id"
-  categories ||--o{ category_attributes : "category_id"
-  attributes ||--o{ category_attributes : "attribute_id"
+  fields ||--o{ field_choices : "field_id"
+  categories ||--o{ category_fields : "category_id"
+  fields ||--o{ category_fields : "field_id"
   documents |o--o{ collections : "image_document_id"
   collections ||--o{ collection_products : "collection_id"
   products ||--o{ collection_products : "product_id"
@@ -54,27 +54,27 @@ erDiagram
     bigint price_minor
     bigint sale_price_minor
   }
-  attributes {
+  fields {
     uuid id
+    text entity
     text key
     text label
+    text help
     text kind
     text unit
-    boolean makes_variants
-    boolean show_as_filter
   }
-  attribute_choices {
+  field_choices {
     uuid id
-    uuid attribute_id
+    uuid field_id
     text value
     text label
     text group_value
     text swatch
     integer sort
   }
-  category_attributes {
+  category_fields {
     uuid category_id
-    uuid attribute_id
+    uuid field_id
     boolean required
     integer sort
   }
@@ -106,6 +106,15 @@ erDiagram
     uuid related_id
     text kind
     integer sort
+  }
+  publications {
+    uuid id
+    text entity_type
+    text entity_id
+    integer version
+    jsonb data
+    boolean live
+    text note
   }
   documents {
     uuid id
@@ -233,6 +242,7 @@ erDiagram
   orders ||--o{ order_lines : "order_id"
   variants |o--o{ order_lines : "variant_id"
   orders ||--o{ order_payments : "order_id"
+  orders ||--o{ order_links : "order_id"
   variants ||--o{ variant_stock : "variant_id"
   order_lines ||--o{ reservations : "order_line_id"
   variants ||--o{ reservations : "variant_id"
@@ -275,6 +285,13 @@ erDiagram
     text status
     text currency
   }
+  order_links {
+    uuid id
+    uuid order_id
+    text token_hash
+    timestamptz expires_at
+    timestamptz created_at
+  }
   variants {
     uuid id
     uuid product_id
@@ -316,26 +333,15 @@ erDiagram
 
 ```mermaid
 erDiagram
-  collections |o--o{ site_blocks : "collection_id"
   demo_batches ||--o{ demo_records : "batch_id"
   readiness_runs ||--o{ readiness_results : "run_id"
-  site_pages {
-    uuid id
-    text slug
-    text title
-    text body
-    text status
-    uuid approved_by
-    timestamptz approved_at
-  }
-  site_blocks {
-    uuid id
+  site_content {
+    text key
     text kind
     text title
-    text body
-    text button_label
-    text link
-    uuid image_document_id
+    jsonb draft
+    integer sort
+    timestamptz updated_at
   }
   url_redirects {
     text old_path
@@ -350,14 +356,26 @@ erDiagram
     integer sort
     boolean active
   }
-  collections {
-    uuid id
-    text name
-    text slug
-    text description
-    uuid image_document_id
-    text image_path
+  status_labels {
+    text entity
+    text status
+    text label
+    text tone
+  }
+  layouts {
+    text entity
     text kind
+    jsonb config
+    timestamptz updated_at
+  }
+  drafts {
+    uuid id
+    uuid user_id
+    text kind
+    text title
+    integer step
+    jsonb data
+    uuid result_id
   }
   demo_batches {
     uuid id
@@ -391,6 +409,39 @@ erDiagram
   }
 ```
 
+## 5. Assistant
+
+```mermaid
+erDiagram
+  assistant_conversations ||--o{ assistant_messages : "conversation_id"
+  assistant_conversations |o--o{ assistant_actions : "conversation_id"
+  assistant_conversations {
+    uuid id
+    uuid user_id
+    text title
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  assistant_messages {
+    uuid id
+    uuid conversation_id
+    text role
+    jsonb parts
+    jsonb context
+    integer input_tokens
+    integer output_tokens
+  }
+  assistant_actions {
+    uuid id
+    uuid conversation_id
+    uuid user_id
+    text action
+    text level
+    jsonb input
+    text fingerprint
+  }
+```
+
 ## New tables
 
 ### Catalog
@@ -418,54 +469,6 @@ The tree of categories and subcategories. A category also decides which details 
 | `featured`            | boolean     | starts as `false`     | Shown on the home page                         |                                   |
 | `active`              | boolean     | starts as `true`      | Can be chosen for new products                 |                                   |
 | `created_at`          | timestamptz |                       | When it was added                              |                                   |
-
-#### `attributes`
-
-A detail a product can have, such as color, fabric or stone type.
-
-| Column           | Type        | Rule                                                                  | Meaning                                                            | Standard or source                            |
-| ---------------- | ----------- | --------------------------------------------------------------------- | ------------------------------------------------------------------ | --------------------------------------------- |
-| `id`             | uuid        | key                                                                   | Internal ID                                                        |                                               |
-| `key`            | text        | required, unique                                                      | Fixed technical name, such as `color`                              | Google `color`, `size`, `material`, `pattern` |
-| `label`          | text        | required                                                              | Name people see                                                    | Zoho `attribute_name1`                        |
-| `kind`           | text        | required, one of `choice`, `multi_choice`, `text`, `number`, `yes_no` | What kind of answer it takes                                       |                                               |
-| `unit`           | text        |                                                                       | Unit for numbers, such as `cm`                                     | UN/ECE Recommendation 20                      |
-| `makes_variants` | boolean     | starts as `false`                                                     | True for color and size: each choice is a variant with its own SKU | Shopify product option                        |
-| `show_as_filter` | boolean     | starts as `false`                                                     | Customers can filter by it                                         |                                               |
-| `show_on_site`   | boolean     | starts as `true`                                                      | Listed on the product page                                         |                                               |
-| `sort`           | int         | starts as `0`                                                         | Order in forms and filters                                         |                                               |
-| `active`         | boolean     | starts as `true`                                                      | Offered on new products                                            |                                               |
-| `created_at`     | timestamptz |                                                                       | When it was added                                                  |                                               |
-
-#### `attribute_choices`
-
-The allowed answers of an attribute.
-
-| Column         | Type    | Rule                            | Meaning                                                     | Standard or source        |
-| -------------- | ------- | ------------------------------- | ----------------------------------------------------------- | ------------------------- |
-| `id`           | uuid    | key                             | Internal ID                                                 |                           |
-| `attribute_id` | uuid    | required, links to `attributes` | Its attribute                                               | Zoho `attributes.options` |
-| `value`        | text    | required                        | Fixed technical value, such as `emerald_green`              |                           |
-| `label`        | text    | required                        | Text people see                                             |                           |
-| `group_value`  | text    |                                 | Wider value for filters: emerald green is found under Green |                           |
-| `swatch`       | text    |                                 | Color shown beside the name                                 |                           |
-| `sort`         | int     | starts as `0`                   | Order, such as S, M, L                                      |                           |
-| `active`       | boolean | starts as `true`                | Offered on new products                                     |                           |
-
-Also: `unique (attribute_id, value)`.
-
-#### `category_attributes`
-
-Which attributes a category asks for. A subcategory also gets those of its parent.
-
-| Column         | Type    | Rule                            | Meaning                          | Standard or source |
-| -------------- | ------- | ------------------------------- | -------------------------------- | ------------------ |
-| `category_id`  | uuid    | required, links to `categories` | Category                         |                    |
-| `attribute_id` | uuid    | required, links to `attributes` | Attribute                        |                    |
-| `required`     | boolean | starts as `false`               | Must be filled before publishing |                    |
-| `sort`         | int     | starts as `0`                   | Order in the form                |                    |
-
-Also: `primary key (category_id, attribute_id)`.
 
 #### `collections`
 
@@ -530,6 +533,254 @@ Products suggested on another product's page.
 
 Also: `primary key (product_id, related_id, kind)`; `check (product_id <> related_id)`.
 
+### Setup
+
+#### `fields`
+
+Every configurable detail: of products, suppliers, purchases and shipments. You add and change them in Settings, Configurations.
+
+| Column           | Type        | Rule                                                                                       | Meaning                                                                            | Standard or source                            |
+| ---------------- | ----------- | ------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------- | --------------------------------------------- |
+| `id`             | uuid        | key                                                                                        | Internal ID                                                                        |                                               |
+| `entity`         | text        | required, one of `product`, `supplier`, `purchase_order`, `shipment`                       | Which kind of record it belongs to                                                 |                                               |
+| `key`            | text        | required                                                                                   | Fixed technical name, such as `color`. Never changes, so old records stay readable | Google `color`, `size`, `material`, `pattern` |
+| `label`          | text        | required                                                                                   | Name people see                                                                    | Zoho `attribute_name1`                        |
+| `help`           | text        |                                                                                            | Short help under the field                                                         |                                               |
+| `kind`           | text        | required, one of `choice`, `multi_choice`, `text`, `long_text`, `number`, `date`, `yes_no` | What kind of answer it takes                                                       |                                               |
+| `unit`           | text        |                                                                                            | Unit for numbers, such as `cm`                                                     | UN/ECE Recommendation 20                      |
+| `required`       | boolean     | starts as `false`                                                                          | Must be filled. For products: before publishing                                    |                                               |
+| `default_value`  | jsonb       |                                                                                            | Filled in for new records                                                          |                                               |
+| `makes_variants` | boolean     | starts as `false`                                                                          | Products only. True for color and size: each choice is a variant with its own SKU  | Shopify product option                        |
+| `all_categories` | boolean     | starts as `false`                                                                          | Products only. Asked for in every category, without a line in `category_fields`    |                                               |
+| `show_if`        | jsonb       |                                                                                            | Shown only when another field has one of the given answers                         |                                               |
+| `show_as_filter` | boolean     | starts as `false`                                                                          | Customers can filter by it                                                         |                                               |
+| `show_on_site`   | boolean     | starts as `true`                                                                           | Listed on the product page                                                         |                                               |
+| `show_in_list`   | boolean     | starts as `false`                                                                          | A column in the admin list                                                         |                                               |
+| `section`        | text        | starts as `Details`                                                                        | Heading it stands under in the form                                                |                                               |
+| `sort`           | int         | starts as `0`                                                                              | Order in forms and filters                                                         |                                               |
+| `active`         | boolean     | starts as `true`                                                                           | Offered on new records. Switching it off keeps old answers                         |                                               |
+| `created_at`     | timestamptz |                                                                                            | When it was added                                                                  |                                               |
+
+Also: `unique (entity, key)`.
+
+#### `field_choices`
+
+The allowed answers of a choice field.
+
+| Column        | Type    | Rule                        | Meaning                                                     | Standard or source        |
+| ------------- | ------- | --------------------------- | ----------------------------------------------------------- | ------------------------- |
+| `id`          | uuid    | key                         | Internal ID                                                 |                           |
+| `field_id`    | uuid    | required, links to `fields` | Its field                                                   | Zoho `attributes.options` |
+| `value`       | text    | required                    | Fixed technical value, such as `emerald_green`              |                           |
+| `label`       | text    | required                    | Text people see                                             |                           |
+| `group_value` | text    |                             | Wider value for filters: emerald green is found under Green |                           |
+| `swatch`      | text    |                             | Color shown beside the name                                 |                           |
+| `sort`        | int     | starts as `0`               | Order, such as S, M, L                                      |                           |
+| `active`      | boolean | starts as `true`            | Offered on new records. Switching it off keeps old answers  |                           |
+
+Also: `unique (field_id, value)`.
+
+#### `category_fields`
+
+Which product fields a category asks for. A subcategory also gets those of its parent.
+
+| Column        | Type    | Rule                            | Meaning                                           | Standard or source |
+| ------------- | ------- | ------------------------------- | ------------------------------------------------- | ------------------ |
+| `category_id` | uuid    | required, links to `categories` | Category                                          |                    |
+| `field_id`    | uuid    | required, links to `fields`     | Field                                             |                    |
+| `required`    | boolean | starts as `false`               | Must be filled before publishing in this category |                    |
+| `sort`        | int     | starts as `0`                   | Order in the form                                 |                    |
+
+Also: `primary key (category_id, field_id)`.
+
+#### `status_labels`
+
+Your words and colors for a status. The status itself and its rules stay in the program.
+
+| Column   | Type | Rule                                                              | Meaning         | Standard or source |
+| -------- | ---- | ----------------------------------------------------------------- | --------------- | ------------------ |
+| `entity` | text | required                                                          | Kind of record  |                    |
+| `status` | text | required                                                          | Fixed status    |                    |
+| `label`  | text | required                                                          | Text people see |                    |
+| `tone`   | text | one of `plain`, `wait`, `move`, `done`, `stop`, starts as `plain` | Color family    |                    |
+
+Also: `primary key (entity, status)`.
+
+#### `layouts`
+
+How a form, a list or the related lists of a record are arranged.
+
+| Column       | Type        | Rule                                                                 | Meaning                                                   | Standard or source |
+| ------------ | ----------- | -------------------------------------------------------------------- | --------------------------------------------------------- | ------------------ |
+| `entity`     | text        | required, one of `product`, `supplier`, `purchase_order`, `shipment` | Kind of record                                            |                    |
+| `kind`       | text        | required, one of `form`, `list`, `related`                           | What it arranges                                          |                    |
+| `config`     | jsonb       | required                                                             | Sections, columns or lists in order, and which are hidden |                    |
+| `updated_at` | timestamptz |                                                                      | Last change                                               |                    |
+
+Also: `primary key (entity, kind)`.
+
+#### `drafts`
+
+Unfinished step-by-step forms, so closing the browser loses nothing.
+
+| Column       | Type        | Rule                                                                        | Meaning                                      | Standard or source |
+| ------------ | ----------- | --------------------------------------------------------------------------- | -------------------------------------------- | ------------------ |
+| `id`         | uuid        | key                                                                         | Internal ID                                  |                    |
+| `user_id`    | uuid        | required                                                                    | Whose it is                                  |                    |
+| `kind`       | text        | required, one of `quick_purchase`, `supplier`, `purchase_order`, `shipment` | Which form. A new product is its own draft   |                    |
+| `title`      | text        |                                                                             | Shown under Continue where you left off      |                    |
+| `step`       | int         | starts as `1`                                                               | Step to return to                            |                    |
+| `data`       | jsonb       |                                                                             | What was typed so far                        |                    |
+| `result_id`  | uuid        |                                                                             | The record it became. Empty while unfinished |                    |
+| `created_at` | timestamptz |                                                                             | When it was added                            |                    |
+| `updated_at` | timestamptz |                                                                             | Last change                                  |                    |
+
+### Website
+
+#### `publications`
+
+What customers see now, and every earlier version. Editing changes the draft; Publish Changes adds a version here.
+
+| Column         | Type        | Rule                               | Meaning                                                                       | Standard or source |
+| -------------- | ----------- | ---------------------------------- | ----------------------------------------------------------------------------- | ------------------ |
+| `id`           | uuid        | key                                | Internal ID                                                                   |                    |
+| `entity_type`  | text        | required, one of `product`, `site` | Product or website content                                                    |                    |
+| `entity_id`    | text        | required                           | Which one                                                                     |                    |
+| `version`      | int         | required, must be above 0          | 1, 2, 3                                                                       |                    |
+| `data`         | jsonb       | required                           | The public content at that moment. Never a cost, a supplier or a private file |                    |
+| `live`         | boolean     | starts as `true`                   | The one customers see. At most one                                            |                    |
+| `note`         | text        |                                    | Why, or which version was restored                                            |                    |
+| `published_by` | uuid        |                                    | Who                                                                           |                    |
+| `published_at` | timestamptz |                                    | When                                                                          |                    |
+
+Also: `unique (entity_type, entity_id, version)`.
+
+#### `site_content`
+
+The draft of every part of the website you manage: home sections, announcement, navigation, footer, About, FAQ and policies.
+
+| Column       | Type        | Rule                                                                               | Meaning                                           | Standard or source |
+| ------------ | ----------- | ---------------------------------------------------------------------------------- | ------------------------------------------------- | ------------------ |
+| `key`        | text        | key                                                                                | Part, such as `home`, `announcement` or `returns` |                    |
+| `kind`       | text        | required, one of `home`, `announcement`, `navigation`, `footer`, `filters`, `page` | What kind of part                                 |                    |
+| `title`      | text        |                                                                                    | Name in the Website Manager                       |                    |
+| `draft`      | jsonb       |                                                                                    | Your edits. Customers never see this              |                    |
+| `sort`       | int         | starts as `0`                                                                      | Order                                             |                    |
+| `updated_at` | timestamptz |                                                                                    | Last edit                                         |                    |
+
+#### `url_redirects`
+
+Keeps old links working when a web address changes.
+
+| Column       | Type        | Rule     | Meaning           | Standard or source |
+| ------------ | ----------- | -------- | ----------------- | ------------------ |
+| `old_path`   | text        | key      | Old address       |                    |
+| `new_path`   | text        | required | New address       | HTTP 308           |
+| `created_at` | timestamptz |          | When it was added |                    |
+
+### Selling
+
+#### `order_links`
+
+Private links that let a guest open one order. A guest who lost the link asks for a new one by email.
+
+| Column       | Type        | Rule                        | Meaning                        | Standard or source |
+| ------------ | ----------- | --------------------------- | ------------------------------ | ------------------ |
+| `id`         | uuid        | key                         | Internal ID                    |                    |
+| `order_id`   | uuid        | required, links to `orders` | Order                          |                    |
+| `token_hash` | text        | required, unique            | Only a hash is kept            |                    |
+| `expires_at` | timestamptz | required                    | After this the link is refused |                    |
+| `created_at` | timestamptz |                             | When it was added              |                    |
+
+#### `checkouts`
+
+One attempt to pay for a cart. It links the website, the payment provider and the order.
+
+| Column            | Type        | Rule                                                         | Meaning                                                                                                              | Standard or source |
+| ----------------- | ----------- | ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- | ------------------ |
+| `id`              | uuid        | key                                                          | Internal ID                                                                                                          |                    |
+| `status`          | text        | one of `open`, `paid`, `failed`, `expired`, starts as `open` | Result so far                                                                                                        |                    |
+| `provider`        | text        | required, one of `shopify`, `practice`                       | Who takes the payment                                                                                                |                    |
+| `external_id`     | text        |                                                              | Their number for this cart                                                                                           | Shopify Cart `id`  |
+| `idempotency_key` | text        | required, unique                                             | The same key twice does nothing, so a double click makes one checkout                                                |                    |
+| `lines`           | jsonb       | required                                                     | Variant, quantity and price at that moment                                                                           |                    |
+| `currency`        | text        | required                                                     | Currency                                                                                                             | ISO 4217           |
+| `subtotal_minor`  | bigint      | required, must be 0 or more                                  | Items total in cents                                                                                                 |                    |
+| `order_id`        | uuid        | unique, links to `orders`                                    | The order it became. At most one                                                                                     |                    |
+| `error`           | text        |                                                              | Why it failed                                                                                                        |                    |
+| `expires_at`      | timestamptz | required                                                     | After this the attempt closes and the customer starts again from the cart. A checkout holds no stock; the order does |                    |
+| `created_at`      | timestamptz |                                                              | When it was added                                                                                                    |                    |
+
+#### `order_payments`
+
+Every payment event of an order as the provider reports it. No card data.
+
+| Column         | Type        | Rule                                                                  | Meaning                                     | Standard or source                 |
+| -------------- | ----------- | --------------------------------------------------------------------- | ------------------------------------------- | ---------------------------------- |
+| `id`           | uuid        | key                                                                   | Internal ID                                 |                                    |
+| `order_id`     | uuid        | required, links to `orders`                                           | Order                                       |                                    |
+| `provider`     | text        | required                                                              | Shopify or practice                         | Shopify OrderTransaction `gateway` |
+| `external_id`  | text        | required                                                              | Their transaction number                    | Shopify `id`                       |
+| `kind`         | text        | required, one of `authorization`, `capture`, `sale`, `refund`, `void` | What happened                               | Shopify OrderTransactionKind       |
+| `status`       | text        | required, one of `pending`, `success`, `failure`, `error`             | Result                                      | Shopify OrderTransactionStatus     |
+| `currency`     | text        | required                                                              | Currency                                    | ISO 4217                           |
+| `amount_minor` | bigint      | required, must be 0 or more                                           | Amount in cents                             |                                    |
+| `method`       | text        |                                                                       | Card brand or wallet, never the card number |                                    |
+| `message`      | text        |                                                                       | Reason given for a failure                  |                                    |
+| `processed_at` | timestamptz | required                                                              | When                                        |                                    |
+
+Also: `unique (provider, external_id)`.
+
+### Assistant
+
+#### `assistant_conversations`
+
+One conversation with the assistant.
+
+| Column       | Type        | Rule     | Meaning                              | Standard or source |
+| ------------ | ----------- | -------- | ------------------------------------ | ------------------ |
+| `id`         | uuid        | key      | Internal ID                          |                    |
+| `user_id`    | uuid        | required | Whose it is. Nobody else can read it |                    |
+| `title`      | text        |          | First words of it                    |                    |
+| `created_at` | timestamptz |          | When it was added                    |                    |
+| `updated_at` | timestamptz |          | Last message                         |                    |
+
+#### `assistant_messages`
+
+What was said.
+
+| Column            | Type        | Rule                                         | Meaning                                      | Standard or source |
+| ----------------- | ----------- | -------------------------------------------- | -------------------------------------------- | ------------------ |
+| `id`              | uuid        | key                                          | Internal ID                                  |                    |
+| `conversation_id` | uuid        | required, links to `assistant_conversations` | Conversation                                 |                    |
+| `role`            | text        | required, one of `user`, `assistant`         | Who spoke                                    |                    |
+| `parts`           | jsonb       | starts as `[]`                               | Text and the fixed kinds of card it may show |                    |
+| `context`         | jsonb       |                                              | Page and record open at that moment          |                    |
+| `input_tokens`    | int         | starts as `0`                                | For the usage page                           |                    |
+| `output_tokens`   | int         | starts as `0`                                | For the usage page                           |                    |
+| `created_at`      | timestamptz |                                              | When it was added                            |                    |
+
+#### `assistant_actions`
+
+Every action the assistant proposed or ran.
+
+| Column            | Type        | Rule                                                                  | Meaning                                                                             | Standard or source |
+| ----------------- | ----------- | --------------------------------------------------------------------- | ----------------------------------------------------------------------------------- | ------------------ |
+| `id`              | uuid        | key                                                                   | Internal ID                                                                         |                    |
+| `conversation_id` | uuid        | links to `assistant_conversations`                                    | Conversation. Kept when the conversation is deleted                                 |                    |
+| `user_id`         | uuid        | required                                                              | Who                                                                                 |                    |
+| `action`          | text        | required                                                              | Name in the action list                                                             |                    |
+| `level`           | text        | required, one of `read`, `draft`, `change`, `high`                    | How much confirmation it needs                                                      |                    |
+| `input`           | jsonb       |                                                                       | The exact values shown for confirmation                                             |                    |
+| `fingerprint`     | text        |                                                                       | Of the values and the record version. If either changed, it must be confirmed again |                    |
+| `status`          | text        | required, one of `proposed`, `running`, `done`, `failed`, `cancelled` | State. It leaves `proposed` once, so it cannot run twice                            |                    |
+| `entity_type`     | text        |                                                                       | Record it touched                                                                   |                    |
+| `entity_id`       | text        |                                                                       | Record it touched                                                                   |                    |
+| `error_category`  | text        |                                                                       | Kind of failure                                                                     |                    |
+| `created_at`      | timestamptz |                                                                       | When it was added                                                                   |                    |
+| `confirmed_at`    | timestamptz |                                                                       | When you confirmed                                                                  |                    |
+| `finished_at`     | timestamptz |                                                                       | End                                                                                 |                    |
+
 ### Buying
 
 #### `payment_terms`
@@ -590,94 +841,6 @@ A problem raised with a supplier: damaged, missing or wrong goods.
 | `created_by`           | uuid        |                                                                         | Who raised it                                                              |                       |
 | `closed_at`            | timestamptz |                                                                         | When it ended                                                              |                       |
 | `created_at`           | timestamptz |                                                                         | When it was added                                                          |                       |
-
-### Selling
-
-#### `checkouts`
-
-One attempt to pay for a cart. It links the website, the payment provider and the order.
-
-| Column            | Type        | Rule                                                         | Meaning                                                                                                              | Standard or source |
-| ----------------- | ----------- | ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- | ------------------ |
-| `id`              | uuid        | key                                                          | Internal ID                                                                                                          |                    |
-| `status`          | text        | one of `open`, `paid`, `failed`, `expired`, starts as `open` | Result so far                                                                                                        |                    |
-| `provider`        | text        | required, one of `shopify`, `practice`                       | Who takes the payment                                                                                                |                    |
-| `external_id`     | text        |                                                              | Their number for this cart                                                                                           | Shopify Cart `id`  |
-| `idempotency_key` | text        | required, unique                                             | The same key twice does nothing, so a double click makes one checkout                                                |                    |
-| `lines`           | jsonb       | required                                                     | Variant, quantity and price at that moment                                                                           |                    |
-| `currency`        | text        | required                                                     | Currency                                                                                                             | ISO 4217           |
-| `subtotal_minor`  | bigint      | required, must be 0 or more                                  | Items total in cents                                                                                                 |                    |
-| `order_id`        | uuid        | unique, links to `orders`                                    | The order it became. At most one                                                                                     |                    |
-| `error`           | text        |                                                              | Why it failed                                                                                                        |                    |
-| `expires_at`      | timestamptz | required                                                     | After this the attempt closes and the customer starts again from the cart. A checkout holds no stock; the order does |                    |
-| `created_at`      | timestamptz |                                                              | When it was added                                                                                                    |                    |
-
-#### `order_payments`
-
-Every payment event of an order as the provider reports it. No card data.
-
-| Column         | Type        | Rule                                                                  | Meaning                                     | Standard or source                 |
-| -------------- | ----------- | --------------------------------------------------------------------- | ------------------------------------------- | ---------------------------------- |
-| `id`           | uuid        | key                                                                   | Internal ID                                 |                                    |
-| `order_id`     | uuid        | required, links to `orders`                                           | Order                                       |                                    |
-| `provider`     | text        | required                                                              | Shopify or practice                         | Shopify OrderTransaction `gateway` |
-| `external_id`  | text        | required                                                              | Their transaction number                    | Shopify `id`                       |
-| `kind`         | text        | required, one of `authorization`, `capture`, `sale`, `refund`, `void` | What happened                               | Shopify OrderTransactionKind       |
-| `status`       | text        | required, one of `pending`, `success`, `failure`, `error`             | Result                                      | Shopify OrderTransactionStatus     |
-| `currency`     | text        | required                                                              | Currency                                    | ISO 4217                           |
-| `amount_minor` | bigint      | required, must be 0 or more                                           | Amount in cents                             |                                    |
-| `method`       | text        |                                                                       | Card brand or wallet, never the card number |                                    |
-| `message`      | text        |                                                                       | Reason given for a failure                  |                                    |
-| `processed_at` | timestamptz | required                                                              | When                                        |                                    |
-
-Also: `unique (provider, external_id)`.
-
-### Website
-
-#### `site_pages`
-
-About, FAQ, contact and policy pages.
-
-| Column        | Type        | Rule                                          | Meaning                        | Standard or source |
-| ------------- | ----------- | --------------------------------------------- | ------------------------------ | ------------------ |
-| `id`          | uuid        | key                                           | Internal ID                    |                    |
-| `slug`        | text        | required, unique                              | Web address, such as `returns` |                    |
-| `title`       | text        | required                                      | Title                          |                    |
-| `body`        | text        |                                               | Text, with simple formatting   |                    |
-| `status`      | text        | one of `draft`, `approved`, starts as `draft` | Only approved text is public   |                    |
-| `approved_by` | uuid        |                                               | Who approved it                |                    |
-| `approved_at` | timestamptz |                                               | When                           |                    |
-| `updated_at`  | timestamptz |                                               | Last change                    |                    |
-
-#### `site_blocks`
-
-The parts of the home page, in order.
-
-| Column              | Type        | Rule                                                                  | Meaning                           | Standard or source |
-| ------------------- | ----------- | --------------------------------------------------------------------- | --------------------------------- | ------------------ |
-| `id`                | uuid        | key                                                                   | Internal ID                       |                    |
-| `kind`              | text        | required, one of `hero`, `banner`, `categories`, `collection`, `text` | What kind of part                 |                    |
-| `title`             | text        |                                                                       | Heading                           |                    |
-| `body`              | text        |                                                                       | Short text                        |                    |
-| `button_label`      | text        |                                                                       | Words on the button               |                    |
-| `link`              | text        |                                                                       | Where it goes. Only our own pages |                    |
-| `image_document_id` | uuid        | links to `documents`                                                  | Photo                             |                    |
-| `image_path`        | text        |                                                                       | Address of the public copy        |                    |
-| `collection_id`     | uuid        | links to `collections`                                                | Collection it shows               |                    |
-| `sort`              | int         | starts as `0`                                                         | Order                             |                    |
-| `visible_from`      | timestamptz |                                                                       | Start                             |                    |
-| `visible_to`        | timestamptz |                                                                       | End                               |                    |
-| `active`            | boolean     | starts as `true`                                                      | Shown                             |                    |
-
-#### `url_redirects`
-
-Keeps old links working when a web address changes.
-
-| Column       | Type        | Rule     | Meaning           | Standard or source |
-| ------------ | ----------- | -------- | ----------------- | ------------------ |
-| `old_path`   | text        | key      | Old address       |                    |
-| `new_path`   | text        | required | New address       | HTTP 308           |
-| `created_at` | timestamptz |          | When it was added |                    |
 
 ### Settings
 
@@ -769,33 +932,34 @@ Your company: name, address, currency and settings. One row.
 
 Products.
 
-| Column                | Type        | Rule                                                                                   | Meaning                                                                             | Standard or source                                  |
-| --------------------- | ----------- | -------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- | --------------------------------------------------- |
-| `category_id`         | uuid        | links to `categories`                                                                  | Category. The old text field stays and is filled from it, so the API does not break | Zoho `category_id`; GS1 product category            |
-| `slug`                | text        | unique                                                                                 | Web address                                                                         | Shopify `handle`                                    |
-| `display_name`        | text        |                                                                                        | Name on the website, if different                                                   | GS1 product description                             |
-| `short_description`   | text        |                                                                                        | One or two lines for lists                                                          |                                                     |
-| `attributes`          | jsonb       |                                                                                        | Details shared by all variants: fabric, occasion, fiber content                     | Google `material`, `pattern`, `gender`, `age_group` |
-| `care_instructions`   | text        |                                                                                        | How to wash or keep it                                                              | FTC care labeling                                   |
-| `tags`                | text[]      |                                                                                        | Free words for your own use                                                         | Shopify `tags`                                      |
-| `search_keywords`     | text[]      |                                                                                        | Extra words customers may type                                                      |                                                     |
-| `unit`                | text        | starts as `piece`                                                                      | Sold by: piece, pair, set                                                           | Zoho `unit`; UN/ECE Rec. 20                         |
-| `length_mm`           | int         | starts as `0`                                                                          | Packed length                                                                       |                                                     |
-| `width_mm`            | int         | starts as `0`                                                                          | Packed width                                                                        |                                                     |
-| `height_mm`           | int         | starts as `0`                                                                          | Packed height                                                                       |                                                     |
-| `video_url`           | text        |                                                                                        | Product video link                                                                  |                                                     |
-| `web_status`          | text        | one of `draft`, `in_review`, `approved`, `published`, `unpublished`, starts as `draft` | Website state. Archived stays in the existing `status`                              | Shopify product `status` and publication            |
-| `publish_at`          | timestamptz |                                                                                        | Planned publishing time                                                             | Shopify `publishDate`                               |
-| `published_at`        | timestamptz |                                                                                        | First published. Drives New Arrivals                                                |                                                     |
-| `approved_by`         | uuid        |                                                                                        | Who approved it                                                                     |                                                     |
-| `approved_at`         | timestamptz |                                                                                        | When                                                                                |                                                     |
-| `featured`            | boolean     | starts as `false`                                                                      | Shown first                                                                         |                                                     |
-| `badge`               | text        |                                                                                        | Short label, such as "Festive"                                                      |                                                     |
-| `web_sort`            | int         | starts as `0`                                                                          | Order on the website                                                                |                                                     |
-| `meta_title`          | text        |                                                                                        | Title for search engines                                                            | Shopify `seo.title`                                 |
-| `meta_description`    | text        |                                                                                        | Text for search engines                                                             | Shopify `seo.description`                           |
-| `sold_out`            | text        | one of `default`, `show`, `hide`, starts as `default`                                  | Keep it visible as Sold out, hide it, or follow Settings                            |                                                     |
-| `default_supplier_id` | uuid        | links to `suppliers`                                                                   | Preferred supplier for reordering                                                   | Zoho `vendor_id`                                    |
+| Column                | Type        | Rule                                                                      | Meaning                                                                             | Standard or source                                  |
+| --------------------- | ----------- | ------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- | --------------------------------------------------- |
+| `category_id`         | uuid        | links to `categories`                                                     | Category. The old text field stays and is filled from it, so the API does not break | Zoho `category_id`; GS1 product category            |
+| `slug`                | text        | unique                                                                    | Web address                                                                         | Shopify `handle`                                    |
+| `display_name`        | text        |                                                                           | Name on the website, if different                                                   | GS1 product description                             |
+| `short_description`   | text        |                                                                           | One or two lines for lists                                                          |                                                     |
+| `details`             | jsonb       |                                                                           | Answers to the configured fields: fabric, occasion, fiber content                   | Google `material`, `pattern`, `gender`, `age_group` |
+| `care_instructions`   | text        |                                                                           | How to wash or keep it                                                              | FTC care labeling                                   |
+| `tags`                | text[]      |                                                                           | Free words for your own use                                                         | Shopify `tags`                                      |
+| `search_keywords`     | text[]      |                                                                           | Extra words customers may type                                                      |                                                     |
+| `unit`                | text        | starts as `piece`                                                         | Sold by: piece, pair, set                                                           | Zoho `unit`; UN/ECE Rec. 20                         |
+| `length_mm`           | int         | starts as `0`                                                             | Packed length                                                                       |                                                     |
+| `width_mm`            | int         | starts as `0`                                                             | Packed width                                                                        |                                                     |
+| `height_mm`           | int         | starts as `0`                                                             | Packed height                                                                       |                                                     |
+| `video_url`           | text        |                                                                           | Product video link                                                                  |                                                     |
+| `web_status`          | text        | one of `draft`, `approved`, `published`, `unpublished`, starts as `draft` | Website state. Archived stays in the existing `status`                              | Shopify product `status` and publication            |
+| `site_mode`           | text        | one of `sell`, `coming_soon`, starts as `sell`                            | Sell it, or show it as Coming Soon because you chose that                           |                                                     |
+| `publish_at`          | timestamptz |                                                                           | Planned publishing time                                                             | Shopify `publishDate`                               |
+| `published_at`        | timestamptz |                                                                           | First published. Drives New Arrivals                                                |                                                     |
+| `approved_by`         | uuid        |                                                                           | Who approved it                                                                     |                                                     |
+| `approved_at`         | timestamptz |                                                                           | When                                                                                |                                                     |
+| `featured`            | boolean     | starts as `false`                                                         | Shown first                                                                         |                                                     |
+| `badge`               | text        |                                                                           | Short label, such as "Festive"                                                      |                                                     |
+| `web_sort`            | int         | starts as `0`                                                             | Order on the website                                                                |                                                     |
+| `meta_title`          | text        |                                                                           | Title for search engines                                                            | Shopify `seo.title`                                 |
+| `meta_description`    | text        |                                                                           | Text for search engines                                                             | Shopify `seo.description`                           |
+| `sold_out`            | text        | one of `default`, `show`, `hide`, starts as `default`                     | Keep it visible as Sold out, hide it, or follow Settings                            |                                                     |
+| `default_supplier_id` | uuid        | links to `suppliers`                                                      | Preferred supplier for reordering                                                   | Zoho `vendor_id`                                    |
 
 #### `variants`
 
@@ -822,23 +986,41 @@ Every selling price and the cost behind it.
 
 Purchase orders.
 
-| Column      | Type   | Rule                                                       | Meaning                                                                         | Standard or source                 |
-| ----------- | ------ | ---------------------------------------------------------- | ------------------------------------------------------------------------------- | ---------------------------------- |
-| `kind`      | text   | one of `order`, `direct`, `replacement`, starts as `order` | A normal order, a quick purchase in a shop, or free goods that settle a dispute |                                    |
-| `tax_minor` | bigint | starts as `0`, must be 0 or more                           | Tax on the bill, such as GST. Added to the cost of the goods                    |                                    |
-| `incoterm`  | text   |                                                            | Who pays freight and insurance. It warns when freight could be counted twice    | Incoterms 2020: EXW, FOB, CIF, DDP |
+| Column                  | Type   | Rule                                                       | Meaning                                                                              | Standard or source                 |
+| ----------------------- | ------ | ---------------------------------------------------------- | ------------------------------------------------------------------------------------ | ---------------------------------- |
+| `kind`                  | text   | one of `order`, `direct`, `replacement`, starts as `order` | A normal order, a quick purchase in a shop, or free goods that settle a dispute      |                                    |
+| `tax_cost_minor`        | bigint | starts as `0`, must be 0 or more                           | Tax on the bill that you cannot claim back. It becomes part of the cost of the goods |                                    |
+| `tax_recoverable_minor` | bigint | starts as `0`, must be 0 or more                           | Tax you can claim back, such as some GST. Kept out of the cost                       |                                    |
+| `details`               | jsonb  |                                                            | Answers to the configured fields                                                     |                                    |
+| `incoterm`              | text   |                                                            | Who pays freight and insurance. It warns when freight could be counted twice         | Incoterms 2020: EXW, FOB, CIF, DDP |
 
 #### `orders`
 
 Customer orders from every channel.
 
-| Column                | Type        | Rule   | Meaning                                                              | Standard or source     |
-| --------------------- | ----------- | ------ | -------------------------------------------------------------------- | ---------------------- |
-| `billing_address`     | jsonb       |        | Billing address, when the provider gives one                         |                        |
-| `shipping_method`     | text        |        | Shipping option the customer chose                                   | Zoho `delivery_method` |
-| `tracking_token_hash` | text        | unique | Lets a guest open the order from a private link. Only a hash is kept |                        |
-| `cancel_requested_at` | timestamptz |        | The customer asked to cancel                                         |                        |
-| `cancel_reason`       | text        |        | Why                                                                  |                        |
+| Column                | Type        | Rule | Meaning                                      | Standard or source     |
+| --------------------- | ----------- | ---- | -------------------------------------------- | ---------------------- |
+| `billing_address`     | jsonb       |      | Billing address, when the provider gives one |                        |
+| `shipping_method`     | text        |      | Shipping option the customer chose           | Zoho `delivery_method` |
+| `cancel_requested_at` | timestamptz |      | The customer asked to cancel                 |                        |
+| `cancel_reason`       | text        |      | Why                                          |                        |
+
+#### `suppliers`
+
+Suppliers.
+
+| Column    | Type  | Rule | Meaning                          | Standard or source |
+| --------- | ----- | ---- | -------------------------------- | ------------------ |
+| `details` | jsonb |      | Answers to the configured fields |                    |
+
+#### `shipments`
+
+Shipments from suppliers.
+
+| Column       | Type  | Rule | Meaning                                                   | Standard or source |
+| ------------ | ----- | ---- | --------------------------------------------------------- | ------------------ |
+| `details`    | jsonb |      | Answers to the configured fields                          |                    |
+| `carried_by` | text  |      | Person who carries the goods. Empty for a normal shipment |                    |
 
 #### `order_lines`
 

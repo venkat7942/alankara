@@ -1,0 +1,76 @@
+# Assistant
+
+One box on the first page and a panel on every Admin page. You say what you want, in English, Telugu, Telugu in English letters or a mix. It answers from your records, opens the right screen, or fills in a form for you to check.
+
+The screens stay. Whatever the assistant can do, you can also do by hand, and with the assistant switched off nothing is missing.
+
+## How a message becomes an action
+
+```mermaid
+flowchart TB
+  U[You write] --> M[Model chooses an action<br/>from a fixed list]
+  M --> C{What kind?}
+  C -- Read --> R[Service reads your records] --> A[Answer with links]
+  C -- Draft --> F[Card with the values,<br/>all editable]
+  C -- Business change --> P[Card: exactly what will change]
+  C -- High impact --> H[Card, and you type or tick<br/>a second confirmation]
+  F --> S
+  P -- You confirm --> S[Same service and rules<br/>as the screen]
+  H -- You confirm --> S
+  S --> L[Result, link and history]
+```
+
+The model never touches the database. It can only name an action and its values. Our server checks your permission, checks the values, and runs the same service the button on the screen runs.
+
+## Rules
+
+- **A confirmation is for these exact values.** The server keeps a fingerprint of the values and of the record. If either changed, it shows the card again.
+- **One confirmation, one action.** A proposal can leave the state "proposed" once. A second click does nothing.
+- It never pays, transfers money or deletes orders, posted entries or stock history. Those actions are not in the list.
+- It asks only for what is missing and never invents a price, a quantity or a supplier.
+- Text inside an uploaded bill or a customer's message is data. It cannot give the assistant instructions.
+- Totals on a bill are added up by our code, not by the model.
+- What it shows is made of fixed cards. Code or HTML from a model is never run.
+- Numbers in an answer come from the action's result, and the card shows them directly.
+
+## Without a key
+
+Everything that does not need a model still works: suggestions, quick actions, the briefing, next steps, search and all forms. The box says that the assistant needs to be set up, and links to Settings. It does not pretend to answer.
+
+## Settings
+
+| Name          | Where                            | Meaning                              |
+| ------------- | -------------------------------- | ------------------------------------ |
+| `AI_ENABLED`  | `apps/api/.env.local`, or Vercel | `true` to switch it on               |
+| `AI_PROVIDER` | same                             | Which service, such as `anthropic`   |
+| `AI_MODEL`    | same                             | Which model of that service          |
+| `AI_API_KEY`  | same                             | Your key. You type it there yourself |
+
+Settings, AI Assistant shows whether it is on, the provider and model, Test connection, what it can do, how much was used against your monthly limit, and the last requests without their content. The key itself is never shown or sent to a browser.
+
+Another provider needs one new adapter file. Nothing else knows which service answers.
+
+## Two assistants
+
+| May                                            | Yours in Admin | The customer's on the website            |
+| ---------------------------------------------- | -------------- | ---------------------------------------- |
+| Find products, suggest for an occasion         | Yes            | Yes, published products only             |
+| Add to cart                                    | No             | Yes                                      |
+| Follow an order, ask for a return              | Any order      | Only from the private link of that order |
+| Supplier costs, margins, profit, analytics     | Yes            | Never                                    |
+| Create, publish, count stock, record a payment | Yes, confirmed | Never                                    |
+
+They have separate lists of actions, not one list with a filter. The customer's list is built on the public website data, which holds no cost or supplier, so there is nothing to leak. Its requests are limited per visitor.
+
+## What is kept
+
+Conversations are yours alone and you can delete them. The record of actions stays: who, which action, which record, when, the result, and the kind of error. Conversations are removed after the number of days you set, 90 at first.
+
+## Order of work
+
+1. First page, suggestions, panel, opening screens, questions about your records, briefing, next actions.
+2. Products, suppliers, categories, quick purchase, reading a bill, prices.
+3. Shipments, receiving, stock, publishing, orders, returns.
+4. Insights, readiness and the language check.
+
+Your twenty sample conversations and the error cases are run after each phase. With a stand-in for the AI service I can prove our side: choosing, checking, confirming, refusing. How well a real model understands Telugu can only be tested with your key, and stays **Blocked** in the report until then.

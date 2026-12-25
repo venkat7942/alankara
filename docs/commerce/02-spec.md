@@ -57,9 +57,8 @@ Purchase cost, full cost, regular price, sale price with dates, and lowest price
 ```mermaid
 stateDiagram-v2
   [*] --> Draft
-  Draft --> InReview: Send for review
-  InReview --> Draft: Needs changes
-  InReview --> Approved: Approve
+  Draft --> Approved: Approve
+  Approved --> Draft: Changed before publishing
   Approved --> Published: Publish, or on its date
   Published --> Unpublished: Unpublish
   Unpublished --> Published: Publish again
@@ -69,8 +68,10 @@ stateDiagram-v2
 ```
 
 - With one administrator, Review shows "Approve and publish" as one button. Both steps are written in the history.
-- Changing a price, photo or text of a published product updates the website. Old orders keep their old price and name.
-- **Your website comes first, Shopify second.** A product can be published before Shopify is connected. It is then shown without a buy button, with "Available soon". It can be bought once the payment side has it.
+- Editing a published product changes its draft only. The page says "Unpublished changes" and has **Publish Changes**, Preview and Discard. Every published version is kept and can be restored. Stock is the exception: it is always live. Old orders keep their old price and name.
+- **Four different words on the website and in Admin.** Published: customers can see it. Purchasable: they can also buy it. Coming Soon: you chose to show it without selling it. Sold Out: nothing is free to sell.
+- A product is purchasable only when it is published, has a valid price, has stock free to sell and its checkout works. With Shopify that means the product is in step with Shopify. If any of these fails the buy button is gone, and Admin says why.
+- Without a working checkout you can publish a product only as Coming Soon, and the review step says so.
 - A planned publishing time and the dates of a sale work to the minute on your website.
 - Shopify has its own status beside this one: Not connected, Pending, Successful, Failed, Retrying or Conflict. A failure there never hides behind a green tick here.
 
@@ -86,7 +87,7 @@ stateDiagram-v2
 | Web address valid and not used by another product             | Blocker                                  |
 | Import check cleared (a rule you already have)                | Blocker                                  |
 | Weight                                                        | Blocker, because shipping prices need it |
-| Shopify connected and in step                                 | Warning: shown, but not for sale yet     |
+| A working checkout, when you chose to sell it now             | Blocker. Choose Coming Soon, or connect  |
 | Words describing each photo                                   | Warning                                  |
 | Stock above zero                                              | Warning: shown as Sold out               |
 | Search engine title and text                                  | Info: filled from the name               |
@@ -100,9 +101,9 @@ stateDiagram-v2
 | Product                                                | Photos with zoom, options, quantity, stock, details, size chart when there is one, related products, Add to cart, Buy now |
 | Cart                                                   | Photo, options, quantity, line and total, checkout                                                                        |
 | Checkout and thank you                                 | See part 7                                                                                                                |
-| Track order                                            | Order number with email, or the private link from the thank-you page                                                      |
+| Track order                                            | A private link that expires. Lost it? Enter number and email, and a new link is sent to that email address                |
 | Wishlist                                               | Kept in the customer's own browser                                                                                        |
-| Contact, About, FAQ, Shipping, Returns, Privacy, Terms | Your approved text. Until you approve a policy it is not public, and its absence blocks go-live                           |
+| Contact, About, FAQ, Shipping, Returns, Privacy, Terms | Your published text. Until you publish a policy it is not public, and its absence blocks go-live                          |
 
 Newsletter sign-up and reviews are left out, because nothing real would stand behind them yet.
 
@@ -177,7 +178,7 @@ Quick actions, recommended next steps, continue where you left off, then today's
 
 ### 10. Buying
 
-- **Quick purchase.** Shop, Bill, Products, Check, Payment, Done. You upload the bill and type or paste the lines. Reading the bill automatically needs a paid service, so it is not included. Underneath it uses the same tables as a purchase order, so cost, bills and stock work the same. You see it as DP-00006, not as an order you never placed. Tax on the bill, such as GST, becomes part of the cost of the goods. Ask your accountant whether you can claim any of it back.
+- **Quick purchase.** Shop, Bill, Products, Check, Payment, Done. You upload the bill and type or paste the lines. With an AI key the bill is read for you and you correct the result; without one you type or paste the lines. Underneath it uses the same tables as a purchase order, so cost, bills and stock work the same. You see it as DP-00006, not as an order you never placed. Tax on the bill, such as GST, is split into what you can claim back and what you cannot. Only the second becomes part of the cost of the goods. Ask your accountant which is which.
 - **Goods you carry yourself.** The app makes a shipment marked "Carried by you", without tracking or airline papers. The import check stays, because goods in a suitcase are declared too.
 - **Payment schedule.** Parts with a share and a moment: confirmed, dispatched, delivered, checked or a date. They must add up to 100%. A credit note lowers what is left.
 - **Disputes.** Damaged or missing units suggest a dispute. It ends with a credit note, a replacement or a refusal. It is tied to the bill difference about the same units, so nothing is credited twice. If the bill is already paid, the credit waits for the next bill or is recorded as money returned. A replacement comes as a free order linked to the dispute, and its units take the cost you already paid.
@@ -197,6 +198,45 @@ A page in Reports. It runs the checks by area, keeps earlier results and compare
 
 A final report uses P0 to P3 and ends in GO LIVE, CONDITIONAL or NOT READY. It cannot say GO LIVE while real payment, email or Shopify is untested.
 
+### 13. Configurations
+
+Settings, Configurations. Choose Products, Suppliers, Purchases or Shipments, then:
+
+| You can                                                                                                          | It changes                                       |
+| ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| Add a field: label, help, kind, default, mandatory, show only when another field has some answer, order, section | The form, the record page and the review step    |
+| Add, reorder and deactivate the choices of a drop-down                                                           | Every form that uses it. Old records keep theirs |
+| Say which categories ask for a product field                                                                     | The product form of those categories             |
+| Show a field as a list column, on the product page, or as a website filter                                       | Admin list, website                              |
+| Order and hide form sections, list columns and related lists                                                     | Admin                                            |
+| Change the words and color of a status                                                                           | Everywhere the status is shown                   |
+
+You cannot switch off a check that protects money, stock or payments, or the built-in fields those checks need. The server refuses it. There is no workflow designer, task engine or access designer.
+
+Settings has these areas: General, Product Catalog, Field Configuration, Forms and Lists, Status Configuration, Purchasing, Inventory, Pricing, Website, Shipping, Returns, Documents, Numbering, Integrations, AI Assistant, Demo Data and Audit History.
+
+### 14. Steps, records and lists
+
+**Steps.** One stepper is used for new products, quick purchases, suppliers, purchase orders, shipments, receiving, inspection, pricing and publishing.
+
+- Every step name can be clicked. Its state is Not started, In progress, Completed, Needs attention, Blocked or Optional. A blocked step says why and offers the way out.
+- Buttons: Previous, Next, Save Draft, Save and Exit, Preview, Cancel. When you came from Review, also **Save and Return to Review**.
+- Moving between steps saves what you typed. It never publishes, posts, receives or pays. Refreshing the page brings everything back.
+- Changing a category keeps answers that no longer apply, marks them, and asks before removing them.
+- Review shows the current values with Edit beside each. **Fix now** opens the right step with the cursor in the right field.
+
+**Records.** Back to list, Previous, Next, Edit, Save, Save Draft, Save and Close, Save and New, Cancel, Duplicate, Preview, Attachments, History and More actions. Back returns to the same search, filter, order, page and place in the list. Previous and Next follow that list. A copy never carries over SKU, barcode, stock, orders, numbers from other systems or its published state.
+
+**Related lists.** Each shows its count. Its Add button opens a form with the parent already filled in.
+
+### 15. Website Manager
+
+Inventory, Website. Home banners and sections, announcement with dates, featured products and categories, collections, navigation, filters, About, Contact, FAQ, footer and policies. Each part has Edit, Add, Move up, Move down, Hide, Replace image, Preview for desktop, tablet and phone, Save Draft, Publish Changes and Restore an earlier version. Customers never see an unfinished edit.
+
+### 16. Assistant
+
+Its own document: [Assistant](07-ai-assistant.md).
+
 ## Rules for every screen
 
 - Works from 320 px wide, with the keyboard, and with a screen reader.
@@ -211,13 +251,15 @@ Each part can be used by itself when it is done.
 
 | Part                       | You can then                                                                                          |
 | -------------------------- | ----------------------------------------------------------------------------------------------------- |
-| 1. Catalog                 | Create a product with photos, options, stock and price, and publish it                                |
+| 0. Separate database       | Try anything on your computer without touching your real records                                      |
+| 1. Catalog                 | Set up fields, create a product step by step, review, preview and publish it                          |
 | 2. Website                 | See it on your website, search and filter                                                             |
 | 3. Buying it               | Buy it with the practice checkout, and get the order in Admin with its next steps through to delivery |
 | 4. What's next everywhere  | Be guided on every record and from the dashboard                                                      |
 | 5. Buying from India       | Quick purchase, add supplier, payment schedule, disputes                                              |
-| 6. Demo and readiness      | Fill a demo shop, run the scenarios, read the report                                                  |
-| 7. Real Shopify test store | Pay with Shopify's test cards. Needs your store                                                       |
+| 6. Assistant               | Ask and act from one box on every page. Customers get their own, limited helper                       |
+| 7. Demo and readiness      | Fill a demo shop, run the scenarios, read the report                                                  |
+| 8. Real Shopify test store | Pay with Shopify's test cards. Needs your store                                                       |
 
 Your main goal is reached after part 3.
 
@@ -233,7 +275,7 @@ A test counts as passed only after it ran in a real browser against a running ap
 | D. Fulfill it           | Shelf goes from 10 to 8 once, delivered, books entries written                                                                                    |
 | E. Things that go wrong | 11 of 10 units, unpublished product, stopped checkout, failed payment and retry, the same message twice, price change, last piece, cancel, return |
 
-Your 15 business scenarios run in part 6, with these totals checked:
+Your 15 business scenarios run in part 7, with these totals checked:
 
 | Scenario                        | Expected                                                 |
 | ------------------------------- | -------------------------------------------------------- |
@@ -244,4 +286,4 @@ Your 15 business scenarios run in part 6, with these totals checked:
 | 13. Payment schedule            | ₹75,000 paid, ₹90,000 payable after credit, ₹15,000 left |
 | 14. Filters                     | Each result compared with a direct count in the database |
 
-All of these run on a phone, tablet and desktop size. Real Shopify payment and tax, and real email, stay "blocked" in the report until part 7.
+All of these run on a phone, tablet and desktop size. Real Shopify payment and tax, and real email, stay "blocked" in the report until part 8. Your twenty screen tests, A to T, and your twenty assistant conversations are reported the same way: Passed, Failed, Blocked or Not tested.

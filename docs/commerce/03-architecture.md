@@ -116,8 +116,8 @@ Visitors are not signed in, so protection cannot depend on a screen hiding a fie
 - The public routes read special views that hold only published products and public fields. Cost, supplier, margin and notes are not in them.
 - They connect with a database role that can read those views and nothing else.
 - Requests are limited per visitor, and stock is shown as "Only 3 left" or "In stock", not as an exact large number.
-- Originals and invoices stay in the private storage. Publishing makes smaller public copies in a separate one. Unpublishing deletes them.
-- An order opens with a private link, or with its number and email together. Wrong pairs all give the same answer, and tries are limited.
+- Originals and invoices stay in the private storage. Publishing makes smaller public copies in a separate one. Unpublishing deletes the copies and keeps the originals.
+- An order opens only with a private link that expires. Entering a number and email never opens it: it sends a new link to the email on the order. The answer is the same whether or not they match, and tries are limited.
 
 Pages are kept ready for a short time so the website is fast. Publishing, a price change or a stock change refreshes them. The cart and checkout always read fresh data.
 
@@ -166,11 +166,41 @@ I will write this contract down and keep the code behind it. I will not build th
 
 History and stock movements cannot be deleted today, and that stays true in your real database. Only a database marked as demo gets a way to remove them, for one batch at a time.
 
-On your computer, `localhost` uses your real Supabase project at the moment. After the second project exists, the setup steps will point `localhost` at the demo one.
+**Your computer gets its own database first, before anything else is built.** `npm run dev` starts a private Postgres inside the project folder, with a local stand-in for sign-in and files. It never reads the address of your Supabase project. The API also refuses to start in development against a database that is not on your computer. Reaching the real one from your computer takes a different command, `npm run dev:hosted`, and nothing in this plan uses it. No second Supabase project is needed for development.
+
+## Drafts and published versions
+
+What you edit and what customers see are two different things.
+
+```mermaid
+flowchart LR
+  E[You edit] --> D[Draft<br/>products, site content]
+  D -- Preview, only you --> V[Preview]
+  D -- Publish Changes --> P[New version<br/>publications]
+  P --> W[Website]
+  S[Live stock] --> W
+  P -- Restore --> D
+```
+
+Publishing copies the public fields into a new row of `publications`. The website reads only the live row, plus live stock. So an unfinished edit cannot leak, every version is kept, and going back is one click. Restoring puts an old version into the draft; you still press Publish.
+
+Private originals stay when a product is unpublished. Only the public copies are removed.
+
+## Stock: who decides
+
+Alankara owns the count. Free to sell is what is on the shelf, minus units held by orders, minus safety stock.
+
+- Holding units locks the stock row, so two orders cannot take the same last piece.
+- On Shopify the last piece is decided by Shopify's own stock, which we set after every change. If both sides still sell it, the order arrives marked "Short of stock" and is never shipped or counted twice.
+- Messages from Shopify are checked, stored and handled once. If one is lost, the five-minute check reads recent orders, and a daily comparison corrects stock. Each difference is shown to you.
+
+## Configurable fields
+
+Fields, choices, layouts and status words are rows in tables, read by the forms, lists, website and reports. Answers are kept on the record itself, in one `details` column, and the server checks them against the field's definition. Built-in columns that rules depend on (price, stock, SKU, status) are not configurable fields and cannot be hidden or removed.
 
 ## What changes in the database
 
-21 new tables, 45 new columns and one more order channel. Nothing is removed or renamed, and existing records stay valid. One rule is relaxed: a supplier credit may exist after its bill is fully paid. The old category text is turned into category records. A few status steps are added: a supplier can be created as active, and a quick purchase can go from draft to accepted. See the [data dictionary](04-data-dictionary.md).
+28 new tables, 50 new columns and one more order channel. Nothing is removed or renamed, and existing records stay valid. One rule is relaxed: a supplier credit may exist after its bill is fully paid. The old category text is turned into category records. A few status steps are added: a supplier can be created as active, and a quick purchase can go from draft to accepted. See the [data dictionary](04-data-dictionary.md).
 
 Each part of the work brings its own migration file. I test it on a copy and ask before it goes to your real project.
 
@@ -180,5 +210,5 @@ Each part of the work brings its own migration file. I test it on a copy and ask
 | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Shopify and Alankara show different stock | Compare on each sync, show Conflict, never overwrite silently                                                                                                                                                                                                                                                                                                 |
 | Paid, but the message is late or lost     | Shopify is also asked for recent orders once a day, as today. The five-minute schedule in the README becomes part of the setup, because the daily job is too slow for a shop                                                                                                                                                                                  |
-| Free plan limits of Vercel and Supabase   | Small photos and ready-made pages. Free Supabase projects pause when unused, which suits a demo and not a live shop. Vercel's free plan is for personal use, so check its terms before you sell                                                                                                                                                               |
+| Free plan limits of Vercel and Supabase   | Small photos and ready-made pages. Free Supabase projects pause when unused, which suits a demo and not a live shop. Vercel's free plan does not allow commercial use, so plan for a paid one before you sell                                                                                                                                                 |
 | Wrong import or labeling claims           | Fiber content, origin and children's certificates have fields. [Children's products need a certificate filed electronically since July 8, 2026](https://www.foley.com/insights/publications/2026/05/cpsc-efiling-begins-july-2026importers-of-consumer-products-are-you-ready/). Ask your customs broker before importing, because I cannot give legal advice |

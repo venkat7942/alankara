@@ -42,6 +42,7 @@ flowchart TB
 4. Each screen shows one main button for the next step, until the order is delivered. The shelf then holds 8.
 5. Two people cannot buy the same last piece.
 6. You can fill a demo shop with one click, play through a week of business, and remove it again.
+7. You can type what you want on the first page, in English or Telugu, and get there.
 
 ## What I will not do
 
@@ -61,12 +62,12 @@ The later instruction wins.
 | ----------------- | ------------------------------------------- | ------------------------------ | --------------------------------------------------------------------------------------------- |
 | Tasks             | Create a task for every unresolved issue    | No task engine                 | No tasks. The dashboard counts real records, and an item disappears when the record is fixed  |
 | Roles             | Test ten roles                              | One administrator now          | One administrator. The existing role checks stay and stay tested                              |
-| Workflow settings | Settings for workflow states                | No workflow configuration      | No editable states                                                                            |
+| Workflow settings | Settings for workflow states                | No workflow configuration      | You can change a status's words and color, not its rules                                      |
 | Customer login    | Registered customer checkout, account pages | Do not require registration    | Guest only. Accounts later                                                                    |
 | Saree stock       | SAR-001 has 12 units                        | Test A starts with 10          | The test makes its own product, so both are true                                              |
 | Checkout          | Five steps on your site                     | Do not build a second checkout | Shopify's page does those steps for real sales. The practice checkout shows them on your site |
 
-**"Keep the settings for fields, choices, statuses and form layouts."** Those settings do not exist in Alankara today, so there is nothing to keep. I will build the useful part: categories decide which details a product form asks for, and you can edit the choices. I will not build a form or status designer.
+**Fields, choices, forms and lists.** They do not exist in Alankara today and will be built as Settings, Configurations. You decided this on December 25. A workflow or access designer stays out.
 
 I checked your sums. 100 units for ₹52,500 averages ₹525. 98 received is 95 good and 3 damaged, with 2 missing. After ₹75,000 paid and a ₹10,000 credit, ₹15,000 remains. The sample cart is $132.96. The category list has 33 subcategories. All are correct.
 
