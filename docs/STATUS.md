@@ -19,7 +19,7 @@ None. The one outside check: every Shopify request, variables included, is valid
 - Resend, for invitations and password emails. Until then, invitation links are shown on screen to copy
 - Shippo, for buying labels. Tracking numbers can be typed in without it
 - GitHub: the code is at `venkat7942/alankara` (24 December 2026, public by the owner's choice) and the checks run on every push. The steps to go online and test the whole flow are in `GO_LIVE.md`
-- Vercel: both projects exist with their root folders and public settings, for Production only: `alankara` (screens, https://alankara-app.vercel.app) and `alankara-api` (https://alankara-api.vercel.app). The three secrets of `alankara-api` are filled in. Still to do: the GitHub variable `DEPLOY_ENABLED` = `true` (the deploy steps were skipped on 25 December 2026 without it) and the first deployment. Nothing is deployed
+- Vercel: both projects exist with their root folders and public settings, for Production only: `alankara` (screens, https://alankara-app.vercel.app) and `alankara-api` (https://alankara-api.vercel.app). The three secrets of `alankara-api` are filled in. Both went online on 25 December 2026 from `main`. The live checks passed: health, sign-in page, home page on a computer and a phone, orders refused without a key, forged Shopify messages refused. Nobody has signed in on the live copy as part of these checks
 
 - The assistant: a key in `AI_API_KEY` with `AI_ENABLED=true`. The model it uses by default needs an account that allows 30 days of data retention (`commerce/07-ai-assistant.md`). Without a key its suggestions still work
 - Real product photos, and the text for shipping, returns, privacy and terms

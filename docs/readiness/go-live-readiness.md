@@ -13,7 +13,7 @@ Readiness % is passed checks divided by all checks. Blocked and untested checks 
 
 | Module                   | Total checks | Passed | Failed | Blocked | Not tested | Readiness % | Open defects |
 | ------------------------ | ------------ | ------ | ------ | ------- | ---------- | ----------- | ------------ |
-| 1. Admin Portal          | 149          | 145    | 0      | 3       | 1          | 97.3%       | 0            |
+| 1. Admin Portal          | 149          | 146    | 0      | 2       | 1          | 98.0%       | 0            |
 | 2. Product Management    | 47           | 45     | 0      | 1       | 1          | 95.7%       | 2            |
 | 3. Customer Website      | 17           | 14     | 0      | 3       | 0          | 82.4%       | 0            |
 | 4. Search and Filter     | 26           | 26     | 0      | 0       | 0          | 100.0%      | 0            |
@@ -27,7 +27,7 @@ Readiness % is passed checks divided by all checks. Blocked and untested checks 
 | 12. Finance              | 29           | 26     | 0      | 2       | 1          | 89.7%       | 2            |
 | 13. Mobile               | 11           | 9      | 0      | 0       | 2          | 81.8%       | 0            |
 | 14. Security             | 60           | 57     | 0      | 0       | 3          | 95.0%       | 0            |
-| **15. Overall**          | 500          | 470    | 0      | 22      | 8          | 94.0%       | 5            |
+| **15. Overall**          | 500          | 471    | 0      | 21      | 8          | 94.2%       | 5            |
 
 A high percentage does not mean "open". It counts checks and does not weigh them. The blocked ones below are few and decide everything.
 
@@ -37,7 +37,6 @@ The defects are in the [defect register](defect-register.md), every single check
 
 | Module                | Check                                                            | Result     |
 | --------------------- | ---------------------------------------------------------------- | ---------- |
-| Admin Portal          | The deployed copy on Vercel answers                              | Blocked    |
 | Admin Portal          | Sign-in with the real sign-in service                            | Not tested |
 | Admin Portal          | The real AI model understands requests                           | Blocked    |
 | Admin Portal          | The real AI model reads a photo of a bill                        | Blocked    |
@@ -99,18 +98,18 @@ The defects are in the [defect register](defect-register.md), every single check
 
 ## What opens the shop, in order
 
-| #   | What                                                                                                                                                         | Who                 | Opens                             |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------- | --------------------------------- |
-| 1   | Done on December 25, 2026: the five database files are on the hosted database                                                                                | You said yes        | Everything on the hosted database |
-| 2   | `VERCEL_TOKEN` in GitHub, so the apps can go online. Vercel's free plan is for non-commercial use, so selling needs a paid plan or another host              | You                 | The website's address             |
-| 3   | Sign-up off and passwords of 10 letters in the Supabase settings                                                                                             | You                 | Real sign-in                      |
-| 4   | A Shopify development store with the app from [SHOPIFY.md](../SHOPIFY.md) and the Headless channel                                                           | You. It is free     | Payment, orders, refunds, stock   |
-| 5   | The Shopify checks: product and price in step, redirect, shipping and tax, test payment, one order from one message, stock held, cancel and refund, tracking | Me, with your store | The decision to open              |
-| 6   | Resend for email                                                                                                                                             | You                 | Invitations and customer emails   |
-| 7   | Real photos, and your shipping, return, privacy and terms text with the days for a return                                                                    | You                 | The website's content             |
-| 8   | Your key for the assistant, if you want free questions                                                                                                       | You                 | Assistant                         |
-| 9   | The Druthion Books contract, and an accountant who checks one full month                                                                                     | You                 | Books                             |
-| 10  | A paid Shopify plan                                                                                                                                          | You                 | Real payments                     |
+| #   | What                                                                                                                                                                           | Who                 | Opens                             |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------- | --------------------------------- |
+| 1   | Done on December 25, 2026: the five database files are on the hosted database                                                                                                  | You said yes        | Everything on the hosted database |
+| 2   | Done on December 25, 2026: both apps are online at https://alankara-app.vercel.app. Vercel's free plan is for non-commercial use, so selling needs a paid plan or another host | You, before selling | A shop that may sell              |
+| 3   | Sign-up off and passwords of 10 letters in the Supabase settings                                                                                                               | You                 | Real sign-in                      |
+| 4   | A Shopify development store with the app from [SHOPIFY.md](../SHOPIFY.md) and the Headless channel                                                                             | You. It is free     | Payment, orders, refunds, stock   |
+| 5   | The Shopify checks: product and price in step, redirect, shipping and tax, test payment, one order from one message, stock held, cancel and refund, tracking                   | Me, with your store | The decision to open              |
+| 6   | Resend for email                                                                                                                                                               | You                 | Invitations and customer emails   |
+| 7   | Real photos, and your shipping, return, privacy and terms text with the days for a return                                                                                      | You                 | The website's content             |
+| 8   | Your key for the assistant, if you want free questions                                                                                                                         | You                 | Assistant                         |
+| 9   | The Druthion Books contract, and an accountant who checks one full month                                                                                                       | You                 | Books                             |
+| 10  | A paid Shopify plan                                                                                                                                                            | You                 | Real payments                     |
 
 ## Database changes and the way back
 
@@ -140,4 +139,4 @@ This was tried on December 25, 2026 on two databases that the app of today had f
 
 ## Recommendation
 
-**NOT READY** for customers. Next step: the development store. It is free, and it turns 12 of the 22 blocked checks into real answers.
+**NOT READY** for customers. Next step: the development store. It is free, and it turns 12 of the 21 blocked checks into real answers.
