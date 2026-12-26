@@ -35,7 +35,32 @@ The model never touches the database. It can only name an action and its values.
 
 ## Without a key
 
-Everything that does not need a model still works: suggestions, quick actions, the briefing, next steps, search and all forms. The box says that the assistant needs to be set up, and links to Settings. It does not pretend to answer.
+The assistant still does whole jobs, one question at a time. The same happens when the monthly limit is used up.
+
+Write, for example, “Add Shop name as Havi” or “I purchased 20 sarees for INR 1500 each”. A small form opens in the conversation. It takes what the sentence already says, asks for the rest, and ends with the same card you confirm. Answer in its field, press one of its buttons, or write in the box below.
+
+| Job                     | Starts with, for example                |
+| ----------------------- | --------------------------------------- |
+| Record a purchase       | I purchased 20 sarees for INR 1500 each |
+| Add a supplier          | Add shop name as Havi                   |
+| Create a purchase order | Create a purchase order                 |
+| Add a shipment          | Add a shipment                          |
+| Update a shipment       | Add tracking information                |
+| Write down a payment    | Record an existing advance payment      |
+| Add a product           | Add product called Brass lamp           |
+| Add a category          | Create a category called Lamps          |
+| Correct stock           | Record damaged products                 |
+| Set a selling price     | Set a selling price                     |
+| Change the announcement | Update announcement                     |
+
+- **Skip** leaves out what is not needed. **Back** takes the last answer away. **Stop** ends the job.
+- Supplier, purchase, order and shipment are also kept as an unfinished form, so you can close the page and go on by hand.
+- A name that is only close to a known supplier or product is asked about. It is never assumed.
+- An amount without “each” is not taken as the price of one, because it could be the total. It asks.
+- Purchases are in rupees here. For another currency, use the full form.
+- Fixed rules recognise the job, in English. Other sentences get the list of jobs, never a guess. Free questions, Telugu and reading a photo of a bill need the AI service.
+
+The rules live in `apps/api/src/services/assistant/guided.ts`. They fill in the same actions as the model, so checks, permissions and cards are the same.
 
 ## Settings
 

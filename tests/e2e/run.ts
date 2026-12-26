@@ -16,6 +16,7 @@ import { buying } from "./buying";
 import { buttons } from "./buttons";
 import { catalog } from "./catalog";
 import { assistant } from "./assistant";
+import { guided } from "./guided";
 import { guiding } from "./guiding";
 import { interactions } from "./interactions";
 import { readiness } from "./readiness";
@@ -29,6 +30,9 @@ const PORT = 3210,
   // The practice shop.
   APP2 = `http://localhost:${PORT + 3}`,
   API2 = `http://localhost:${PORT + 4}`,
+  // The practice shop once more, without a key for the AI service.
+  APP3 = `http://localhost:${PORT + 5}`,
+  API3 = `http://localhost:${PORT + 6}`,
   OUT = "test-results";
 mkdirSync(OUT, { recursive: true });
 const [url, url2] = await Promise.all([freshDatabase("alankara_e2e"), freshDatabase("alankara_e2e_shop")]),
@@ -74,6 +78,7 @@ const ENV2 = {
   web: { ...ENV.web, API_URL: API2 },
   api: { ...noShopify, DATABASE_URL: url2, API_URL: API2, APP_URL: APP2 },
 };
+const ENV3 = { web: { ...ENV.web, API_URL: API3 }, api: { ...ENV2.api, API_URL: API3, APP_URL: APP3, AI_API_KEY: "" } };
 let log = "";
 const run = (env: typeof ENV, app: "web" | "api", ...args: string[]) => {
   const p = spawn(process.execPath, ["../../node_modules/next/dist/bin/next", ...args], {
@@ -99,8 +104,17 @@ const start = (env: typeof ENV, app: "web" | "api", port: number) => run(env, ap
     web: start(ENV, "web", PORT),
     api2: start(ENV2, "api", PORT + 4),
     web2: start(ENV2, "web", PORT + 3),
+    api3: start(ENV3, "api", PORT + 6),
+    web3: start(ENV3, "web", PORT + 5),
   };
-for (const address of [`${API}/api/v1/health`, `${APP}/login`, `${API2}/api/v1/health`, `${APP2}/login`])
+for (const address of [
+  `${API}/api/v1/health`,
+  `${APP}/login`,
+  `${API2}/api/v1/health`,
+  `${APP2}/login`,
+  `${API3}/api/v1/health`,
+  `${APP3}/login`,
+])
   for (let i = 0; i < 60; i++) {
     if (
       await fetch(address)
@@ -222,7 +236,26 @@ const shop = async () => {
     await sql2`insert into exchange_rates (currency, rate_date, usd_per_unit) values ('INR', '2026-01-01', 0.012)`;
     providers.users.set(email, { id: u!.id, email, password: "owner-password-1" });
     await login(p, email, "owner-password-1", APP2);
+    // Before anything is on sale and before a home page is published, the website still has a face.
+    await p.goto(APP2);
+    check("the empty website says so", await p.getByText(/first pieces are being added/).isVisible());
+    await p.screenshot({ path: `${OUT}/a-home-empty.png`, fullPage: true });
     await catalog(p, APP2, check);
+    await p.goto(APP2);
+    check("without a published home page the newest goods are shown", (await p.locator(".s-card").count()) > 0);
+    check(
+      "every picture of it loads",
+      await p.locator(".s-hero img, .s-story img").evaluateAll(async (all) => {
+        await Promise.all((all as HTMLImageElement[]).map((i) => ((i.loading = "eager"), i.decode())));
+        return all.length === 2;
+      }),
+    );
+    await p.screenshot({ path: `${OUT}/a-home-shop.png`, fullPage: true });
+    await p.setViewportSize({ width: 390, height: 844 });
+    const over = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    check("the home page fits a phone", over <= 0, over);
+    await p.screenshot({ path: `${OUT}/m-home-shop.png`, fullPage: true });
+    await p.setViewportSize({ width: 1280, height: 900 });
     await Promise.all([
       website(p, APP2, check),
       buying(await p.context().newPage(), APP2, check),
@@ -230,6 +263,11 @@ const shop = async () => {
     ]);
     await guiding(p, APP2, check);
     await assistant(p, APP2, check, (replies) => (providers.ai.script = replies));
+    // Its own window: a sign-in belongs to one address.
+    const g = await open(1280, 900);
+    await login(g, email, "owner-password-1", APP3);
+    await guided(g, APP3, check, (name) => g.screenshot({ path: `${OUT}/${name}.png` }));
+    await g.context().close();
     await interactions(p, APP2, check);
     await readiness(p, APP2, check);
     await buttons(p, APP2, check);

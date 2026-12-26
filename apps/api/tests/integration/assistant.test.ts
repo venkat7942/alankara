@@ -6,6 +6,7 @@ import { PAGES, promptOf, TOPICS } from "@alankara/shared/utilities/assistant";
 import { env } from "@/config/env";
 import { handle } from "@/middleware/handler";
 import { runJob } from "@/services/jobs";
+import { FLOWS, hear } from "@/services/assistant/guided";
 import { actionOf, ACTIONS } from "@/services/assistant/registry";
 import type { Reply } from "../support/ai";
 import { world, type World } from "../support/setup";
@@ -714,7 +715,6 @@ describe("settings, privacy and running without a service", () => {
       const t = await ask("How many sarees are nearly gone from stock?");
       expect(of(t, "notice")[0]!.text).toContain("needs an AI service");
       expect(of(t, "choices")[0]!.options.length).toBeGreaterThan(0);
-      expect(of(await ask("Add a new supplier"), "links")[0]!.links[0]!.href).toBe("/admin/suppliers/new");
       expect(of(await ask("Show low-stock products"), "table")).toHaveLength(1);
       const c = await chat(),
         file = await attach(c, "goods.csv", "text/csv", "name,quantity,price\nBrass bell,5,250\nBad line,,\n"),
@@ -790,6 +790,136 @@ describe("settings, privacy and running without a service", () => {
       expect(t.parts.length, p.text).toBeGreaterThan(0);
     }
     expect(w.providers.ai.asked).toHaveLength(0);
+  });
+});
+
+describe("step by step, without a model", () => {
+  let key: string | undefined;
+  beforeAll(() => {
+    key = env().AI_API_KEY;
+    Object.assign(env(), { AI_API_KEY: undefined });
+  });
+  afterAll(() => {
+    Object.assign(env(), { AI_API_KEY: key });
+  });
+  /** Says one thing after the other in one conversation and gives back the last answer. */
+  const talk = async (...said: string[]) => {
+    let t = await ask(said[0]!);
+    for (const s of said.slice(1)) t = await ask(s, [], { in: t.conversation });
+    return t;
+  };
+  const asked = (t: Told) => of(t, "ask").at(-1)!;
+
+  it("“Add Shop name as havi” takes the name, asks the rest, and adds the supplier once", async () => {
+    const first = await ask("Add Shop name as havi");
+    expect(asked(first)).toMatchObject({ title: "Add a supplier", known: [["Name", "havi"]], skip: "Skip" });
+    const id = asked(first).href!.split("=")[1]!;
+    expect((await w.sql`select kind, data from drafts where id = ${id}`)[0]).toMatchObject({
+      kind: "supplier",
+      data: { name: "havi" },
+    });
+    let t = first;
+    for (const s of ["Skip", "+91 98765 43210", "not an email"]) t = await ask(s, [], { in: first.conversation });
+    expect(asked(t)).toMatchObject({ problem: "That is not an email address.", input: "text" });
+    for (const s of ["Skip", "Dharmavaram", "Skip"]) t = await ask(s, [], { in: first.conversation });
+    const before = await count("suppliers"),
+      c = card(t);
+    expect(c.facts).toContainEqual(["Place", "Dharmavaram, IN"]);
+    expect(await count("suppliers")).toBe(before);
+    const [r] = await Promise.all([yes(c), yes(c)]);
+    expect(["done", "running"]).toContain(r.data.status);
+    expect(await count("suppliers")).toBe(before + 1);
+    expect((await w.sql`select result_id from drafts where id = ${id}`)[0]!.result_id).toBeTruthy();
+    expect(w.providers.ai.asked).toHaveLength(0);
+  });
+  it("“I purchased 20 sarees for INR 1500 each” becomes a recorded and paid purchase", async () => {
+    const first = await ask("I purchased 20 sarees for INR 1500 each");
+    expect(asked(first).text).toMatch(/Where did you buy it/);
+    const shop = await ask("Guided Silks", [], { in: first.conversation });
+    // What the sentence already said is not asked again.
+    expect(asked(shop)).toMatchObject({ text: "Is there another product?", input: "pick" });
+    expect(asked(shop).known).toEqual(
+      expect.arrayContaining([
+        ["Bought from", "Guided Silks (new)"],
+        ["How many", "20"],
+        ["Price of one", "1,500.00"],
+      ]),
+    );
+    let t = shop;
+    for (const s of ["maybe", "yes", "Brass bell guided", "5", "$20"]) t = await ask(s, [], { in: first.conversation });
+    expect(asked(t).problem).toContain("rupees");
+    for (const s of ["250", "No", "Yesterday", "GS-77", "No tax", "Yes"])
+      t = await ask(s, [], { in: first.conversation });
+    expect(asked(t).options).toEqual([{ label: "All of it, ₹31,250.00", say: "31250.00" }]);
+    for (const s of ["31250.00", "UPI", "UPI-998877", "No"]) t = await ask(s, [], { in: first.conversation });
+    const c = card(t);
+    expect(c).toMatchObject({ level: "high", action: "Record purchase" });
+    expect(c.facts).toContainEqual(["Total", "₹31,250.00"]);
+    expect((await yes(c)).data.status).toBe("done");
+    const lines = await w.sql`
+      select l.quantity, l.unit_cost_minor from po_lines l join purchase_orders p on p.id = l.purchase_order_id
+      join suppliers s on s.id = p.supplier_id where s.name = 'Guided Silks' order by l.quantity desc`;
+    expect(lines.map((l) => [l.quantity, Number(l.unit_cost_minor)])).toEqual([
+      [20, 150000],
+      [5, 25000],
+    ]);
+  });
+  it("Back takes an answer away, also in the form, and Stop ends the job", async () => {
+    const t = await talk("Add a new supplier", "Back Test", "Ravi", "Back");
+    expect(asked(t)).toMatchObject({ text: "Who do you talk to there?", known: [["Name", "Back Test"]] });
+    const id = asked(t).href!.split("=")[1]!;
+    expect((await w.sql`select data from drafts where id = ${id}`)[0]!.data).toMatchObject({ contact_name: "" });
+    const stopped = await ask("Stop", [], { in: t.conversation });
+    expect(of(stopped, "notice")[0]).toMatchObject({ href: `/admin/suppliers/new?draft=${id}` });
+    expect(of(await ask("Ravi", [], { in: t.conversation }), "ask")).toHaveLength(0);
+  });
+  it("a name that is only close to a known one is asked about, never assumed", async () => {
+    await boss("POST", "/suppliers", { name: "Close Match Silks" });
+    const t = await talk("I bought goods", "Close Match");
+    expect(asked(t).options.map((o) => o.say)).toEqual(["Close Match Silks", "New: Close Match"]);
+    const fresh = await ask("New: Close Match", [], { in: t.conversation });
+    expect(asked(fresh).known).toEqual([["Bought from", "Close Match (new)"]]);
+    const [d] = await w.sql`select data from drafts where id = ${asked(fresh).href!.split("=")[1]!}`;
+    expect(d!.data).toMatchObject({ supplier_id: "", shop: { name: "Close Match" } });
+  });
+  it("a question in between is answered, and the job goes on", async () => {
+    const t = await talk("Add a new product", "Show low-stock products");
+    expect(of(t, "table")).toHaveLength(1);
+    expect(asked(t).text).toBe("What is the product called?");
+  });
+  it("every job it offers starts with a question, for the people who may do it", async () => {
+    for (const f of FLOWS) {
+      expect(hear(f.offer)?.flow, f.offer).toBe(f.action);
+      expect(of(await ask(f.offer), "ask"), f.offer).toHaveLength(1);
+    }
+    const nobody = await ask("Add a new supplier", [], { who: { ...w.boss, roles: ["fulfillment"] } });
+    expect(of(nobody, "notice")[0]!.text).toBe("Your role does not include this.");
+  });
+  it("the other jobs end in a card", async () => {
+    const saree = await ready("Guided saree"),
+      sku = (await w.sql`select sku from variants where id = ${saree.green}`)[0]!.sku as string;
+    expect(card(await talk("Add product called Guided lamp", "Choose later", "$19.99", "Skip")).facts).toContainEqual([
+      "Price",
+      "$19.99",
+    ]);
+    expect(card(await talk("Create a category called Guided lamps", "No, a main category")).action).toBe(
+      "Add category",
+    );
+    expect(card(await talk("Set a selling price", sku, "49.50")).title).toBe("Set price");
+    expect(card(await talk("Update announcement", "New sarees are here", "Nowhere")).level).toBe("high");
+    expect(
+      card(
+        await talk("Create a purchase order", "Close Match Silks", sku, "10", "1500", "No", "Not known yet", "No note"),
+      ).action,
+    ).toBe("Create order");
+  });
+  it("questions and lists never start a job, and what is not understood says so", async () => {
+    for (const x of ["Show all suppliers", "Which shop is the best?", "How do I add a product?", "Tell me a joke"])
+      expect(hear(x), x).toBeNull();
+    const t = await ask("Tell me a joke");
+    expect(of(t, "notice")[0]!.text).toContain("needs an AI service");
+    expect(of(t, "choices").at(-1)!.options.length).toBe(FLOWS.length);
+    expect(of(await ask("Open purchase orders"), "links")[0]!.links[0]!.href).toBe("/admin/purchase-orders");
   });
 });
 

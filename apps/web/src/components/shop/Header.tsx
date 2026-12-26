@@ -25,9 +25,6 @@ export default function Header({ name, links }: { name: string; links: Go[] }) {
         <Link href="/" className="s-brand">
           {name}
         </Link>
-        <nav aria-label="Shop" className="s-nav">
-          {items}
-        </nav>
         <form action="/search" role="search" className="s-find">
           <input type="search" name="q" aria-label="Search products" placeholder="Search" />
         </form>
@@ -38,6 +35,9 @@ export default function Header({ name, links }: { name: string; links: Go[] }) {
           <Link href="/cart">
             <b>Cart{count ? ` (${count})` : ""}</b>
           </Link>
+        </nav>
+        <nav aria-label="Shop" className="s-nav">
+          {items}
         </nav>
       </div>
       <dialog ref={menu} className="s-drawer" aria-label="Menu">

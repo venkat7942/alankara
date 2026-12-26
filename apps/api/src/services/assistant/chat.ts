@@ -13,6 +13,7 @@ import { limit } from "@/services/checkout";
 import { business, requireRole, requireStaff } from "@/services/common";
 import { AppError, notFound, translate } from "@/utilities/errors";
 import { propose } from "./cards";
+import { again, begin, FLOWS, hear, reply, type Job, type Turned } from "./guided";
 import { Unclear, type Action, type Found, type Talk } from "./kit";
 import { actionOf, ACTIONS, mayUse } from "./registry";
 
@@ -144,7 +145,7 @@ export async function ask(actor: Actor, q: Question, signal: AbortSignal) {
     used: Usage = { input: 0, output: 0 },
     talk: Talk = { actor, conversation: c.id, signal, record: q.record ?? undefined, used };
   const before = await read(own(actor), async (tx) => ({
-    turns: (await store.lastMessages(tx, c.id, HISTORY)).flatMap((m) => m.turns as Turn[]),
+    said: await store.lastMessages(tx, c.id, HISTORY),
     cards: await base.list(
       tx,
       "assistant_actions",
@@ -156,7 +157,8 @@ export async function ask(actor: Actor, q: Question, signal: AbortSignal) {
     settings: (await business(tx)).settings,
     spent: await store.monthTokens(tx),
   }));
-  const context = [
+  const job = (before.said.at(-1)?.context as { job?: Job } | undefined)?.job,
+    context = [
       `Today is ${today()}. The person is ${actor.label}.`,
       q.page && `Open page: ${q.page}.`,
       q.record && `Open record: ${q.record.type} ${q.record.id}.`,
@@ -193,7 +195,8 @@ export async function ask(actor: Actor, q: Question, signal: AbortSignal) {
     let outcome: "answered" | "stopped" | "failed" | "refused" | "limit" = "answered",
       category = "",
       ran = 0,
-      writing = "";
+      writing = "",
+      open: Job | undefined;
     const show = (p: Part) => {
         parts.push(p);
         tell({ type: "part", part: p });
@@ -277,6 +280,40 @@ export async function ask(actor: Actor, q: Question, signal: AbortSignal) {
       if (r.failed) show({ kind: "notice", tone: "error", text: r.text });
       turns.push({ role: "assistant", said: [{ type: "text", text: `(${a.name} showed the person: ${r.text})` }] });
     };
+    /** The next question of a job, or its card when every question is answered. */
+    const guided = async (turned: Turned) => {
+      open = turned.job;
+      turned.parts.forEach(show);
+      const asks = turned.parts.flatMap((p) => (p.kind === "ask" ? [`${p.title}: ${p.text}`] : []));
+      if (asks.length) turns.push({ role: "assistant", said: [{ type: "text", text: asks.join(" ") }] });
+      if (!turned.ready) return;
+      await direct(turned.ready.action, turned.ready.input);
+      if (parts.at(-1)?.kind === "confirm")
+        show({
+          kind: "text",
+          text: "That is everything. Check the card, then press its button. Nothing is saved before that.",
+        });
+    };
+    /** Without a model: the open job goes on, a new one starts, or the choices are named. Nothing is guessed. */
+    const byRules = async () => {
+      if (job) return guided(await reply(talk, job, text));
+      const heard = files.length ? null : hear(text),
+        page = files.length ? undefined : pageOf(text);
+      if (heard) {
+        if (mayUse(actor, actionOf(heard.flow)!)) await guided(await begin(talk, heard));
+        else show({ kind: "notice", tone: "info", text: "Your role does not include this." });
+        return;
+      }
+      if (page) return direct(actionOf("open_page")!, { page });
+      if (/^(yes|ok|okay|confirm|do it|save|save it)[.!]?$/i.test(text) && before.cards[0]?.status === "proposed")
+        return show({
+          kind: "text",
+          text: `Press “${(before.cards[0].card as ConfirmCard).action}” on the card. Only that button makes the change.`,
+        });
+      return false;
+    };
+    const offers = () =>
+      FLOWS.filter((f) => mayUse(actor, actionOf(f.action)!)).map((f) => ({ label: f.title, say: f.offer }));
     try {
       tell({ type: "conversation", id: c.id, title });
       const known = !files.length ? promptOf(text) : undefined,
@@ -286,23 +323,26 @@ export async function ask(actor: Actor, q: Question, signal: AbortSignal) {
       if (plain) {
         if (mayUse(actor, plain)) await direct(plain, known.run![1]);
         else show({ kind: "notice", tone: "info", text: "Your role does not include this." });
+        // Something was looked up in the middle of a job. Its question comes back below the answer.
+        if (job) await guided(await again(talk, job));
       } else if (!connected.ai()) {
         category = "not_set_up";
         if (csv && mayUse(actor, reader)) await direct(reader, { file: csv.id });
-        else byHand(text, files.length > 0, known?.open, show);
+        else if ((await byRules()) === false) byHand(text, files.length > 0, known?.open, offers(), show);
       } else if (before.settings.assistantMonthlyTokens && before.spent >= before.settings.assistantMonthlyTokens) {
         outcome = "limit";
-        show({
-          kind: "notice",
-          tone: "info",
-          text: "The assistant has used up its limit for this month. Every page still works, and so do the suggestions.",
-          href: PAGES.assistant[1],
-          label: "Change the limit",
-        });
+        if ((await byRules()) === false)
+          show({
+            kind: "notice",
+            tone: "info",
+            text: "The assistant has used up its limit for this month. Every page still works, and so do the suggestions.",
+            href: PAGES.assistant[1],
+            label: "Change the limit",
+          });
       } else {
         const allowed = ACTIONS.filter((a) => mayUse(actor, a)),
           tools = allowed.map((a) => ({ name: a.name, about: a.about, schema: schemaOf(a) })),
-          history = fromFirstQuestion(before.turns);
+          history = fromFirstQuestion(before.said.flatMap((m) => m.turns as Turn[]));
         for (let round = 0; ; round++) {
           const answer = await ai().ask({
             system: SYSTEM_TEXT,
@@ -370,6 +410,7 @@ export async function ask(actor: Actor, q: Question, signal: AbortSignal) {
           role: "assistant",
           parts,
           turns: kept(turns, parts),
+          context: open ? { job: open } : {},
         });
       await base.insert(tx, "assistant_requests", {
         user_id: actor.userId,
@@ -424,8 +465,23 @@ function kept(turns: Turn[], parts: Part[]): Turn[] {
     });
   return whole;
 }
-/** Without an AI service nothing is guessed: it says so and offers the pages that do the same by hand. */
-function byHand(text: string, file: boolean, open: keyof typeof PAGES | undefined, show: (p: Part) => void) {
+/** “Open the product list”, “Go to orders”. */
+function pageOf(text: string) {
+  const said =
+      /^\s*(?:please\s+)?(?:open|go to|take me to)\s+(?:the\s+|my\s+)?(.+?)(?:\s+(?:page|screen|list))?[.!]?\s*$/i.exec(
+        text,
+      )?.[1],
+    plain = (v: string) => v.toLowerCase().replace(/s$/, "");
+  return said && (Object.keys(PAGES) as (keyof typeof PAGES)[]).find((k) => plain(PAGES[k][0]) === plain(said));
+}
+/** Nothing fits: it says so, and offers the jobs it can do and the pages that do the same by hand. */
+function byHand(
+  text: string,
+  file: boolean,
+  open: keyof typeof PAGES | undefined,
+  offers: { label: string; say: string }[],
+  show: (p: Part) => void,
+) {
   const close = similar(text),
     pages = [...new Set([...(open ? [open] : []), ...(file ? (["quick_purchase", "products"] as const) : [])])];
   show({
@@ -433,7 +489,7 @@ function byHand(text: string, file: boolean, open: keyof typeof PAGES | undefine
     tone: "info",
     text: file
       ? "Reading a PDF or a photo needs an AI service, and none is connected yet. Type it in, or attach a CSV file with name, quantity and price."
-      : "Understanding free text needs an AI service, and none is connected yet. The suggestions and every page work without it.",
+      : "I did not find a job in that. Understanding any sentence needs an AI service, and none is connected yet.",
     href: PAGES.assistant[1],
     label: "Set up the assistant",
   });
@@ -445,6 +501,8 @@ function byHand(text: string, file: boolean, open: keyof typeof PAGES | undefine
       text: "Did you mean one of these?",
       options: runs.map((p) => ({ label: p.text, say: p.text })),
     });
+  if (!open && offers.length)
+    show({ kind: "choices", text: "I can do these with you, one question at a time:", options: offers });
 }
 
 /** Settings, Assistant. Only an administrator or auditor sees what everyone together used. */

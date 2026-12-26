@@ -113,6 +113,14 @@ button.chip:disabled {
 .card th {
   padding-right: 0.8rem;
 }
+.asks {
+  border-color: var(--brinjal);
+}
+.asks .reply {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.6rem;
+}
 .warn {
   padding: 0.5rem 0.7rem 0.35rem;
   border-radius: 5px;

@@ -1,0 +1,30 @@
+name: Test copy
+# Puts the branch "test" on the test copy: its own database, its own two Vercel projects, the Shopify development store.
+# It never touches the live apps. They go online from main only, in ci.yml.
+on: { push: { branches: [test] }, workflow_dispatch: {} }
+permissions: { contents: read }
+concurrency: { group: test-copy }
+env:
+  VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+  VERCEL_ORG_ID: team_D8OEehvNk7tWkkwO2BuCNjn4
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: { name: test-copy, url: "https://alankara-test.vercel.app" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Deploy the API
+        run: npx --yes vercel@69 deploy --prod --yes --token="$VERCEL_TOKEN"
+        env: { VERCEL_PROJECT_ID: prj_ZWRD3qP6IL4RoMGcE8DahcSwg1sN }
+      - name: Deploy the screens
+        run: npx --yes vercel@69 deploy --prod --yes --token="$VERCEL_TOKEN"
+        env: { VERCEL_PROJECT_ID: prj_nS0q2hsttE7AqFirOitRh3aLJxzd }
+      - name: Both answer
+        run: |
+          for a in https://alankara-test-api.vercel.app/api/v1/health https://alankara-test.vercel.app/login; do
+            echo "$a: $(curl -s -o /dev/null -w '%{http_code}' --retry 5 --retry-all-errors "$a")"
+            curl -sf -o /dev/null "$a"
+          done

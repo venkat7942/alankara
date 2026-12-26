@@ -411,7 +411,7 @@ export default function Editor({
                         </>
                       )}
                     </div>
-                    {s.kind === "banner" && (
+                    {(s.kind === "banner" || s.kind === "text") && (
                       <Picture
                         value={s.image ?? ""}
                         change={(v) => section(i, { image: v })}

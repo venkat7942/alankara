@@ -4,7 +4,7 @@
 
 All ten phases in `REQUIREMENTS.md`, and on the branch `design-system` everything in `commerce/`: the customer website with cart and guest checkout, products in eight steps, quick purchase, payment schedules, disputes, next steps, the assistant, sample data and the readiness check. What is left out is under "Not built".
 
-Tested on Postgres 17 with the real database files on 25 December 2026: 286 automated tests and 183 browser checks passed. Shopify, Books, Resend, Shippo, Supabase Auth, Supabase Storage and the AI model were played by a local test server. The verdict, every check and the defects are in `readiness/`.
+Tested on Postgres 17 with the real database files on 26 December 2026: 294 automated tests and 192 browser checks passed. Shopify, Books, Resend, Shippo, Supabase Auth, Supabase Storage and the AI model were played by a local test server. The verdict, every check and the defects are in `readiness/`.
 
 The screens and the API are separate apps. The browser checks run them as two servers, with no secret and no database address given to the screens. Other systems can use the API with a key (`CONNECTING.md`); this was tested with our own requests, not with a real ServiceNow or any other outside system.
 
@@ -21,7 +21,7 @@ None. The one outside check: every Shopify request, variables included, is valid
 - GitHub: the code is at `venkat7942/alankara` (24 December 2026, public by the owner's choice) and the checks run on every push. The steps to go online and test the whole flow are in `GO_LIVE.md`
 - Vercel: both projects exist with their root folders and public settings, for Production only: `alankara` (screens, https://alankara-app.vercel.app) and `alankara-api` (https://alankara-api.vercel.app). The three secrets of `alankara-api` are filled in. Both went online on 25 December 2026 from `main`. The live checks passed: health, sign-in page, home page on a computer and a phone, orders refused without a key, forged Shopify messages refused. Nobody has signed in on the live copy as part of these checks
 
-- The assistant: a key in `AI_API_KEY` with `AI_ENABLED=true`. The model it uses by default needs an account that allows 30 days of data retention (`commerce/07-ai-assistant.md`). Without a key its suggestions still work
+- The assistant: a key in `AI_API_KEY` with `AI_ENABLED=true`. The model it uses by default needs an account that allows 30 days of data retention (`commerce/07-ai-assistant.md`). Without a key its suggestions still work, and it does eleven jobs by question and answer
 - Real product photos, and the text for shipping, returns, privacy and terms
 
 ## Waiting for external API contracts

@@ -7,6 +7,16 @@ import "./shop.css";
 
 /** The website around a page. The admin's previews use the same one. */
 export default function Frame({ shop: s, children }: { shop: Answer<"/site/shop">; children: ReactNode }) {
+  // Until a menu is published, it leads to what there is.
+  const mains = s.categories.filter((c) => !c.parent_id && c.products > 0),
+    links = s.navigation.length
+      ? s.navigation
+      : mains.length
+        ? [
+            { label: "Everything", link: "/shop" },
+            ...mains.slice(0, 6).map((c) => ({ label: c.name, link: `/shop/${c.slug}` })),
+          ]
+        : [];
   return (
     <div className="shop">
       <a href="#content" className="s-skip">
@@ -18,7 +28,7 @@ export default function Frame({ shop: s, children }: { shop: Answer<"/site/shop"
           {s.announcement.link ? <Link href={s.announcement.link}>{s.announcement.text}</Link> : s.announcement.text}
         </p>
       )}
-      <Header name={s.name} links={s.navigation} />
+      <Header name={s.name} links={links} />
       <main id="content">{children}</main>
       <footer className="s-foot">
         <Muggu dots={strip(48)} line={0.07} className="s-band" />

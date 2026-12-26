@@ -152,3 +152,28 @@ At the end give me a table: step, what you expected, what you saw, pass or fail.
 | F    |      |        |       |
 
 A failed step gets a fix with a test that fails without it, then the part is run again from its start.
+
+## 7. The test copy
+
+A second Alankara for trying Shopify without touching real records. It has its own free database, its own two Vercel projects and the Shopify development store. Everything in it is practice.
+
+| Part        | Where                                                                    |
+| ----------- | ------------------------------------------------------------------------ |
+| Screens     | https://alankara-test.vercel.app, Vercel project `alankara-test`         |
+| API         | https://alankara-test-api.vercel.app, Vercel project `alankara-test-api` |
+| Database    | Supabase project `alankara-test`, all eleven database files applied      |
+| Shopify     | Development store `alankara-test`                                        |
+| Goes online | On every push to the branch `test`, by `.github/workflows/test-copy.yml` |
+
+Fill in these secrets yourself, in Vercel, project `alankara-test-api`, Settings, Environment Variables. Choose Production only and mark each as Sensitive.
+
+| Name                       | Where to copy it from                                                                                                                                           |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SUPABASE_SECRET_KEY`      | Supabase, project `alankara-test`, Project Settings, API Keys, secret key                                                                                       |
+| `DATABASE_URL`             | Supabase, project `alankara-test`: reset the database password under Database, Settings, then Connect, Transaction pooler (port 6543), with that password in it |
+| `CRON_SECRET`              | Any 32 random letters and digits you make up. Not the one of the live copy                                                                                      |
+| `SHOPIFY_CLIENT_ID`        | Shopify Dev Dashboard, app `Alankara test`, Settings                                                                                                            |
+| `SHOPIFY_CLIENT_SECRET`    | The same page                                                                                                                                                   |
+| `SHOPIFY_STOREFRONT_TOKEN` | Shopify admin of `alankara-test`, Headless, `Alankara Test Headless`, Storefront API, Manage, private access token                                              |
+
+A new value counts after the next deployment: GitHub, Actions, Test copy, open the last run, Re-run all jobs.

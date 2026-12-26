@@ -95,6 +95,7 @@ const items = nullish(
         product: z.string().trim().min(1).max(200).describe("Id, SKU or name of a product, or the name of a new one."),
         quantity: nullish(z.number().int().min(1).max(1_000_000)),
         unit_price: nullish(money),
+        is_new: nullish(z.boolean()).describe("true only when the person says it is not one of the known products."),
       }),
     )
     .max(200),
@@ -152,10 +153,13 @@ const match = (all: Variant[], said: string) => {
     return nullFound(e);
   }
 };
-async function linesOf(t: Talk, list: { product: string; quantity?: number; unit_price?: number | string }[]) {
+async function linesOf(
+  t: Talk,
+  list: { product: string; quantity?: number; unit_price?: number | string; is_new?: boolean }[],
+) {
   const { variants } = await reads.options(t.actor);
   return list.map((l): Line => {
-    const v = match(variants, l.product);
+    const v = l.is_new ? null : match(variants, l.product);
     return {
       key: newKey(),
       variant_id: v?.id ?? null,
@@ -464,6 +468,9 @@ const forms: Action[] = [
       supplier: phrase().describe(
         "Name or id of the supplier or shop. A name that is not known is added as a new one.",
       ),
+      supplier_is_new: nullish(z.boolean()).describe(
+        "true only when the person says it is not one of the known suppliers.",
+      ),
       shop_phone: phrase(40),
       shop_place: phrase(100),
       items,
@@ -485,7 +492,7 @@ const forms: Action[] = [
       const { id, data } = await open(t, "quick_purchase", i.draft, blankQuick),
         d: Quick = { ...data };
       if (i.supplier) {
-        const s = await pickSupplier(t, i.supplier).catch(nullFound);
+        const s = i.supplier_is_new ? null : await pickSupplier(t, i.supplier).catch(nullFound);
         d.supplier_id = s?.id ?? "";
         d.shop = s ? { name: "", phone: "", place: "" } : { ...d.shop, name: i.supplier };
       }
