@@ -16,6 +16,8 @@
   --ring-move: #7a4a86;
   --ring-done: #4aa172;
   --ring-stop: #a00f33;
+  /* The round top of a photo on the website, like a lamp niche */
+  --arch: 50vw 50vw 0 0;
   --display: "Tiro Telugu", Georgia, serif;
   --body: "Anek Telugu Variable", system-ui, sans-serif;
 }

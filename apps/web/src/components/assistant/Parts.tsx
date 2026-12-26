@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
+import { useId, useState } from "react";
 import type { ConfirmCard, Part } from "@alankara/shared/dto/assistant";
 import { send } from "@/client/send";
 import ActionForm, { type Field } from "../ActionForm";
@@ -199,6 +199,86 @@ function Card({ card: c }: { card: ConfirmCard }) {
     </section>
   );
 }
+/** One question of a job, as a small form. An older one stays as the plain question it was. */
+function Ask({ part: p, live }: { part: Of<"ask">; live: boolean }) {
+  const { ask, busy } = useAssistant(),
+    id = useId();
+  if (!live) return <p>{p.text}</p>;
+  const tell = (label: string, say: string) => (
+    <button type="button" className="link" disabled={busy} onClick={() => ask(say)}>
+      {label}
+    </button>
+  );
+  return (
+    <form
+      className="card asks"
+      aria-label={p.title}
+      onSubmit={(e) => {
+        e.preventDefault();
+        const said = String(new FormData(e.currentTarget).get("answer") ?? "").trim();
+        if (said) ask(said);
+      }}
+    >
+      <h3>{p.title}</h3>
+      {p.known.length > 0 && <Facts items={p.known} />}
+      {p.problem && (
+        <p className="error" role="alert">
+          {p.problem}
+        </p>
+      )}
+      {p.input === "pick" ? (
+        <p className="strong" id={id}>
+          {p.text}
+        </p>
+      ) : (
+        <label className="strong" htmlFor={id}>
+          {p.text}
+        </label>
+      )}
+      {p.options.length > 0 && (
+        <div className="chips">
+          {p.options.map((o, i) => (
+            <button
+              key={o.say}
+              type="button"
+              className="chip"
+              disabled={busy}
+              data-answer={p.input === "pick" && !i ? "" : undefined}
+              aria-describedby={p.input === "pick" ? id : undefined}
+              onClick={() => ask(o.say)}
+            >
+              {o.label}
+            </button>
+          ))}
+        </div>
+      )}
+      {p.input !== "pick" && (
+        <div className="reply">
+          <input
+            id={id}
+            name="answer"
+            data-answer=""
+            type={p.input === "date" ? "date" : "text"}
+            inputMode={p.input === "number" ? "numeric" : p.input === "money" ? "decimal" : undefined}
+            maxLength={200}
+            autoComplete="off"
+            disabled={busy}
+            required
+          />
+          <button className="btn" disabled={busy}>
+            Next
+          </button>
+        </div>
+      )}
+      <div className="row">
+        {p.skip && tell(p.skip, p.skip)}
+        {p.back && tell("Back", "Back")}
+        {tell("Stop", "Stop")}
+        {p.href && <Go href={p.href}>Open the full form</Go>}
+      </div>
+    </form>
+  );
+}
 /** Every kind of thing a conversation can show. What is not in this list cannot be shown. */
 export default function PartView({ part: p, live }: { part: Part; live: boolean }) {
   const { ask, busy } = useAssistant();
@@ -269,6 +349,8 @@ export default function PartView({ part: p, live }: { part: Part; live: boolean 
           </p>
         </section>
       );
+    case "ask":
+      return <Ask part={p} live={live} />;
     case "confirm":
       return <Card card={p} />;
     case "notice":

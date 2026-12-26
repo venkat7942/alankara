@@ -25,8 +25,8 @@ export default async function AssistantSettings() {
             <span className="good">The AI service is set up.</span>
           ) : (
             <>
-              The AI service is not set up. Every page and all suggestions that read your records work without it. To
-              let the assistant understand your own words and read bills, add{" "}
+              The AI service is not set up. Every page, all suggestions and the jobs done by question and answer work
+              without it. To let the assistant understand any sentence and read bills, add{" "}
               {[!d.enabled && "AI_ENABLED=true", !d.has_key && "AI_API_KEY"].filter(Boolean).join(" and ")} to the
               environment of the API. Never type the key here or in a conversation.
             </>
@@ -50,7 +50,7 @@ export default async function AssistantSettings() {
             method="PUT"
             label="Limits"
             submit="Save limits"
-            intro="A token is about three quarters of an English word. When the monthly limit is reached, the suggestions still work."
+            intro="A token is about three quarters of an English word. One question can use several thousand. When the monthly limit is reached, the suggestions and the jobs done by question and answer still work."
             fields={[
               {
                 name: "settings.assistantMonthlyTokens",

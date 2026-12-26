@@ -241,6 +241,9 @@ export default function AssistantProvider({ roles, children }: { roles: Role[]; 
       }
       // A new conversation was started in the meantime, so this one no longer has a place on the screen.
       if (running.current !== control) return;
+      // The stored conversation takes the place of the live one first. An answer sent in between would be lost.
+      if (!control.signal.aborted && !trouble && id.current) await load(id.current);
+      if (running.current !== control) return;
       running.current = null;
       setBusy(false);
       setDoing("");
@@ -249,7 +252,14 @@ export default function AssistantProvider({ roles, children }: { roles: Role[]; 
         put((parts) => [...parts, { kind: "notice", tone: "error", text: trouble }]);
         // Nothing was answered, so the question goes back in the box.
         if (!ended && given === undefined) setText((t) => t || question);
-      } else if (id.current) await load(id.current);
+      } else if (id.current) {
+        // Once it is drawn, the next question is ready to be answered without a click. Words being written stay in place.
+        setTimeout(() => {
+          const now = document.activeElement;
+          if (!(now instanceof HTMLTextAreaElement && now.value))
+            document.querySelector<HTMLElement>("[data-answer]")?.focus({ preventScroll: true });
+        }, 60);
+      }
     }
     async function attach(all: File[]) {
       setProblem("");

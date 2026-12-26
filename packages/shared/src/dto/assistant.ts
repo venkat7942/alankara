@@ -50,6 +50,22 @@ export const part = z.discriminatedUnion("kind", [
     warnings: z.array(s),
     href: s,
   }),
+  /** One question of a job that is done step by step. The answer is sent as the person's next words. */
+  z.object({
+    kind: z.literal("ask"),
+    title: s,
+    known: z.array(pair),
+    text: s,
+    input: z.enum(["text", "number", "money", "date", "pick"]),
+    options: z.array(z.object({ label: s, say: s })),
+    /** The word on the button that leaves this question out. */
+    skip: s.nullable(),
+    back: b,
+    /** Why the last answer did not fit. */
+    problem: s,
+    /** The unfinished form that holds the same answers. */
+    href: s.optional(),
+  }),
   z.object({
     kind: z.literal("confirm"),
     id: s,

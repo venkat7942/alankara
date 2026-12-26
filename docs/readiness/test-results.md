@@ -256,6 +256,7 @@ The numbers in [go-live readiness](go-live-readiness.md) count each check below 
 - T: each of the 327 buttons does something (browser)
 - T: each of the 273 links opens (browser)
 - T: nothing broke while pressing them (browser)
+- The deployed copy on Vercel answers (checked on the real system)
 
 ### Product Management
 
@@ -619,4 +620,4 @@ The numbers in [go-live readiness](go-live-readiness.md) count each check below 
 - the API takes no cookie (browser)
 - page scripts cannot read the sign-in, and never call the API's address (browser)
 - a sign-in that ran out is renewed in the middle of a form (browser)
-- The five new migrations and their access rules on the hosted database (hosted database)
+- The five new migrations and their access rules on the hosted database (checked on the real system)

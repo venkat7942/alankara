@@ -46,7 +46,7 @@ type Base<S extends z.ZodObject> = {
   roles?: Role[];
   input: S;
 };
-type Prepared<E> = { exact: E } | { found: Found };
+export type Prepared<E> = { exact: E } | { found: Found };
 export type Action = Omit<Base<z.ZodObject>, "input"> & {
   level: Level;
   input: z.ZodObject;
@@ -90,7 +90,7 @@ const loose = (v: string) =>
     .normalize("NFC")
     .trim()
     .toLowerCase();
-const same = (a: string, b: string) => loose(a) === loose(b);
+export const same = (a: string, b: string) => loose(a) === loose(b);
 const isId = (v: string) => z.uuid().safeParse(v).success;
 type Choice = { id: string; label: string; names: string[] };
 /** The one record that is meant: by id, by an exact name or number, or because only one fits. */

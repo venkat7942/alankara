@@ -296,8 +296,13 @@ Three kinds of choice look different on purpose: **tabs** are underlined and cha
 
 ### Storefront
 
-- **Header:** brand left; shop, track order, account and cart right. Sticky, 60 px high.
-- **Home:** the brinjal hero with three tall product photos, then categories with their Telugu names, then products.
+- **Header:** on a computer the name in the middle, search left, wishlist and cart right, and the menu centered below. On a phone: menu, name, cart. Sticky.
+- **Announcement:** white on brinjal, above the header. It stands still. Moving text is hard to read and needs a stop button.
+- **Home:** a brinjal hero with one tall photo in an arch, then a marigold strip of facts, categories in arches with their Telugu names, products, and one dark section with a photo and a short story.
+- **Arch:** `--arch` rounds the top of a photo like the lamp niche beside a door. Only the hero, the categories and the story use it. Product photos stay square-cornered, so the goods are seen whole.
+- **Marigold strip:** only facts that are true of every order. No promise about delivery days, returns or price.
+- **House pictures:** two museum pieces, free of rights, stand in until you add your own. Their caption says that they are not for sale. They are in `apps/web/public/shop`, with their source in `components/shop/pictures.ts`.
+- **Before the first publication:** the home page shows the newest products by itself. With no products it says that they are being added.
 - **Grid:** two columns on a phone, four from 820 px.
 - **Product:** photos left and details right from 820 px. Title, price, stock, quantity and “Add to cart” are visible without scrolling on a laptop.
 - **Checkout:** 640 px column, totals always visible above the pay button, delivery time stated before payment.
